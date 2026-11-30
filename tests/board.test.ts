@@ -282,4 +282,57 @@ describe("the home board", () => {
       (await call(`/api/v1/activities/a/board?key=${key}`, undefined, "POST", { status: null })).json,
     ).toMatchObject({ board: null })
   })
+
+  it("still saves an activity whose audience activity was deleted, keeping it hidden", async () => {
+    const { store, poll, call } = setup()
+    const source = poll("source")
+    const restricted = poll("restricted", { audienceActivityId: source.id })
+    store.deleteActivity(source.id)
+    // The editor sends the whole draft back, deleted source included.
+    const saved = await call(`/api/admin/activities/${restricted.id}`, "admin", "PATCH", {
+      title: "Renamed",
+      audienceActivityId: source.id,
+      audienceEmails: [],
+    })
+    expect(saved.status).toBe(200)
+    expect(saved.json).toMatchObject({ title: "Renamed", audienceActivityId: source.id })
+    // Pointing it at another deleted one is still refused.
+    expect(() => store.updateActivity(restricted.id, { audienceActivityId: "gone" })).toThrow()
+  })
+
+  it("puts a board activity on stage with one update to phones, already showing it there", () => {
+    const { store, poll } = setup()
+    const a = poll("a")
+    store.setBoard(a.id, "open")
+    const seen: { stage: string | null; board: string[] }[] = []
+    const record = () =>
+      seen.push({
+        stage: store.getAudienceStage().activity?.id ?? null,
+        board: store.listBoard().map((activity) => activity.id),
+      })
+    store.events.on("stage", record)
+    store.events.on("board", record)
+    store.setStage(a.id, "open")
+    // Never a moment where it is on neither.
+    expect(seen.every((state) => state.stage === a.id || state.board.includes(a.id))).toBe(true)
+  })
+
+  it("checks once per answer, not once per phone, whether answers change who sees what", async () => {
+    const { store, poll } = setup()
+    const source = poll("source")
+    const restricted = poll("restricted", { audienceActivityId: source.id })
+    store.setBoard(restricted.id, "open")
+    const visibility = vi.fn()
+    store.events.on("visibility", visibility)
+    const check = vi.spyOn(store, "isShownAudienceSource")
+    store.setStage(source.id, "open")
+    store.respond(source.id, { id: "x", name: "Xena" }, { choices: ["y"] })
+    expect(visibility).toHaveBeenCalledTimes(1)
+    expect(check).toHaveBeenCalledTimes(1)
+    // Answers to anything nobody's visibility depends on change nothing.
+    const other = poll("other")
+    store.setStage(other.id, "open")
+    store.respond(other.id, { id: "x", name: "Xena" }, { choices: ["y"] })
+    expect(visibility).toHaveBeenCalledTimes(1)
+  })
 })

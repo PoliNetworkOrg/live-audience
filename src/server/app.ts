@@ -298,22 +298,20 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         }
         // Someone signing up to (or leaving) the activity whose participants alone see what is on
         // stage or on the board may now see it, or no longer. Answers arrive in bursts: coalesced.
-        const sourceChanged = throttleByKey(250, onStage)
-        const onSourceChange = (id: string) => {
-          if (store.isShownAudienceSource(id)) sourceChanged.call("")
-        }
+        const visibilityChanged = throttleByKey(250, onStage)
+        const onVisibility = () => visibilityChanged.call("")
         onStage()
         const leave = store.join(user.id)
         store.events.on("stage", onStage)
         store.events.on("leaderboard", onLeaderboard)
-        store.events.on("results", onSourceChange)
+        store.events.on("visibility", onVisibility)
         store.events.on("board", onStage)
         return () => {
           leave()
-          sourceChanged.cancel()
+          visibilityChanged.cancel()
           store.events.off("stage", onStage)
           store.events.off("leaderboard", onLeaderboard)
-          store.events.off("results", onSourceChange)
+          store.events.off("visibility", onVisibility)
           store.events.off("board", onStage)
         }
       })

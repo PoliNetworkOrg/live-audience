@@ -240,6 +240,11 @@ export interface StoreEvents {
   presence: []
   /** What is on the home board, or the status of something there, changed. */
   board: []
+  /**
+   * Someone joined or left an activity whose participants alone see something on stage or on the
+   * board: who sees it may have changed. Checked once per change, not once per connected phone.
+   */
+  visibility: []
 }
 
 interface ActivityRow {
@@ -290,6 +295,10 @@ export class Store {
     this.db = db
     // Every SSE connection adds listeners; the default cap of 10 would only produce warnings.
     this.events.setMaxListeners(0)
+    this.events.on("results", (activityId) => {
+      if (this.events.listenerCount("visibility") > 0 && this.isShownAudienceSource(activityId))
+        this.events.emit("visibility")
+    })
   }
 
   // ---- activities ------------------------------------------------------------------------
@@ -468,8 +477,9 @@ export class Store {
       config,
       presentationId,
       membersOnly: patch.membersOnly ?? activity.membersOnly,
+      // Unchanged stays as is, even once that activity is deleted: the rest can still be saved.
       audienceActivityId:
-        patch.audienceActivityId === undefined
+        patch.audienceActivityId === undefined || patch.audienceActivityId === activity.audienceActivityId
           ? activity.audienceActivityId
           : this.audienceSource(activity.id, patch.audienceActivityId),
       audienceEmails:
@@ -2065,17 +2075,17 @@ export class Store {
       this.assertCanOpen(activity)
       this.markOpened(activity.id)
     }
-    // On stage it leaves the board: it is in one place at a time.
-    if (activity.board) {
-      this.writeBoard(activity.id, null)
-      this.events.emit("board")
-    }
-    return this.writeStage({
+    // On stage it leaves the board: it is in one place at a time. Both are written before either
+    // is announced, so phones never see it on neither.
+    if (activity.board) this.writeBoard(activity.id, null)
+    const stage = this.writeStage({
       activityId: activity.id,
       status,
       changedAt: Date.now(),
       presentationId: activity.presentationId ?? this.getStage().presentationId,
     })
+    if (activity.board) this.events.emit("board")
+    return stage
   }
 
   /** Starts (or with null, ends) a presentation: the audience sees its leaderboard between activities. */
