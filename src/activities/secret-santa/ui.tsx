@@ -153,40 +153,8 @@ export function useSecretSantas(): SecretSantaView[] | null {
   return list.data ?? (list.loading ? null : [])
 }
 
-/** Small festive invitations to the Secret Santa page, one per visible Secret Santa. */
-/**
- * `compact` while an activity is live: one short line, so the activity still fits one phone screen.
- */
-export function SecretSantaTeasers({
-  santas,
-  compact = false,
-}: {
-  santas: SecretSantaView[]
-  compact?: boolean
-}) {
-  if (compact) {
-    return (
-      <div className="space-y-2">
-        {santas.map((santa) => (
-          <Link
-            key={santa.id}
-            href={SECRET_SANTA_PATH}
-            className="group flex items-center gap-2 rounded-full border-[1.5px] border-white bg-white px-4 py-1.5 text-sm shadow-[0_12px_30px_-24px_rgb(17_86_174/0.45)] transition active:scale-[0.98]"
-            style={{ color: XMAS.navy }}
-          >
-            <span
-              className="shrink-0 text-[0.7rem] font-semibold tracking-[0.2em] uppercase"
-              style={{ color: XMAS.blue }}
-            >
-              Secret Santa
-            </span>
-            <span className="min-w-0 flex-1 truncate font-medium">{santa.title}</span>
-            <ArrowIcon className="size-4 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
-          </Link>
-        ))}
-      </div>
-    )
-  }
+/** Festive invitations stay full-size even while another activity is open. */
+export function SecretSantaTeasers({ santas }: { santas: SecretSantaView[] }) {
   return (
     <div className="space-y-4">
       {santas.map((santa) => (

@@ -130,6 +130,11 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
       const body = await parseBody(c, stagePresentationBody)
       return c.json(describeStage(store, store.setStagePresentation(body.presentation)))
     })
+    .post("/stage/leaderboard", async (c) => {
+      const body = await parseBody(c, z.object({ showLeaderboard: z.boolean() }))
+      store.setShowLeaderboard(body.showLeaderboard)
+      return c.json(describeStage(store, store.getStage()))
+    })
     .get("/activities", (c) => {
       const answers = store.answerCounts()
       return c.json(
@@ -484,6 +489,7 @@ function describeStage(store: Store, stage: Stage) {
   return {
     status: stage.status,
     changedAt: stage.changedAt,
+    showLeaderboard: store.getShowLeaderboard(),
     activity: activity
       ? { id: activity.id, slug: activity.slug, type: activity.type, title: activity.title }
       : null,
@@ -503,7 +509,7 @@ function audienceView(store: Store, user: SessionUser) {
     ...stage,
     myResponse: stage.activity ? store.getResponse(stage.activity.id, user.id) : null,
     outcome: stage.activity ? store.getAudienceOutcome(stage.activity.id, user.id) : null,
-    leaderboard: store.getAudienceLeaderboard(user.id),
+    leaderboard: store.getShowLeaderboard() ? store.getAudienceLeaderboard(user.id) : null,
     // What else this person can answer right now, alongside the stage.
     board: store
       .listBoard()

@@ -8,6 +8,7 @@ import { Button, Card, cx, Tag } from "../ui.tsx"
 export interface StageInfo {
   status: "open" | "closed"
   changedAt: number
+  showLeaderboard: boolean
   activity: { id: string; slug: string; type: string; title: string } | null
   /** The running presentation, whose leaderboard the audience sees between activities. */
   presentation: { id: string; slug: string; title: string } | null
@@ -276,6 +277,22 @@ function NavLink({ href, icon, children }: { href: string; icon: IconName; child
 }
 
 function StageBar({ stage, counts }: { stage: StageInfo | null; counts: AudienceCounts | null }) {
+  const [savingLeaderboard, setSavingLeaderboard] = useState(false)
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null)
+  const toggleLeaderboard = async () => {
+    if (!stage || savingLeaderboard) return
+    setSavingLeaderboard(true)
+    setLeaderboardError(null)
+    try {
+      await api<StageInfo>("/api/admin/stage/leaderboard", {
+        body: { showLeaderboard: !stage.showLeaderboard },
+      })
+    } catch (error) {
+      setLeaderboardError(error instanceof Error ? error.message : "Could not save")
+    } finally {
+      setSavingLeaderboard(false)
+    }
+  }
   if (!stage) return null
   const open = stage.status === "open"
   return (
@@ -326,6 +343,22 @@ function StageBar({ stage, counts }: { stage: StageInfo | null; counts: Audience
             <Icon name="layers" /> {stage.presentation.title}
           </Tag>
         </Link>
+      )}
+      <Button
+        role="switch"
+        aria-checked={stage.showLeaderboard}
+        disabled={savingLeaderboard}
+        onClick={() => void toggleLeaderboard()}
+        variant={stage.showLeaderboard ? "primary" : "ghost"}
+        title="Mostra o nasconde la classifica al pubblico. I punti continuano a essere calcolati."
+      >
+        <Icon name="eye" /> Mostra leaderboard
+        <span className="text-xs">{stage.showLeaderboard ? "On" : "Off"}</span>
+      </Button>
+      {leaderboardError && (
+        <span role="alert" className="text-xs text-rose-600">
+          {leaderboardError}
+        </span>
       )}
       {stage.activity && (
         <span className="ml-auto flex gap-2">

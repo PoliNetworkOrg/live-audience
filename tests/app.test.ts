@@ -367,3 +367,54 @@ describe("a poll, driven by a presentation", () => {
     expect((await create("Not A Slug")).status).toBe(400)
   })
 })
+
+describe("audience leaderboard visibility", () => {
+  it("starts hidden and follows the Live switch immediately without changing the stage or scores", async () => {
+    const poll = await createPoll()
+    const talk = store.createPresentation({ title: "Talk", slug: "talk" })
+    store.updateActivity(poll.id, { presentationId: talk.id })
+    store.setStage(poll.id, "open")
+    const initialStage = store.getStage()
+    const events: unknown[] = []
+    store.events.on("stage", (stage) => events.push(stage))
+    const phone = async () => (await call("/api/audience/stage", { as: "socio" })).json()
+    expect((await phone()).leaderboard).toBeNull()
+    expect((await (await call("/api/admin/stage", { as: "admin" })).json()).showLeaderboard).toBe(false)
+    const enabled = await call("/api/admin/stage/leaderboard", {
+      as: "admin",
+      body: { showLeaderboard: true },
+    })
+    expect(enabled.status).toBe(200)
+    expect((await enabled.json()).showLeaderboard).toBe(true)
+    expect(events).toHaveLength(1)
+    expect((await phone()).leaderboard).toMatchObject({ title: "Talk" })
+    expect(new Store(storeDb).getShowLeaderboard()).toBe(true)
+    expect(store.getStage()).toEqual(initialStage)
+    const resultsBefore = store.getLeaderboard(talk.id)
+    await call("/api/admin/stage/leaderboard", { as: "admin", body: { showLeaderboard: false } })
+    expect(events).toHaveLength(2)
+    expect((await phone()).leaderboard).toBeNull()
+    expect(store.getLeaderboard(talk.id)).toEqual(resultsBefore)
+  })
+
+  it("requires admin access or the presentation API key and validates the switch value", async () => {
+    for (const [as, status] of [
+      [undefined, 401],
+      ["socio", 403],
+    ] as const) {
+      expect(
+        (await call("/api/admin/stage/leaderboard", { as, body: { showLeaderboard: true } })).status,
+      ).toBe(status)
+    }
+    expect(
+      (await call("/api/admin/stage/leaderboard", { as: "admin", body: { showLeaderboard: "true" } })).status,
+    ).toBe(400)
+    expect(store.getShowLeaderboard()).toBe(false)
+    const enabled = await call("/api/v1/stage/leaderboard", {
+      key: store.getApiKey(),
+      body: { showLeaderboard: true },
+    })
+    expect(enabled.status).toBe(200)
+    expect(store.getShowLeaderboard()).toBe(true)
+  })
+})

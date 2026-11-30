@@ -2288,6 +2288,17 @@ export class Store {
     return theme
   }
 
+  /** Audience rankings are opt-in, independently of scoring and presentation results. */
+  getShowLeaderboard(): boolean {
+    return this.getSetting<boolean>("showLeaderboard") === true
+  }
+
+  setShowLeaderboard(show: boolean): boolean {
+    this.setSetting("showLeaderboard", show)
+    this.events.emit("stage", this.getStage())
+    return show
+  }
+
   // ---- settings --------------------------------------------------------------------------
 
   private getSetting<T>(key: string): T | undefined {

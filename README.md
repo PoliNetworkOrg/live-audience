@@ -16,7 +16,7 @@ A **presentation** groups the activities of one talk (Admin → Presentations). 
 points, and the points of a presentation's activities add up to its leaderboard. Putting one
 of its activities on stage makes it the running presentation; it stays running when the stage
 is cleared, until another one starts or it is ended (Admin, or `POST /api/v1/stage/presentation`).
-While one runs, phones show its top 3 and their own place whenever there is nothing to answer.
+While one runs, enable **Mostra leaderboard** in the admin stage bar to show its top 3 and each person’s place between activities. This switch starts off, persists across restarts and updates connected phones immediately; it only controls visibility, so scores and presentation results keep working while hidden.
 
 Points are decided when a game is (its draw or reveal), saved, and deleted with its answers:
 up to 1000 per activity, times the answer's accuracy, losing up to half of that over the first
@@ -180,9 +180,10 @@ Plain HTTP: `Authorization: Bearer <key>` (or `?key=`, which `EventSource` needs
 
 | | |
 | --- | --- |
-| `GET /api/v1/stage` | `{ status: "open" \| "closed", activity: { id, slug, type, title } \| null, presentation: { id, slug, title } \| null }` |
+| `GET /api/v1/stage` | `{ status: "open" \| "closed", showLeaderboard: boolean, activity: { id, slug, type, title } \| null, presentation: { id, slug, title } \| null }` |
 | `POST /api/v1/stage` | `{ "activity": "<slug>", "status": "open" \| "closed" }`, status defaults to open |
 | `POST /api/v1/stage/open` · `/close` · `/clear` | |
+| `POST /api/v1/stage/leaderboard` | `{ "showLeaderboard": true \| false }`: show or hide rankings on audience phones; defaults to false |
 | `POST /api/v1/activities/:slug/board` | `{ "status": "open" \| "closed" \| null }`: open or close it on the home board, alongside the stage, or take it off (null). Not for Secret Santa, nor for what is on stage |
 | `POST /api/v1/stage/presentation` | `{ "presentation": "<slug>" \| null }`: start or end a presentation |
 | `GET /api/v1/activities` | Every activity with its config, `membersOnly`, `restricted`, `audienceActivity` (slug of the activity whose participants see it), `audienceEmailCount` (how many listed emails see it too; the emails never leave), `publicName`, `board` (`"open"`, `"closed"` or null), `countsToLeaderboard` and how many answered it |
