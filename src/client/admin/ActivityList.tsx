@@ -22,6 +22,13 @@ export interface ActivitySummary {
   /** How many people answered. */
   answers: number
   membersOnly: boolean
+  /** Slug of the activity whose participants alone see this one (null if deleted or none). */
+  audienceActivity: string | null
+  /** How many emails may see it too. */
+  audienceEmailCount: number
+  restricted: boolean
+  /** On the home board, open or closed; null: not there. */
+  board: "open" | "closed" | null
   countsToLeaderboard: boolean
 }
 
@@ -166,6 +173,8 @@ export function ActivityRows({
                 <Tag>{label}</Tag>
                 <code className="font-mono">{a.slug}</code>
                 {a.membersOnly && <Tag>Soci only</Tag>}
+                {a.restricted && <Tag>{audienceLabel(a)}</Tag>}
+                {a.board && <Tag tone={a.board === "open" ? "live" : "warn"}>on home · {a.board}</Tag>}
                 {!a.countsToLeaderboard && <Tag>Off the leaderboard</Tag>}
                 {answerCount(a.answers) && <span>· {answerCount(a.answers)}</span>}
               </div>
@@ -282,6 +291,15 @@ export function NewActivity({
       {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
     </Card>
   )
+}
+
+/** Who sees a restricted activity, in a few words. */
+function audienceLabel(a: ActivitySummary): string {
+  const n = a.audienceEmailCount
+  const emails = n > 0 ? `${n} ${n === 1 ? "email" : "emails"}` : null
+  if (a.audienceActivity) return `Only ${a.audienceActivity} participants${emails ? ` + ${emails}` : ""}`
+  if (emails) return `Only ${emails}`
+  return "Hidden: source deleted"
 }
 
 /** Picks a presentation by id; "" means none. */

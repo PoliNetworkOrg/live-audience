@@ -54,6 +54,21 @@ export interface Activity {
   presentationId: string | null
   /** Only Soci (and admins) may answer. Otherwise anyone signed in with a PoliNetwork account may. */
   membersOnly: boolean
+  /**
+   * With this or `audienceEmails`, only people who took part in this other activity (e.g. signed up
+   * to a Secret Santa) or whose email is listed see this one; everybody else, admins included, sees
+   * nothing on stage. Neither: everybody sees it.
+   */
+  audienceActivityId: string | null
+  /** Emails that may see it too, lower case. Personal data: never leaves through the API key. */
+  audienceEmails: string[]
+  /** What phones call it on cards; null: its question or prompt. The title stays for admins. */
+  publicName: string | null
+  /**
+   * On the home board: open alongside the stage, with its own status, until taken off. An activity
+   * is on the stage or on the board, never both. Null: not on the board.
+   */
+  board: { status: StageStatus; since: number } | null
   /** Whether its points add up to the presentation's leaderboard. */
   countsToLeaderboard: boolean
   createdAt: number
@@ -103,13 +118,18 @@ export interface Stage {
 export interface AudienceStage {
   status: StageStatus
   changedAt: number
-  activity: {
-    id: string
-    type: string
-    config: unknown
-    membersOnly: boolean
-    countsToLeaderboard: boolean
-  } | null
+  activity: AudienceActivity | null
+}
+
+/** An activity as phones receive it: stripped down to what they need. */
+export interface AudienceActivity {
+  id: string
+  type: string
+  /** The public name, null to fall back to its question or prompt. */
+  name: string | null
+  config: unknown
+  membersOnly: boolean
+  countsToLeaderboard: boolean
 }
 
 /** How many people have the audience page open, and how many answered what is on stage. */
@@ -218,6 +238,13 @@ export interface StoreEvents {
   leaderboard: [presentationId: string]
   /** Someone opened or closed the audience page. */
   presence: []
+  /** What is on the home board, or the status of something there, changed. */
+  board: []
+  /**
+   * Someone joined or left an activity whose participants alone see something on stage or on the
+   * board: who sees it may have changed. Checked once per change, not once per connected phone.
+   */
+  visibility: []
 }
 
 interface ActivityRow {
@@ -228,6 +255,11 @@ interface ActivityRow {
   config: string
   presentation_id: string | null
   members_only: number
+  audience_activity_id: string | null
+  audience_emails: string
+  public_name: string | null
+  board_status: StageStatus | null
+  board_since: number | null
   counts_to_leaderboard: number
   created_at: number
   updated_at: number
@@ -263,6 +295,10 @@ export class Store {
     this.db = db
     // Every SSE connection adds listeners; the default cap of 10 would only produce warnings.
     this.events.setMaxListeners(0)
+    this.events.on("results", (activityId) => {
+      if (this.events.listenerCount("visibility") > 0 && this.isShownAudienceSource(activityId))
+        this.events.emit("visibility")
+    })
   }
 
   // ---- activities ------------------------------------------------------------------------
@@ -292,26 +328,63 @@ export class Store {
     return activity
   }
 
+  /**
+   * Whether `user` may see `activity`: everybody when unrestricted, otherwise who took part in its
+   * audience activity or has one of its emails.
+   */
+  canSee(activity: Activity, user: { id: string; email?: string; emailVerified?: boolean }): boolean {
+    if (!isRestricted(activity)) return true
+    if (
+      user.email &&
+      user.emailVerified === true &&
+      activity.audienceEmails.includes(normalizeEmail(user.email))
+    )
+      return true
+    if (activity.audienceActivityId === null) return false
+    return Boolean(
+      this.db
+        .prepare("SELECT 1 FROM responses WHERE activity_id = ? AND user_id = ?")
+        .get(activity.audienceActivityId, user.id),
+    )
+  }
+
+  /** The activity whose participants alone may see activity `id`, checked. */
+  private audienceSource(id: string, idOrSlug: string | null | undefined): string | null {
+    if (!idOrSlug) return null
+    const source = this.requireActivity(idOrSlug)
+    if (source.id === id)
+      throw new StoreError(400, "An activity cannot be restricted to its own participants")
+    return source.id
+  }
+
   createActivity(input: {
     type: string
     title: string
     slug: string
     presentationId?: string | null
     membersOnly?: boolean
+    audienceActivityId?: string | null
+    audienceEmails?: string[]
+    publicName?: string | null
     countsToLeaderboard?: boolean
   }): Activity {
     const definition = getActivityDefinition(input.type)
     if (!definition) throw new StoreError(400, `Unknown activity type "${input.type}"`)
     this.assertSlugFree(input.slug)
     const now = Date.now()
+    const id = randomUUID()
     const activity: Activity = {
-      id: randomUUID(),
+      id,
       slug: input.slug,
       type: input.type,
       title: input.title,
       config: definition.defaultConfig(),
       presentationId: input.presentationId ? this.requirePresentation(input.presentationId).id : null,
       membersOnly: input.membersOnly ?? false,
+      audienceActivityId: this.audienceSource(id, input.audienceActivityId),
+      audienceEmails: normalizeEmails(input.audienceEmails ?? []),
+      publicName: normalizeName(input.publicName),
+      board: null,
       countsToLeaderboard: input.countsToLeaderboard ?? true,
       ...offStageFields(input.type),
       createdAt: now,
@@ -319,7 +392,7 @@ export class Store {
     }
     this.db
       .prepare(
-        "INSERT INTO activities (id, slug, type, title, config, presentation_id, members_only, counts_to_leaderboard, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO activities (id, slug, type, title, config, presentation_id, members_only, audience_activity_id, audience_emails, public_name, counts_to_leaderboard, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
       .run(
         activity.id,
@@ -329,6 +402,9 @@ export class Store {
         JSON.stringify(activity.config),
         activity.presentationId,
         activity.membersOnly ? 1 : 0,
+        activity.audienceActivityId,
+        JSON.stringify(activity.audienceEmails),
+        activity.publicName,
         activity.countsToLeaderboard ? 1 : 0,
         now,
         now,
@@ -345,13 +421,16 @@ export class Store {
       config?: unknown
       presentationId?: string | null
       membersOnly?: boolean
+      audienceActivityId?: string | null
+      audienceEmails?: string[]
+      publicName?: string | null
       countsToLeaderboard?: boolean
     },
   ): Activity {
     const activity = this.requireActivity(id)
     const typeChanged = patch.type !== undefined && patch.type !== activity.type
-    if (typeChanged && this.getStage().activityId === activity.id) {
-      throw new StoreError(409, "Take this activity off stage before changing its type")
+    if (typeChanged && (this.getStage().activityId === activity.id || activity.board)) {
+      throw new StoreError(409, "Take this activity off stage and off the home page before changing its type")
     }
     // Answers and draws of the old type would not fit the new one.
     if (
@@ -398,13 +477,21 @@ export class Store {
       config,
       presentationId,
       membersOnly: patch.membersOnly ?? activity.membersOnly,
+      // Unchanged stays as is, even once that activity is deleted: the rest can still be saved.
+      audienceActivityId:
+        patch.audienceActivityId === undefined || patch.audienceActivityId === activity.audienceActivityId
+          ? activity.audienceActivityId
+          : this.audienceSource(activity.id, patch.audienceActivityId),
+      audienceEmails:
+        patch.audienceEmails === undefined ? activity.audienceEmails : normalizeEmails(patch.audienceEmails),
+      publicName: patch.publicName === undefined ? activity.publicName : normalizeName(patch.publicName),
       countsToLeaderboard: patch.countsToLeaderboard ?? activity.countsToLeaderboard,
       ...offStageFields(type),
       updatedAt: Date.now(),
     }
     this.db
       .prepare(
-        "UPDATE activities SET type = ?, title = ?, slug = ?, config = ?, presentation_id = ?, members_only = ?, counts_to_leaderboard = ?, updated_at = ? WHERE id = ?",
+        "UPDATE activities SET type = ?, title = ?, slug = ?, config = ?, presentation_id = ?, members_only = ?, audience_activity_id = ?, audience_emails = ?, public_name = ?, counts_to_leaderboard = ?, updated_at = ? WHERE id = ?",
       )
       .run(
         updated.type,
@@ -413,11 +500,15 @@ export class Store {
         JSON.stringify(updated.config),
         updated.presentationId,
         updated.membersOnly ? 1 : 0,
+        updated.audienceActivityId,
+        JSON.stringify(updated.audienceEmails),
+        updated.publicName,
         updated.countsToLeaderboard ? 1 : 0,
         updated.updatedAt,
         updated.id,
       )
     if (this.getStage().activityId === updated.id) this.events.emit("stage", this.getStage())
+    if (updated.board) this.events.emit("board")
     this.events.emit("results", updated.id)
     // Its points move with it, or leave the leaderboard.
     if (updated.presentationId !== activity.presentationId) {
@@ -431,11 +522,14 @@ export class Store {
 
   deleteActivity(id: string): void {
     const activity = this.requireActivity(id)
+    // What is reserved to its participants is now hidden from them: phones must hear about it.
+    const wasSource = this.isShownAudienceSource(activity.id)
     if (this.getStage().activityId === activity.id) this.clearStage()
     this.db.prepare("DELETE FROM activities WHERE id = ?").run(activity.id)
     this.clearRound(activity.id)
     this.deleteSecretSantaDraws(activity.id)
     if (activity.presentationId) this.events.emit("leaderboard", activity.presentationId)
+    if (activity.board || wasSource) this.events.emit("board")
   }
 
   /** Forgets how a round went: its draw, when it opened. Scores and answers are separate. */
@@ -623,13 +717,12 @@ export class Store {
     return row ? JSON.parse(row.response) : null
   }
 
-  /** Saves (or replaces) a user's answer. Only the activity on stage accepts answers, while open. */
+  /** Saves (or replaces) a user's answer. Only open activities, on stage or on the board, accept them. */
   respond(activityId: string, user: { id: string; name: string }, response: unknown): unknown {
-    const stage = this.getStage()
-    if (stage.activityId !== activityId || stage.status !== "open") {
+    const activity = this.getActivity(activityId)
+    if (!activity || !this.acceptsAnswers(activity)) {
       throw new StoreError(409, "This activity is not accepting answers right now")
     }
-    const activity = this.requireActivity(activityId)
     this.assertCanOpen(activity)
     const definition = getActivityDefinition(activity.type)
     if (!definition) throw new StoreError(400, `Unknown activity type "${activity.type}"`)
@@ -646,6 +739,7 @@ export class Store {
             drawnAt: Date.now(),
           }
         : null
+    let announceClosed = () => {}
     if (quizWinner) this.db.exec("BEGIN")
     try {
       this.db
@@ -657,7 +751,7 @@ export class Store {
         .run(activity.id, user.id, user.name, JSON.stringify(parsed.data), Date.now())
       if (quizWinner) {
         this.setSetting(`quiz-draw:${activity.id}`, quizWinner)
-        this.setSetting("stage", { ...stage, status: "closed", changedAt: quizWinner.drawnAt })
+        announceClosed = this.closeAnswers(activity, quizWinner.drawnAt)
         this.saveScores(
           activity.id,
           this.scoreResponses(activity.id, ({ userId }) => (userId === user.id ? 1 : 0)),
@@ -669,7 +763,7 @@ export class Store {
       throw error
     }
     if (quizWinner) {
-      this.events.emit("stage", this.getStage())
+      announceClosed()
       this.scoresChanged(activity)
     }
     this.events.emit("results", activity.id)
@@ -683,9 +777,7 @@ export class Store {
     this.clearRound(activity.id)
     this.deleteSecretSantaDraws(activity.id)
     // A new round starts counting from now if the activity is still open.
-    const stage = this.getStage()
-    if (stage.activityId === activity.id && stage.status === "open")
-      this.setSetting(`opened-at:${activity.id}`, Date.now())
+    if (this.acceptsAnswers(activity)) this.setSetting(`opened-at:${activity.id}`, Date.now())
     this.events.emit("results", activity.id)
     this.scoresChanged(activity)
     if (
@@ -694,6 +786,7 @@ export class Store {
     ) {
       this.events.emit("stage", this.getStage())
     }
+    if (activity.board) this.events.emit("board")
   }
 
   getResults(idOrSlug: string) {
@@ -749,8 +842,7 @@ export class Store {
     const activity = this.requireActivity(idOrSlug)
     if (activity.type !== memoryQuiz.type) throw new StoreError(400, "This activity is not a memory quiz")
     if (this.getSetting(`quiz-draw:${activity.id}`)) return this.getResults(activity.id)
-    const stage = this.getStage()
-    if (stage.activityId !== activity.id) throw new StoreError(409, "Put this activity on stage first")
+    this.assertLive(activity)
     const parsedConfig = memoryQuiz.configSchema.safeParse(activity.config)
     if (!parsedConfig.success)
       throw new StoreError(400, "Save a valid quiz before revealing the answer", parsedConfig.error.issues)
@@ -768,10 +860,11 @@ export class Store {
       winnerUserId: winner?.userId ?? null,
       drawnAt: Date.now(),
     }
+    let announceClosed = () => {}
     this.db.exec("BEGIN")
     try {
       this.setSetting(`quiz-draw:${activity.id}`, draw)
-      this.setSetting("stage", { ...stage, status: "closed", changedAt: draw.drawnAt })
+      announceClosed = this.closeAnswers(activity, draw.drawnAt)
       this.saveScores(
         activity.id,
         this.scoreResponses<MemoryQuizResponse>(activity.id, ({ response }) =>
@@ -783,7 +876,7 @@ export class Store {
       this.db.exec("ROLLBACK")
       throw error
     }
-    this.events.emit("stage", this.getStage())
+    announceClosed()
     this.events.emit("results", activity.id)
     this.scoresChanged(activity)
     return this.getResults(activity.id)
@@ -806,8 +899,7 @@ export class Store {
     if (activity.type !== numberEstimate.type)
       throw new StoreError(400, "This activity is not a number estimate")
     if (this.getSetting(`number-draw:${activity.id}`)) return this.getResults(activity.id)
-    const stage = this.getStage()
-    if (stage.activityId !== activity.id) throw new StoreError(409, "Put this activity on stage first")
+    this.assertLive(activity)
     const config = numberEstimate.configSchema.parse(activity.config)
     const entries = (this.listResponses(activity.id) as StoredResponse<NumberEstimateResponse>[]).map(
       ({ userId, userName, response }) => ({ userId, name: userName, number: response.number }),
@@ -822,10 +914,11 @@ export class Store {
       winnerUserId: winner?.userId ?? null,
       drawnAt: Date.now(),
     }
+    let announceClosed = () => {}
     this.db.exec("BEGIN")
     try {
       this.setSetting(`number-draw:${activity.id}`, draw)
-      this.setSetting("stage", { ...stage, status: "closed", changedAt: draw.drawnAt })
+      announceClosed = this.closeAnswers(activity, draw.drawnAt)
       this.saveScores(
         activity.id,
         this.scoreResponses<NumberEstimateResponse>(activity.id, ({ response }) =>
@@ -837,7 +930,7 @@ export class Store {
       this.db.exec("ROLLBACK")
       throw error
     }
-    this.events.emit("stage", this.getStage())
+    announceClosed()
     this.events.emit("results", activity.id)
     this.scoresChanged(activity)
     return this.getResults(activity.id)
@@ -849,8 +942,7 @@ export class Store {
     if (activity.type !== numberLottery.type)
       throw new StoreError(400, "This activity is not a number lottery")
     if (this.getSetting<NumberLotteryDraw>(`number-draw:${activity.id}`)) return this.getResults(activity.id)
-    const stage = this.getStage()
-    if (stage.activityId !== activity.id) throw new StoreError(409, "Put this activity on stage first")
+    this.assertLive(activity)
     numberLottery.configSchema.parse(activity.config)
     const entries = (this.listResponses(activity.id) as StoredResponse<NumberLotteryResponse>[]).map(
       ({ userId, userName, response }) => ({ userId, name: userName, number: response.number }),
@@ -867,11 +959,11 @@ export class Store {
       winnerUserId: winner.userId,
       drawnAt: Date.now(),
     }
-    const closed: Stage = { ...stage, status: "closed", changedAt: draw.drawnAt }
+    let announceClosed = () => {}
     this.db.exec("BEGIN")
     try {
       this.setSetting(`number-draw:${activity.id}`, draw)
-      this.setSetting("stage", closed)
+      announceClosed = this.closeAnswers(activity, draw.drawnAt)
       // Luck decides the winner; points still reward guessing close, and early.
       this.saveScores(
         activity.id,
@@ -885,7 +977,7 @@ export class Store {
       this.db.exec("ROLLBACK")
       throw error
     }
-    this.events.emit("stage", closed)
+    announceClosed()
     this.events.emit("results", activity.id)
     this.scoresChanged(activity)
     return this.getResults(activity.id)
@@ -1981,16 +2073,19 @@ export class Store {
     const activity = this.requireActivity(idOrSlug)
     if (status === "open") {
       this.assertCanOpen(activity)
-      // Speed points count from the first time answers open in a round.
-      if (this.getSetting(`opened-at:${activity.id}`) === undefined)
-        this.setSetting(`opened-at:${activity.id}`, Date.now())
+      this.markOpened(activity.id)
     }
-    return this.writeStage({
+    // On stage it leaves the board: it is in one place at a time. Both are written before either
+    // is announced, so phones never see it on neither.
+    if (activity.board) this.writeBoard(activity.id, null)
+    const stage = this.writeStage({
       activityId: activity.id,
       status,
       changedAt: Date.now(),
       presentationId: activity.presentationId ?? this.getStage().presentationId,
     })
+    if (activity.board) this.events.emit("board")
+    return stage
   }
 
   /** Starts (or with null, ends) a presentation: the audience sees its leaderboard between activities. */
@@ -2014,23 +2109,123 @@ export class Store {
   getAudienceStage(): AudienceStage {
     const stage = this.getStage()
     const activity = stage.activityId ? this.getActivity(stage.activityId) : undefined
-    const definition = activity && getActivityDefinition(activity.type)
     return {
       status: stage.status,
       changedAt: stage.changedAt,
-      activity:
-        activity && definition
-          ? {
-              id: activity.id,
-              type: activity.type,
-              config: definition.audienceConfig
-                ? definition.audienceConfig(activity.config)
-                : activity.config,
-              membersOnly: activity.membersOnly,
-              countsToLeaderboard: activity.countsToLeaderboard,
-            }
-          : null,
+      activity: activity ? this.toAudienceActivity(activity) : null,
     }
+  }
+
+  /** `activity` as phones receive it, null for an unknown type. */
+  toAudienceActivity(activity: Activity): AudienceActivity | null {
+    const definition = getActivityDefinition(activity.type)
+    if (!definition) return null
+    return {
+      id: activity.id,
+      type: activity.type,
+      name: activity.publicName,
+      config: definition.audienceConfig ? definition.audienceConfig(activity.config) : activity.config,
+      membersOnly: activity.membersOnly,
+      countsToLeaderboard: activity.countsToLeaderboard,
+    }
+  }
+
+  // ---- home board ------------------------------------------------------------------------
+
+  /** Activities on the home board, in the order they were put there. */
+  listBoard(): Activity[] {
+    const rows = this.db
+      .prepare("SELECT * FROM activities WHERE board_status IS NOT NULL ORDER BY board_since, id")
+      .all() as unknown as ActivityRow[]
+    return rows.map(toActivity)
+  }
+
+  /**
+   * Puts an activity on the home board with answers open or closed, or takes it off with null.
+   * Board activities run alongside the stage, each with its own status, until taken off, so
+   * different people can answer different things at once (see `audienceActivityId`).
+   */
+  setBoard(idOrSlug: string, status: StageStatus | null): Activity {
+    const activity = this.requireActivity(idOrSlug)
+    if (status !== null) {
+      if (activity.type === secretSanta.type)
+        throw new StoreError(409, "Secret Santa already has its own card on the home page")
+      if (this.getStage().activityId === activity.id)
+        throw new StoreError(409, "Take this activity off stage before putting it on the home page")
+    }
+    if (status === "open") {
+      this.assertCanOpen(activity)
+      this.markOpened(activity.id)
+    }
+    const board = status === null ? null : { status, since: activity.board?.since ?? this.nextBoardSince() }
+    this.writeBoard(activity.id, board)
+    this.events.emit("board")
+    return { ...activity, board }
+  }
+
+  /** Now, or just after the newest one there: cards keep the order activities were put there in. */
+  private nextBoardSince(): number {
+    const { newest } = this.db.prepare("SELECT MAX(board_since) AS newest FROM activities").get() as {
+      newest: number | null
+    }
+    return Math.max(Date.now(), (newest ?? 0) + 1)
+  }
+
+  /**
+   * Whether something in front of people (on stage or on the board) is reserved to the
+   * participants of `activityId`: then their sign-ups and withdrawals change what phones show.
+   */
+  isShownAudienceSource(activityId: string): boolean {
+    const onStage = this.getStage().activityId
+    return Boolean(
+      this.db
+        .prepare(
+          "SELECT 1 FROM activities WHERE audience_activity_id = ? AND (board_status IS NOT NULL OR id = ?)",
+        )
+        .get(activityId, onStage),
+    )
+  }
+
+  private writeBoard(activityId: string, board: Activity["board"]) {
+    this.db
+      .prepare("UPDATE activities SET board_status = ?, board_since = ? WHERE id = ?")
+      .run(board?.status ?? null, board?.since ?? null, activityId)
+  }
+
+  /** Whether answers are open on `activity`, on stage or on the board. */
+  acceptsAnswers(activity: Activity): boolean {
+    const stage = this.getStage()
+    if (stage.activityId === activity.id) return stage.status === "open"
+    return activity.board?.status === "open"
+  }
+
+  /** Draws and reveals need the activity in front of people: on stage or on the board. */
+  private assertLive(activity: Activity) {
+    if (this.getStage().activityId !== activity.id && !activity.board)
+      throw new StoreError(409, "Put this activity on stage first, or on the home page")
+  }
+
+  /**
+   * Closes answers on `activity` wherever it is, inside the transaction that decides it. Returns
+   * what announces the change, to call once committed.
+   */
+  private closeAnswers(activity: Activity, at: number): () => void {
+    const stage = this.getStage()
+    if (stage.activityId === activity.id) {
+      this.setSetting("stage", { ...stage, status: "closed", changedAt: at })
+      return () => this.events.emit("stage", this.getStage())
+    }
+    if (activity.board) {
+      this.writeBoard(activity.id, { ...activity.board, status: "closed" })
+      return () => this.events.emit("board")
+    }
+    return () => {}
+  }
+
+  /** Speed points count from the first time answers open in a round. */
+  private markOpened(activityId: string) {
+    if (this.getSetting(`opened-at:${activityId}`) === undefined)
+      this.setSetting(`opened-at:${activityId}`, Date.now())
   }
 
   private writeStage(stage: Stage): Stage {
@@ -2115,6 +2310,25 @@ export class Store {
  * Secret Santa runs off stage for weeks and never scores: it belongs to no presentation, so a
  * presentation's reset or leaderboard never reaches its letters and draw.
  */
+/** Whether only some people see `activity`. */
+export function isRestricted(activity: Activity): boolean {
+  return activity.audienceActivityId !== null || activity.audienceEmails.length > 0
+}
+
+/** Trimmed; blank means none. */
+function normalizeName(name: string | null | undefined): string | null {
+  return name?.trim() || null
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase()
+}
+
+/** Trimmed, lower case, without blanks or repeats. */
+function normalizeEmails(emails: string[]): string[] {
+  return [...new Set(emails.map(normalizeEmail).filter(Boolean))]
+}
+
 function offStageFields(type: string): Partial<Pick<Activity, "presentationId" | "countsToLeaderboard">> {
   return type === secretSanta.type ? { presentationId: null, countsToLeaderboard: false } : {}
 }
@@ -2145,6 +2359,13 @@ function toActivity(row: ActivityRow): Activity {
     config: JSON.parse(row.config),
     presentationId: row.presentation_id,
     membersOnly: row.members_only === 1,
+    audienceActivityId: row.audience_activity_id,
+    audienceEmails: JSON.parse(row.audience_emails),
+    publicName: row.public_name,
+    board:
+      row.board_status === null
+        ? null
+        : { status: row.board_status, since: row.board_since ?? row.updated_at },
     countsToLeaderboard: row.counts_to_leaderboard === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

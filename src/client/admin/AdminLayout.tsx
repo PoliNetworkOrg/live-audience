@@ -65,6 +65,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   useEventStream(user?.isAdmin ? "/api/admin/events" : null, {
     stage: (s: StageInfo) => setStage(s),
     audience: (c: AudienceCounts) => setCounts(c),
+    // Something went on or off the home board, or opened or closed there: lists follow.
+    board: () => window.dispatchEvent(new Event(activitiesResetEvent)),
   })
 
   if (me.loading && !me.data) return null

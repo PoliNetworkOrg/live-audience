@@ -17,6 +17,11 @@ export interface SessionUser {
   picture?: string
   /** Contact address from the IdP's `email` claim, when it gives one. Used only to send activity emails. */
   email?: string
+  /**
+   * Whether the IdP verified `email` (its `email_verified` claim). Only a verified email opens
+   * activities reserved to it; sessions from before this was recorded have none until they sign in again.
+   */
+  emailVerified?: boolean
   /** May answer activities (has the audience role, Socio by default). */
   canParticipate: boolean
   /** May use the admin page (has the admin permission). */
@@ -70,6 +75,7 @@ export function createAuth(env: Env, db: Database) {
       name: typeof claims.name === "string" && claims.name ? claims.name : "Anonymous",
       picture: typeof claims.picture === "string" ? claims.picture : undefined,
       email: typeof claims.email === "string" && claims.email ? claims.email : undefined,
+      emailVerified: typeof claims.email_verified === "boolean" ? claims.email_verified : undefined,
       canParticipate: roles.includes(env.AUDIENCE_ROLE),
       isAdmin: permissions.includes(env.ADMIN_PERMISSION),
     }
@@ -219,8 +225,9 @@ export function createAuth(env: Env, db: Database) {
               id: `${persona.id}-${n}`,
               name: `${persona.name} ${n}`,
               email: `${persona.id}-${n}@example.test`,
+              emailVerified: true,
             }
-          : { ...persona, email: `${persona.id}@example.test` },
+          : { ...persona, email: `${persona.id}@example.test`, emailVerified: true },
         idToken: null,
       })
       return c.redirect(returnTo)

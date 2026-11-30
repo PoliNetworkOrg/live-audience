@@ -69,6 +69,16 @@ const migrations = [
     created_at INTEGER NOT NULL
   );
   CREATE INDEX secret_santa_admin_actions_activity ON secret_santa_admin_actions(activity_id, created_at);`,
+  // Only people who took part in that activity (e.g. a Secret Santa), or whose email is listed, see
+  // this one. No foreign key on purpose: deleting that activity must hide this one from everybody,
+  // not show it to everybody.
+  `ALTER TABLE activities ADD COLUMN audience_activity_id TEXT;
+  ALTER TABLE activities ADD COLUMN audience_emails TEXT NOT NULL DEFAULT '[]';`,
+  // The name phones show on cards, and the home board: activities open alongside the stage, each
+  // with its own status (null: not on the board), in the order they were put there.
+  `ALTER TABLE activities ADD COLUMN public_name TEXT;
+  ALTER TABLE activities ADD COLUMN board_status TEXT;
+  ALTER TABLE activities ADD COLUMN board_since INTEGER;`,
 ]
 
 export type Database = DatabaseSync

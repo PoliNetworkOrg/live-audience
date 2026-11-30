@@ -70,7 +70,6 @@ describe("Secret Santa organizer controls", () => {
     const path = join(directory, "live.db")
     try {
       const old = openDatabase(path)
-      old.exec("DROP TABLE secret_santa_admin_actions; PRAGMA user_version = 4;")
       const store = new Store(old)
       const activity = store.createActivity({ type: secretSanta.type, title: "Existing", slug: "existing" })
       store.updateActivity(activity.id, { config: { ...secretSanta.defaultConfig(), visible: true } })
@@ -78,6 +77,10 @@ describe("Secret Santa organizer controls", () => {
         activity.id,
         { id: "old-person", name: "Existing person" },
         { likes: "Existing letter", dislikes: "", gadget: true },
+      )
+      // Back to version 4: without the admin log and the later audience column.
+      old.exec(
+        "DROP TABLE secret_santa_admin_actions; ALTER TABLE activities DROP COLUMN audience_activity_id; ALTER TABLE activities DROP COLUMN audience_emails; ALTER TABLE activities DROP COLUMN public_name; ALTER TABLE activities DROP COLUMN board_status; ALTER TABLE activities DROP COLUMN board_since; PRAGMA user_version = 4;",
       )
       old.close()
       const upgraded = openDatabase(path)
