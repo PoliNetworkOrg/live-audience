@@ -45,13 +45,20 @@ export function ActivityEditor({ id }: { id: string }) {
   useEffect(() => setBoard(loadedBoard), [loadedBoard])
   useEffect(() => {
     // Others change it too (draws closing it, the API, other admins): follow them.
+    let refresh = 0
     const follow = () => {
+      const request = ++refresh
       api<Activity>(`/api/admin/activities/${id}`)
-        .then((latest) => setBoard(latest.board))
+        .then((latest) => {
+          if (request === refresh) setBoard(latest.board)
+        })
         .catch(() => {})
     }
     window.addEventListener(activitiesResetEvent, follow)
-    return () => window.removeEventListener(activitiesResetEvent, follow)
+    return () => {
+      ++refresh
+      window.removeEventListener(activitiesResetEvent, follow)
+    }
   }, [id])
 
   if (loaded.error) return <p className="text-rose-600">{loaded.error.message}</p>
@@ -299,8 +306,17 @@ function EmailList({ value, onChange }: { value: string[]; onChange: (emails: st
 function parseEmails(text: string): string[] {
   // Pasted from a mail client, "Mario Rossi <mario@x.it> Anna <anna@x.it>" counts as its addresses.
   const addresses = text.split(/[\n,;]+/).flatMap((part) => {
-    const bracketed = [...part.matchAll(/<([^<>]+)>/g)].map((match) => match[1] as string)
-    return bracketed.length ? bracketed : part.split(/\s+/)
+    const segments = part.split(/<([^<>]+)>/)
+    if (segments.length === 1) return part.split(/\s+/)
+    // Outside brackets, keep address tokens and skip display names.
+    return segments.flatMap((segment, index) =>
+      index % 2
+        ? [segment]
+        : segment
+            .replace(/"(?:[^"\\]|\\.)*"/g, " ")
+            .split(/\s+/)
+            .filter((token) => /^[^<>"@]+@[^<>"@]+$/.test(token)),
+    )
   })
   return [...new Set(addresses.map((email) => email.trim().toLowerCase()).filter(Boolean))]
 }
