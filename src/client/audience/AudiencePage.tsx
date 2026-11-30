@@ -90,10 +90,9 @@ export function AudiencePage() {
         {user && <UserMenu user={user} />}
       </header>
       <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {/* In Christmas mode a frosted panel sits behind the content, reaching into the padding
-            around it: text never lies on trees or snow, and the layout does not move by a pixel. */}
+        {/* Signed-in content has separate cards; sign-in keeps its own frosted backdrop. */}
         <div className="relative">
-          {christmas && (
+          {christmas && !user && (
             <div
               aria-hidden
               className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-white/80 shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-sm"
@@ -106,36 +105,19 @@ export function AudiencePage() {
   )
 }
 
-/**
- * Secret Santa runs off stage, for days: while one is visible its card takes the place of the idle
- * screen and, for people who are not Soci, of the Soci-only lock. Above a live activity it shrinks to
- * one line, so the activity still fits one phone screen.
- */
+/** Secret Santa keeps its full invitation above the activities, including while answering. */
 function SignedIn({ me, christmas }: { me: Me; christmas: boolean }) {
   const santas = useSecretSantas()
   const santa = Boolean(santas?.length)
-  const [playing, setPlaying] = useState(false)
-  // Same tree with or without a Secret Santa, so the live feed is not reconnected once they load.
   return (
-    <div className={playing ? "space-y-3" : "space-y-6 tall:space-y-8"}>
-      {santas && santa && <SecretSantaTeasers santas={santas} compact={playing} />}
-      <Live me={me} santa={santa} christmas={christmas} onPlaying={setPlaying} />
+    <div className="space-y-6 tall:space-y-8">
+      {santas && santa && <SecretSantaTeasers santas={santas} />}
+      <Live me={me} santa={santa} christmas={christmas} />
     </div>
   )
 }
 
-function Live({
-  me,
-  santa = false,
-  christmas = false,
-  onPlaying,
-}: {
-  me: Me
-  santa?: boolean
-  christmas?: boolean
-  /** Whether an activity this person can answer is on screen. */
-  onPlaying?: (playing: boolean) => void
-}) {
+function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolean; christmas?: boolean }) {
   const [stage, setStage] = useState<AudienceStage | null>(null)
   // With several things to answer, the one opened from its card.
   const [selected, setSelected] = useState<string | null>(null)
@@ -180,9 +162,6 @@ function Live({
     seenStage.current = stageId
   }, [stageId])
 
-  const playing = Boolean(shown)
-  useEffect(() => onPlaying?.(playing), [onPlaying, playing])
-
   if (!stage) return <Spinner />
 
   if (shown) {
@@ -193,6 +172,7 @@ function Live({
         shown={shown}
         connected={connected}
         leaderboard={stage.leaderboard}
+        christmas={christmas}
         onBack={items.length > 1 ? () => setSelected(null) : undefined}
         onSaved={setStage}
       />
@@ -214,7 +194,14 @@ function Live({
   if (stage.activity && stageUI && locked) {
     if (santa) return stage.leaderboard ? <Leaderboard board={stage.leaderboard} /> : null
     return (
-      <div key={stage.activity.id} className="space-y-10">
+      <div
+        key={stage.activity.id}
+        className={cx(
+          "space-y-10",
+          christmas &&
+            "rounded-[24px] border border-white bg-white/90 p-6 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
+        )}
+      >
         <SociOnly />
         {stage.leaderboard && <Leaderboard board={stage.leaderboard} />}
       </div>
@@ -223,7 +210,13 @@ function Live({
 
   if (santa) return stage.leaderboard ? <Leaderboard board={stage.leaderboard} /> : null
   return (
-    <div className="space-y-10">
+    <div
+      className={cx(
+        "space-y-10",
+        christmas &&
+          "rounded-[24px] border border-white bg-white/90 p-6 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
+      )}
+    >
       <Centered
         emblem
         kicker={stage.leaderboard ? "Between games" : "You're in"}
@@ -237,11 +230,12 @@ function Live({
 }
 
 /** One activity, answered right here; `onBack` returns to the cards when there are several. */
-function ActivityView({
+export function ActivityView({
   me,
   shown,
   connected,
   leaderboard,
+  christmas,
   onBack,
   onSaved,
 }: {
@@ -249,6 +243,7 @@ function ActivityView({
   shown: ShownActivity
   connected: boolean
   leaderboard: LeaderboardView | null
+  christmas: boolean
   onBack?: () => void
   onSaved: (stage: AudienceStage) => void
 }) {
@@ -270,7 +265,14 @@ function ActivityView({
   }
 
   return (
-    <div className="animate-pop-in space-y-3 tall:space-y-4">
+    <section
+      aria-label={ui.definition.label}
+      className={cx(
+        "animate-pop-in space-y-4",
+        christmas &&
+          "rounded-[24px] border-[1.5px] border-white bg-white/90 p-5 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)] backdrop-blur-sm sm:p-6",
+      )}
+    >
       {onBack && (
         <button
           type="button"
@@ -282,7 +284,10 @@ function ActivityView({
         </button>
       )}
       <div className="flex items-center justify-between gap-3">
-        <StatusPill open={open} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          {christmas && <span className="kicker">{ui.definition.label}</span>}
+          <StatusPill open={open} christmas={christmas} />
+        </div>
         {onBack && !shown.live && (
           <span className="min-w-0 truncate text-xs font-medium text-slate-500">{activityName(shown)}</span>
         )}
@@ -305,7 +310,7 @@ function ActivityView({
         </p>
       )}
       {!open && leaderboard && <MyPlace board={leaderboard} className="glass animate-pop-in px-5 py-3" />}
-    </div>
+    </section>
   )
 }
 
@@ -425,25 +430,32 @@ function Centered({
   )
 }
 
-function StatusPill({ open }: { open: boolean }) {
+function StatusPill({ open, christmas }: { open: boolean; christmas: boolean }) {
   return (
     <span
       className={cx(
         "inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold tracking-[0.12em] uppercase",
         open
-          ? "bg-emerald-600 text-white"
+          ? christmas
+            ? "bg-sky-100 text-pn"
+            : "bg-emerald-600 text-white"
           : "bg-white/70 text-slate-600 ring-[1.5px] ring-slate-300 ring-inset",
       )}
     >
       {open ? (
         <span className="relative flex size-2">
-          <span className="absolute inset-0 motion-safe:animate-ping rounded-full bg-white/80" />
-          <span className="relative size-2 rounded-full bg-white" />
+          <span
+            className={cx(
+              "absolute inset-0 motion-safe:animate-ping rounded-full",
+              christmas ? "bg-pn/30" : "bg-white/80",
+            )}
+          />
+          <span className={cx("relative size-2 rounded-full", christmas ? "bg-pn" : "bg-white")} />
         </span>
       ) : (
         <Icon name="lock" className="size-3.5" />
       )}
-      {open ? "Live" : "Closed"}
+      {open ? (christmas ? "Open" : "Live") : "Closed"}
     </span>
   )
 }
