@@ -3,9 +3,9 @@ import { useLocation } from "wouter"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import { ApiError, api, useApi, useEventStream } from "../api.ts"
 import { Icon } from "../icons.tsx"
-import { Button, Card, Field, Input, Select, Tag, Toggle } from "../ui.tsx"
-import { PresentationSelect, type PresentationSummary } from "./ActivityList.tsx"
-import { controlStage, PageHeader, resetActivity, useStage } from "./AdminLayout.tsx"
+import { Button, Card, Field, Input, Select, Tag, Textarea, Toggle } from "../ui.tsx"
+import { type ActivitySummary, PresentationSelect, type PresentationSummary } from "./ActivityList.tsx"
+import { activitiesResetEvent, controlStage, PageHeader, resetActivity, useStage } from "./AdminLayout.tsx"
 
 const SECRET_SANTA = "secret-santa"
 
@@ -17,6 +17,11 @@ interface Activity {
   config: unknown
   presentationId: string | null
   membersOnly: boolean
+  audienceActivityId: string | null
+  audienceEmails: string[]
+  publicName: string | null
+  /** On the home board, alongside the stage. */
+  board: { status: "open" | "closed"; since: number } | null
   countsToLeaderboard: boolean
   updatedAt: number
 }
@@ -24,6 +29,7 @@ interface Activity {
 export function ActivityEditor({ id }: { id: string }) {
   const loaded = useApi<Activity>(`/api/admin/activities/${id}`)
   const presentations = useApi<PresentationSummary[]>("/api/admin/presentations")
+  const activities = useApi<ActivitySummary[]>("/api/admin/activities")
   const [draft, setDraft] = useState<Activity | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
@@ -32,6 +38,21 @@ export function ActivityEditor({ id }: { id: string }) {
   useEffect(() => {
     if (loaded.data) setDraft(loaded.data)
   }, [loaded.data])
+
+  // The home board is not one of the edits: kept apart, so following it never touches the draft.
+  const [board, setBoard] = useState<Activity["board"]>(null)
+  const loadedBoard = loaded.data?.board ?? null
+  useEffect(() => setBoard(loadedBoard), [loadedBoard])
+  useEffect(() => {
+    // Others change it too (draws closing it, the API, other admins): follow them.
+    const follow = () => {
+      api<Activity>(`/api/admin/activities/${id}`)
+        .then((latest) => setBoard(latest.board))
+        .catch(() => {})
+    }
+    window.addEventListener(activitiesResetEvent, follow)
+    return () => window.removeEventListener(activitiesResetEvent, follow)
+  }, [id])
 
   if (loaded.error) return <p className="text-rose-600">{loaded.error.message}</p>
   if (!draft || !loaded.data) return null
@@ -58,6 +79,9 @@ export function ActivityEditor({ id }: { id: string }) {
           config: draft.config,
           presentationId: draft.presentationId,
           membersOnly: draft.membersOnly,
+          audienceActivityId: draft.audienceActivityId,
+          audienceEmails: draft.audienceEmails,
+          publicName: draft.publicName,
           countsToLeaderboard: draft.countsToLeaderboard,
         },
       })
@@ -90,6 +114,7 @@ export function ActivityEditor({ id }: { id: string }) {
           </span>
         }
       >
+        {!offStage && <HomeButtons activityId={id} board={board} onChange={setBoard} />}
         {!offStage && <StageButtons activityId={id} />}
       </PageHeader>
 
@@ -132,6 +157,18 @@ export function ActivityEditor({ id }: { id: string }) {
             </Field>
           </div>
           {!ungrouped && (
+            <Field
+              label="Name shown to the audience"
+              hint="On phones' cards when several activities are open at once. Empty: its question or prompt."
+            >
+              <Input
+                value={draft.publicName ?? ""}
+                maxLength={120}
+                onChange={(e) => setDraft({ ...draft, publicName: e.target.value || null })}
+              />
+            </Field>
+          )}
+          {!ungrouped && (
             <Field label="Presentation" hint="Points scored here count towards its leaderboard.">
               <PresentationSelect
                 presentations={presentations.data ?? []}
@@ -140,6 +177,42 @@ export function ActivityEditor({ id }: { id: string }) {
               />
             </Field>
           )}
+          <Field
+            label="Visible to"
+            hint="Only who signed up to the chosen activity (e.g. a Secret Santa), or has one of the emails below, sees this one. Everybody else, admins included, sees nothing on stage."
+          >
+            <Select
+              value={draft.audienceActivityId ?? ""}
+              onChange={(audienceActivityId) =>
+                setDraft({ ...draft, audienceActivityId: audienceActivityId || null })
+              }
+              options={[
+                {
+                  value: "",
+                  label: draft.audienceEmails.length ? "No activity: only the emails below" : "Everyone",
+                },
+                // Its source may have been deleted: then nobody sees it until another one is chosen.
+                ...(draft.audienceActivityId &&
+                !activities.data?.some((a) => a.id === draft.audienceActivityId)
+                  ? [{ value: draft.audienceActivityId, label: "A deleted activity: nobody" }]
+                  : []),
+                ...(activities.data ?? [])
+                  .filter((a) => a.id !== id)
+                  // Secret Santas first: their sign-ups are the usual list of people.
+                  .sort((a, b) => Number(b.type === SECRET_SANTA) - Number(a.type === SECRET_SANTA))
+                  .map((a) => ({ value: a.id, label: `Participants of "${a.title}"` })),
+              ]}
+            />
+          </Field>
+          <Field
+            label="Also visible to these emails"
+            hint="One per line. The email of their PoliNetwork account; capitals and spaces do not matter."
+          >
+            <EmailList
+              value={draft.audienceEmails}
+              onChange={(audienceEmails) => setDraft({ ...draft, audienceEmails })}
+            />
+          </Field>
           <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
             <Toggle
               label="Soci only"
@@ -194,6 +267,43 @@ export function ActivityEditor({ id }: { id: string }) {
   )
 }
 
+/** Emails, one per line (commas, semicolons and spaces separate them too), as typed. */
+function EmailList({ value, onChange }: { value: string[]; onChange: (emails: string[]) => void }) {
+  const [text, setText] = useState(() => value.join("\n"))
+  // Follow changes from outside (a save, "Discard changes"), not the ones typed here.
+  useEffect(() => {
+    setText((current) =>
+      JSON.stringify(parseEmails(current)) === JSON.stringify(value) ? current : value.join("\n"),
+    )
+  }, [value])
+  const count = value.length
+  return (
+    <div className="space-y-1.5">
+      <Textarea
+        value={text}
+        placeholder={"mario.rossi@polinetwork.org\nanna.bianchi@mail.polimi.it"}
+        onChange={(event) => {
+          setText(event.target.value)
+          onChange(parseEmails(event.target.value))
+        }}
+      />
+      {count > 0 && (
+        <p className="text-xs text-slate-500">
+          {count} {count === 1 ? "email" : "emails"}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function parseEmails(text: string): string[] {
+  // Pasted from a mail client, "Mario Rossi <mario@x.it>" counts as its address.
+  const addresses = text
+    .split(/[\n,;]+/)
+    .flatMap((part) => part.match(/<([^<>]+)>/)?.[1] ?? part.split(/\s+/))
+  return [...new Set(addresses.map((email) => email.trim().toLowerCase()).filter(Boolean))]
+}
+
 /** Fresh settings for `type`, keeping the question or prompt already written. */
 function configForType(type: string, previous: unknown): unknown {
   const config = activityUIs[type]?.definition.defaultConfig()
@@ -203,6 +313,69 @@ function configForType(type: string, previous: unknown): unknown {
   if ("question" in config) return { ...config, question: text }
   if ("prompt" in config) return { ...config, prompt: text }
   return config
+}
+
+/**
+ * The home board: open alongside the stage, for as long as needed, to whoever may see it. Several
+ * activities can be there at once, so different people can answer different things.
+ */
+function HomeButtons({
+  activityId,
+  board,
+  onChange,
+}: {
+  activityId: string
+  board: Activity["board"]
+  onChange: (board: Activity["board"]) => void
+}) {
+  const stage = useStage()
+  const [error, setError] = useState<string | null>(null)
+  const onStage = stage?.activity?.id === activityId
+  // Putting it on stage takes it off the board (the server does it too).
+  useEffect(() => {
+    if (onStage && board) onChange(null)
+  }, [onStage, board, onChange])
+  // On stage it is not on the board; the stage controls are enough.
+  if (onStage) return null
+  const set = async (status: "open" | "closed" | null) => {
+    try {
+      await api(`/api/admin/activities/${activityId}/board`, { body: { status } })
+      onChange(status === null ? null : { status, since: board?.since ?? Date.now() })
+      setError(null)
+      window.dispatchEvent(new Event(activitiesResetEvent))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return (
+    <>
+      {error && <span className="text-sm text-rose-600">{error}</span>}
+      {board ? (
+        <>
+          <Tag tone={board.status === "open" ? "live" : "warn"}>on home · {board.status}</Tag>
+          {board.status === "open" ? (
+            <Button onClick={() => void set("closed")}>
+              <Icon name="lock" /> Close on home
+            </Button>
+          ) : (
+            <Button variant="success" onClick={() => void set("open")}>
+              <Icon name="play" /> Open on home
+            </Button>
+          )}
+          <Button variant="ghost" onClick={() => void set(null)}>
+            Take off home
+          </Button>
+        </>
+      ) : (
+        <Button
+          onClick={() => void set("open")}
+          title="Open it on phones alongside the stage, until you take it off"
+        >
+          <Icon name="layers" /> Open on home
+        </Button>
+      )}
+    </>
+  )
 }
 
 function StageButtons({ activityId }: { activityId: string }) {

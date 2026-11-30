@@ -53,12 +53,21 @@ describe("openDatabase", () => {
     old.close()
 
     const db = openDatabase(path)
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(5)
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(7)
     expect(tables(db)).toEqual(
       expect.arrayContaining(["presentations", "scores", "secret_santa_admin_actions"]),
     )
     expect(columns(db, "activities")).toEqual(
-      expect.arrayContaining(["presentation_id", "members_only", "counts_to_leaderboard"]),
+      expect.arrayContaining([
+        "presentation_id",
+        "members_only",
+        "counts_to_leaderboard",
+        "audience_activity_id",
+        "audience_emails",
+        "public_name",
+        "board_status",
+        "board_since",
+      ]),
     )
     expect(columns(db, "responses")).toContain("user_email")
     expect(db.prepare("SELECT slug FROM activities").all()).toEqual([{ slug: "santa" }])
@@ -69,7 +78,7 @@ describe("openDatabase", () => {
     const path = tempPath()
     openDatabase(path).close()
     const db = openDatabase(path)
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(5)
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(7)
     db.close()
   })
 })

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { StringLights, WinterBackdrop } from "../../activities/secret-santa/decorations.tsx"
 import { SecretSantaTeasers, useSecretSantas } from "../../activities/secret-santa/ui.tsx"
 import { activityUIs } from "../../activities/ui-registry.ts"
@@ -7,22 +7,18 @@ import { CountsToLeaderboard, Leaderboard, type LeaderboardView, MyPlace } from 
 import { Backdrop, Orbit, Wordmark } from "../brand.tsx"
 import { Icon } from "../icons.tsx"
 import { cx } from "../ui.tsx"
+import { ActivityCards, activityName, type ShownActivity } from "./ActivityCards.tsx"
 
 interface AudienceStage {
   status: "open" | "closed"
   changedAt: number
-  activity: {
-    id: string
-    type: string
-    config: unknown
-    /** Only Soci may answer it. */
-    membersOnly: boolean
-    countsToLeaderboard: boolean
-  } | null
+  activity: ShownActivity["activity"] | null
   myResponse: unknown
-  outcome: { draw: object; youWon: boolean; points: number | null } | null
+  outcome: ShownActivity["outcome"]
   /** The running presentation's points, if one is running. */
   leaderboard: LeaderboardView | null
+  /** What else this person can answer right now, open alongside the stage. */
+  board: Omit<ShownActivity, "live">[]
 }
 
 /** How often an open page asks whether the admins switched Christmas mode on or off. */
@@ -76,7 +72,7 @@ export function AudiencePage() {
   let content: ReactNode
   if (me.loading && !me.data) content = <Spinner />
   else if (!user) content = <SignIn />
-  else content = <SignedIn me={user} />
+  else content = <SignedIn me={user} christmas={christmas} />
 
   return (
     <div className="relative flex min-h-dvh flex-col text-slate-950">
@@ -115,7 +111,7 @@ export function AudiencePage() {
  * screen and, for people who are not Soci, of the Soci-only lock. Above a live activity it shrinks to
  * one line, so the activity still fits one phone screen.
  */
-function SignedIn({ me }: { me: Me }) {
+function SignedIn({ me, christmas }: { me: Me; christmas: boolean }) {
   const santas = useSecretSantas()
   const santa = Boolean(santas?.length)
   const [playing, setPlaying] = useState(false)
@@ -123,7 +119,7 @@ function SignedIn({ me }: { me: Me }) {
   return (
     <div className={playing ? "space-y-3" : "space-y-6 tall:space-y-8"}>
       {santas && santa && <SecretSantaTeasers santas={santas} compact={playing} />}
-      <Live me={me} santa={santa} onPlaying={setPlaying} />
+      <Live me={me} santa={santa} christmas={christmas} onPlaying={setPlaying} />
     </div>
   )
 }
@@ -131,61 +127,141 @@ function SignedIn({ me }: { me: Me }) {
 function Live({
   me,
   santa = false,
+  christmas = false,
   onPlaying,
 }: {
   me: Me
   santa?: boolean
+  christmas?: boolean
   /** Whether an activity this person can answer is on screen. */
   onPlaying?: (playing: boolean) => void
 }) {
   const [stage, setStage] = useState<AudienceStage | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // With several things to answer, the one opened from its card.
+  const [selected, setSelected] = useState<string | null>(null)
   const connected = useEventStream("/api/audience/events", {
-    stage: (data: AudienceStage) => {
-      setStage(data)
-      setError(null)
-    },
+    stage: (data: AudienceStage) => setStage(data),
   })
 
-  const ui = stage?.activity && activityUIs[stage.activity.type]
+  const stageUI = stage?.activity && activityUIs[stage.activity.type]
   const locked = Boolean(stage?.activity?.membersOnly && !me.canParticipate && !me.isAdmin)
-  const playing = Boolean(ui) && !locked
+  const items: ShownActivity[] = stage
+    ? [
+        ...(stage.activity && stageUI && !locked
+          ? [
+              {
+                activity: stage.activity,
+                status: stage.status,
+                myResponse: stage.myResponse,
+                outcome: stage.outcome,
+                live: true,
+              },
+            ]
+          : []),
+        ...stage.board
+          .filter((item) => activityUIs[item.activity.type])
+          .map((item) => ({ ...item, live: false })),
+      ]
+    : []
+  const only = items.length === 1 ? items[0] : undefined
+  const shown = items.find((item) => item.activity.id === selected) ?? only
+
+  // The one thing to answer stays open when a second one arrives: no lost typing.
+  const onlyId = only?.activity.id
+  useEffect(() => {
+    if (onlyId) setSelected(onlyId)
+  }, [onlyId])
+
+  // Whatever the presenter puts on stage comes to the front, even from the list of cards.
+  const stageId = stage?.activity?.id ?? null
+  const seenStage = useRef<string | null>(null)
+  useEffect(() => {
+    if (stageId && stageId !== seenStage.current) setSelected(stageId)
+    seenStage.current = stageId
+  }, [stageId])
+
+  const playing = Boolean(shown)
   useEffect(() => onPlaying?.(playing), [onPlaying, playing])
 
   if (!stage) return <Spinner />
 
-  if (!stage.activity || !ui) {
-    if (santa) return stage.leaderboard ? <Leaderboard board={stage.leaderboard} /> : null
+  if (shown) {
     return (
-      <div className="space-y-10">
-        <Centered
-          emblem
-          kicker={stage.leaderboard ? "Between games" : "You're in"}
-          title={stage.leaderboard ? "Catch your breath" : "Nothing to answer right now"}
-          text="Keep this page open: questions show up here as soon as the presenter asks them."
-          footer={<ConnectionDot connected={connected} />}
-        />
+      <ActivityView
+        key={shown.activity.id}
+        me={me}
+        shown={shown}
+        connected={connected}
+        leaderboard={stage.leaderboard}
+        onBack={items.length > 1 ? () => setSelected(null) : undefined}
+        onSaved={setStage}
+      />
+    )
+  }
+
+  if (items.length > 1) {
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-end">
+          <ConnectionDot connected={connected} />
+        </div>
+        <ActivityCards items={items} christmas={christmas} onOpen={setSelected} />
         {stage.leaderboard && <Leaderboard board={stage.leaderboard} />}
       </div>
     )
   }
 
-  const activity = stage.activity
-  if (locked) {
+  if (stage.activity && stageUI && locked) {
     if (santa) return stage.leaderboard ? <Leaderboard board={stage.leaderboard} /> : null
     return (
-      <div key={activity.id} className="space-y-10">
+      <div key={stage.activity.id} className="space-y-10">
         <SociOnly />
         {stage.leaderboard && <Leaderboard board={stage.leaderboard} />}
       </div>
     )
   }
+
+  if (santa) return stage.leaderboard ? <Leaderboard board={stage.leaderboard} /> : null
+  return (
+    <div className="space-y-10">
+      <Centered
+        emblem
+        kicker={stage.leaderboard ? "Between games" : "You're in"}
+        title={stage.leaderboard ? "Catch your breath" : "Nothing to answer right now"}
+        text="Keep this page open: questions show up here as soon as the presenter asks them."
+        footer={<ConnectionDot connected={connected} />}
+      />
+      {stage.leaderboard && <Leaderboard board={stage.leaderboard} />}
+    </div>
+  )
+}
+
+/** One activity, answered right here; `onBack` returns to the cards when there are several. */
+function ActivityView({
+  me,
+  shown,
+  connected,
+  leaderboard,
+  onBack,
+  onSaved,
+}: {
+  me: Me
+  shown: ShownActivity
+  connected: boolean
+  leaderboard: LeaderboardView | null
+  onBack?: () => void
+  onSaved: (stage: AudienceStage) => void
+}) {
+  const [error, setError] = useState<string | null>(null)
+  const ui = activityUIs[shown.activity.type]
+  if (!ui) return null
+  const open = shown.status === "open"
   const submit = async (response: unknown) => {
     try {
       const saved = await api<{ response: unknown; stage: AudienceStage }>("/api/audience/respond", {
-        body: { activityId: activity.id, response },
+        body: { activityId: shown.activity.id, response },
       })
-      setStage(saved.stage)
+      onSaved(saved.stage)
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong")
@@ -194,30 +270,41 @@ function Live({
   }
 
   return (
-    <div key={activity.id} className="animate-pop-in space-y-3 tall:space-y-4">
-      <div className="flex items-center justify-between">
-        <StatusPill open={stage.status === "open"} />
+    <div className="animate-pop-in space-y-3 tall:space-y-4">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full py-1 pr-3 text-sm font-medium text-pn"
+        >
+          <Icon name="arrow-left" className="size-4 shrink-0" />
+          <span className="truncate">All activities</span>
+        </button>
+      )}
+      <div className="flex items-center justify-between gap-3">
+        <StatusPill open={open} />
+        {onBack && !shown.live && (
+          <span className="min-w-0 truncate text-xs font-medium text-slate-500">{activityName(shown)}</span>
+        )}
         <ConnectionDot connected={connected} />
       </div>
-      <CountsToLeaderboard.Provider value={activity.countsToLeaderboard}>
+      <CountsToLeaderboard.Provider value={shown.activity.countsToLeaderboard}>
         <ui.Audience
-          config={activity.config}
+          config={shown.activity.config}
           me={me}
-          outcome={stage.outcome}
-          response={stage.myResponse}
-          open={stage.status === "open"}
+          outcome={shown.outcome}
+          response={shown.myResponse}
+          open={open}
           submit={submit}
         />
       </CountsToLeaderboard.Provider>
       {/* Once answers are locked the activity itself explains why (too slow, closed…). */}
-      {error && stage.status === "open" && (
+      {error && open && (
         <p className="rounded-2xl border-[1.5px] border-rose-200 bg-rose-50/80 px-4 py-3 text-center text-sm text-rose-700">
           {error}
         </p>
       )}
-      {stage.status === "closed" && stage.leaderboard && (
-        <MyPlace board={stage.leaderboard} className="glass animate-pop-in px-5 py-3" />
-      )}
+      {!open && leaderboard && <MyPlace board={leaderboard} className="glass animate-pop-in px-5 py-3" />}
     </div>
   )
 }
