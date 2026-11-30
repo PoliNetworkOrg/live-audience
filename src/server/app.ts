@@ -236,6 +236,8 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         if (initial) send("results", store.getResults(initial))
         if (stage.presentationId) send("leaderboard", store.getLeaderboard(stage.presentationId))
         send("audience", store.getAudienceCounts())
+        // Also on reconnecting: what changed meanwhile is not missed, empty board included.
+        onBoard()
         store.events.on("stage", onStage)
         store.events.on("results", onResults)
         store.events.on("leaderboard", onLeaderboard)

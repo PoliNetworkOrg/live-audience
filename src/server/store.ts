@@ -327,7 +327,7 @@ export class Store {
     if (!isRestricted(activity)) return true
     if (
       user.email &&
-      user.emailVerified !== false &&
+      user.emailVerified === true &&
       activity.audienceEmails.includes(normalizeEmail(user.email))
     )
       return true

@@ -7,9 +7,30 @@ import { Store } from "../src/server/store.ts"
 
 const people: Record<string, SessionUser> = {
   admin: { id: "admin", name: "Ada", canParticipate: true, isAdmin: true },
-  x: { id: "x", name: "Xena", email: "x@example.test", canParticipate: true, isAdmin: false },
-  y: { id: "y", name: "Yuri", email: "y@example.test", canParticipate: true, isAdmin: false },
-  guest: { id: "guest", name: "Nico", email: "guest@example.test", canParticipate: false, isAdmin: false },
+  x: {
+    id: "x",
+    name: "Xena",
+    email: "x@example.test",
+    emailVerified: true,
+    canParticipate: true,
+    isAdmin: false,
+  },
+  y: {
+    id: "y",
+    name: "Yuri",
+    email: "y@example.test",
+    emailVerified: true,
+    canParticipate: true,
+    isAdmin: false,
+  },
+  guest: {
+    id: "guest",
+    name: "Nico",
+    email: "guest@example.test",
+    emailVerified: true,
+    canParticipate: false,
+    isAdmin: false,
+  },
 }
 
 const session: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
@@ -146,6 +167,40 @@ describe("the home board", () => {
     expect(store.canSee(a, x)).toBe(true)
     expect(store.canSee(a, { ...x, emailVerified: true })).toBe(true)
     expect(store.canSee(a, { ...x, emailVerified: false })).toBe(false)
+    // No claim (older sessions, an IdP that does not say): not verified.
+    expect(store.canSee(a, { ...x, emailVerified: undefined })).toBe(false)
+  })
+
+  it("sends the board as soon as an admin or presentation stream connects, even when empty", async () => {
+    const { store, poll } = setup()
+    const app = createApp({ store, session })
+    const firstBoard = async () => {
+      const controller = new AbortController()
+      const res = await app.request(`/api/v1/events?key=${store.getApiKey()}`, { signal: controller.signal })
+      const reader = (res.body as ReadableStream<Uint8Array>).getReader()
+      const decoder = new TextDecoder()
+      let text = ""
+      const deadline = Date.now() + 2000
+      try {
+        while (Date.now() < deadline) {
+          const found = text.match(/event: board\ndata: (.*)\n/)
+          if (found) return JSON.parse(found[1] as string)
+          const chunk = await Promise.race([
+            reader.read(),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), deadline - Date.now())),
+          ])
+          if (chunk && !chunk.done) text += decoder.decode(chunk.value, { stream: true })
+        }
+        return undefined
+      } finally {
+        controller.abort()
+        await reader.cancel().catch(() => {})
+      }
+    }
+    expect(await firstBoard()).toEqual([])
+    const a = poll("a")
+    store.setBoard(a.id, "closed")
+    expect(await firstBoard()).toEqual([{ id: a.id, slug: "a", status: "closed" }])
   })
 
   it("keeps an activity in one place: on stage or on the board", () => {

@@ -18,8 +18,8 @@ export interface SessionUser {
   /** Contact address from the IdP's `email` claim, when it gives one. Used only to send activity emails. */
   email?: string
   /**
-   * False when the IdP says it did not verify `email`: then it opens no activity reserved to it.
-   * Sessions from before this was recorded have none.
+   * Whether the IdP verified `email` (its `email_verified` claim). Only a verified email opens
+   * activities reserved to it; sessions from before this was recorded have none until they sign in again.
    */
   emailVerified?: boolean
   /** May answer activities (has the audience role, Socio by default). */
@@ -225,8 +225,9 @@ export function createAuth(env: Env, db: Database) {
               id: `${persona.id}-${n}`,
               name: `${persona.name} ${n}`,
               email: `${persona.id}-${n}@example.test`,
+              emailVerified: true,
             }
-          : { ...persona, email: `${persona.id}@example.test` },
+          : { ...persona, email: `${persona.id}@example.test`, emailVerified: true },
         idToken: null,
       })
       return c.redirect(returnTo)

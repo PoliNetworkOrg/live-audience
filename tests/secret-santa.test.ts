@@ -21,7 +21,14 @@ const people: Record<string, SessionUser> = {
   ...Object.fromEntries(
     ["a", "b", "c", "d"].map((id) => [
       id,
-      { id, name: `Name ${id}`, email: `${id}@example.test`, canParticipate: false, isAdmin: false },
+      {
+        id,
+        name: `Name ${id}`,
+        email: `${id}@example.test`,
+        emailVerified: true,
+        canParticipate: false,
+        isAdmin: false,
+      },
     ]),
   ),
   socio: { id: "socio", name: "Sara", canParticipate: true, isAdmin: false },

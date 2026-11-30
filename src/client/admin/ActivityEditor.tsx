@@ -297,10 +297,11 @@ function EmailList({ value, onChange }: { value: string[]; onChange: (emails: st
 }
 
 function parseEmails(text: string): string[] {
-  // Pasted from a mail client, "Mario Rossi <mario@x.it>" counts as its address.
-  const addresses = text
-    .split(/[\n,;]+/)
-    .flatMap((part) => part.match(/<([^<>]+)>/)?.[1] ?? part.split(/\s+/))
+  // Pasted from a mail client, "Mario Rossi <mario@x.it> Anna <anna@x.it>" counts as its addresses.
+  const addresses = text.split(/[\n,;]+/).flatMap((part) => {
+    const bracketed = [...part.matchAll(/<([^<>]+)>/g)].map((match) => match[1] as string)
+    return bracketed.length ? bracketed : part.split(/\s+/)
+  })
   return [...new Set(addresses.map((email) => email.trim().toLowerCase()).filter(Boolean))]
 }
 
