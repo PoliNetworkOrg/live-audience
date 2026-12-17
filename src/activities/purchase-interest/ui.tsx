@@ -96,13 +96,13 @@ function Audience({
             }}
             className="justify-center text-xl"
           >
-            {value ? "Yes" : "No"}
+            {value ? "Sì" : "No"}
           </ChoiceButton>
         ))}
       </div>
       {buy && (
         <label className="block space-y-2.5">
-          <Hint>Maximum price you would pay (€), in whole euros</Hint>
+          <Hint>Il prezzo massimo che pagheresti, in euro interi</Hint>
           <input
             type="number"
             min={0}
@@ -117,37 +117,38 @@ function Audience({
       )}
       {open && (
         <SubmitButton disabled={!dirty || saving} onClick={() => void send()}>
-          {saving ? "Sending…" : response ? "Update answer" : "Send answer"}
+          {saving ? "Invio…" : response ? "Aggiorna la risposta" : "Invia la risposta"}
         </SubmitButton>
       )}
       {!open ? (
         response?.buy ? (
-          <Verdict tone="info" icon="cart" title="Noted!">
-            You'd pay up to €{response.price}. Let's see what everyone else said.
+          <Verdict tone="info" icon="cart" title="Segnato!">
+            Pagheresti fino a {response.price} €. Vediamo cosa hanno risposto gli altri.
           </Verdict>
         ) : response ? (
-          <Verdict tone="info" icon="circle-check" title="Noted!">
-            Not for you, and that's useful to know too.
+          <Verdict tone="info" icon="circle-check" title="Segnato!">
+            Non fa per te, ed è utile saperlo anche questo.
           </Verdict>
         ) : (
-          <Verdict tone="info" icon="lock" title="Answers are closed">
-            No answer from you this time.
+          <Verdict tone="info" icon="lock" title="Risposte chiuse">
+            Stavolta nessuna risposta da parte tua.
           </Verdict>
         )
       ) : response && !dirty ? (
-        <Saved id={response}>Answer saved. You can change it until answers close.</Saved>
+        <Saved id={response}>Risposta salvata. Puoi cambiarla finché le risposte sono aperte.</Saved>
       ) : (
-        <Hint className="text-center">{buy ? "Enter the price before sending." : "Choose yes or no."}</Hint>
+        <Hint className="text-center">{buy ? "Scrivi il prezzo prima di inviare." : "Scegli sì o no."}</Hint>
       )}
     </div>
   )
 }
 
 function Results({ results }: { config: PurchaseConfig; results: PurchaseResults }) {
+  const t = useT()
   const bars = [
     { label: "No", count: results.no, percent: results.noPercent },
     ...results.bands.map((band) => ({
-      label: `Yes, ${band.label}`,
+      label: `${t({ it: "Sì", en: "Yes" })}, ${band.label}`,
       count: band.count,
       percent: band.percent,
     })),
@@ -178,7 +179,10 @@ function Results({ results }: { config: PurchaseConfig; results: PurchaseResults
         ))}
       </div>
       <p className="text-xs text-slate-500">
-        {results.totalRespondents} respondents: {results.yes} yes, {results.no} no
+        {t({
+          it: `${results.totalRespondents} risposte: ${results.yes} sì, ${results.no} no`,
+          en: `${results.totalRespondents} respondents: ${results.yes} yes, ${results.no} no`,
+        })}
       </p>
     </div>
   )

@@ -2,12 +2,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { StringLights, WinterBackdrop } from "../../activities/secret-santa/decorations.tsx"
 import { SecretSantaTeasers, useSecretSantas } from "../../activities/secret-santa/ui.tsx"
 import { activityUIs } from "../../activities/ui-registry.ts"
-import { api, loginUrl, logout, type Me, useEventStream, useMe } from "../api.ts"
+import { ApiError, api, loginUrl, logout, type Me, useEventStream, useMe } from "../api.ts"
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, MyPlace } from "../audience-ui.tsx"
 import { Backdrop, Orbit, Wordmark } from "../brand.tsx"
 import { Icon } from "../icons.tsx"
 import { cx } from "../ui.tsx"
-import { activityName, type ShownActivity } from "./shown.ts"
+import { activityName, type ShownActivity, typeLabel } from "./shown.ts"
 
 /** What is on one of the stages this person sees. */
 interface StageItem extends ShownActivity {
@@ -124,7 +124,7 @@ function SignedIn({ me, christmas }: { me: Me; christmas: boolean }) {
 
 function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolean; christmas?: boolean }) {
   const [view, setView] = useState<AudienceView | null>(null)
-  // The stage picked from the "Also for you" row; the first one otherwise.
+  // The stage picked from the "Anche per te" row; the first one otherwise.
   const [selected, setSelected] = useState<string | null>(null)
   const connected = useEventStream("/api/audience/events", {
     stage: (data: AudienceView) => setView(data),
@@ -202,9 +202,9 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
     >
       <Centered
         emblem
-        kicker={leaderboard ? "Between games" : "You're in"}
-        title={leaderboard ? "Catch your breath" : "Nothing to answer right now"}
-        text="Keep this page open: questions show up here as soon as the presenter asks them."
+        kicker={leaderboard ? "Tra un gioco e l'altro" : "Ci sei"}
+        title={leaderboard ? "Riprendi fiato" : "Per ora niente a cui rispondere"}
+        text="Tieni aperta questa pagina: le domande compaiono qui appena chi presenta le fa."
         footer={<ConnectionDot connected={connected} />}
       />
       {leaderboard && <Leaderboard board={leaderboard} />}
@@ -224,13 +224,13 @@ function AlsoForYou({
 }) {
   return (
     <nav
-      aria-label="Also for you"
+      aria-label="Anche per te"
       className={cx(
         "flex flex-wrap items-center gap-2",
         christmas && "rounded-[20px] border border-white bg-white/85 px-4 py-3",
       )}
     >
-      <span className="kicker mr-1">Also for you</span>
+      <span className="kicker mr-1">Anche per te</span>
       {items.map((item) => {
         const open = item.status === "open" && !item.locked
         return (
@@ -245,7 +245,7 @@ function AlsoForYou({
               className={cx("size-2 shrink-0 rounded-full", open ? "bg-emerald-500" : "bg-slate-300")}
             />
             <span className="truncate">{activityName(item)}</span>
-            <span className="sr-only">{open ? "(open)" : "(closed)"}</span>
+            <span className="sr-only">{open ? "(aperta)" : "(chiusa)"}</span>
           </button>
         )
       })}
@@ -281,14 +281,14 @@ export function ActivityView({
       onSaved(saved.stage)
       setError(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong")
+      setError(answerError(e))
       throw e
     }
   }
 
   return (
     <section
-      aria-label={ui.definition.label}
+      aria-label={typeLabel(shown.activity.type)}
       className={cx(
         "animate-pop-in space-y-4",
         christmas &&
@@ -297,7 +297,7 @@ export function ActivityView({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          {christmas && <span className="kicker">{ui.definition.label}</span>}
+          {christmas && <span className="kicker">{typeLabel(shown.activity.type)}</span>}
           <StatusPill open={open} christmas={christmas} />
         </div>
         <ConnectionDot connected={connected} />
@@ -323,23 +323,37 @@ export function ActivityView({
   )
 }
 
+/**
+ * Why an answer was refused, in Italian: the server's messages are in English for the admin and the
+ * API key, so the phone picks its own words from the status.
+ */
+export function answerError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 400) return "Risposta non valida: controllala e riprova."
+    if (error.status === 401) return "La sessione è scaduta: ricarica la pagina e accedi di nuovo."
+    if (error.status === 403) return "Questa è riservata ai Soci."
+    if (error.status === 409) return "Le risposte non sono aperte in questo momento."
+  }
+  return "Qualcosa è andato storto. Riprova."
+}
+
 function SignIn() {
   return (
     <Centered
       emblem
-      kicker="Live questions"
+      kicker="Domande dal vivo"
       title={
         <>
-          Join the <span className="text-gradient">presentation</span>
+          Partecipa alla <span className="text-gradient">presentazione</span>
         </>
       }
-      text="Sign in with your PoliNetwork account to vote, answer and play along."
+      text="Accedi con il tuo account PoliNetwork per votare, rispondere e giocare."
       footer={
         <a
           href={loginUrl("/")}
           className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-pn px-6 py-4 font-headline text-lg font-medium text-white shadow-[0_16px_32px_-16px_rgb(17_86_174/0.8)] transition hover:bg-pn-deep active:scale-[0.98]"
         >
-          Sign in with PoliNetwork
+          Accedi con PoliNetwork
           <Icon name="arrow-right" className="size-5" />
         </a>
       }
@@ -352,16 +366,16 @@ function SociOnly() {
   return (
     <Centered
       icon="lock"
-      kicker="Soci only"
-      title="This one is for Soci"
-      text="Only PoliNetwork members (Soci) can answer this one. Keep this page open: the next game may be open to everyone. If you are a Socio, sign out and in again."
+      kicker="Solo Soci"
+      title="Questa è per i Soci"
+      text="A questa possono rispondere solo i Soci di PoliNetwork. Tieni aperta la pagina: il prossimo gioco potrebbe essere aperto a tutti. Se sei Socio, esci e rientra."
       footer={
         <button
           type="button"
           onClick={() => void logout()}
           className="text-sm font-medium text-pn underline underline-offset-4"
         >
-          Sign out
+          Esci
         </button>
       }
     />
@@ -387,7 +401,7 @@ function UserMenu({ user }: { user: Me }) {
           "glass flex min-w-9 items-center gap-2 rounded-full! py-1 pl-1 text-slate-700 hover:bg-white/80",
           user.isAdmin ? "pr-1 sm:pr-3" : "pr-3",
         )}
-        title={`Signed in as ${user.name}. Sign out`}
+        title={`Accesso come ${user.name}. Esci`}
       >
         {user.picture ? (
           <img src={user.picture} alt="" className="size-7 shrink-0 rounded-full" />
@@ -464,7 +478,7 @@ function StatusPill({ open, christmas }: { open: boolean; christmas: boolean }) 
       ) : (
         <Icon name="lock" className="size-3.5" />
       )}
-      {open ? (christmas ? "Open" : "Live") : "Closed"}
+      {open ? (christmas ? "Aperta" : "Live") : "Chiusa"}
     </span>
   )
 }
@@ -472,7 +486,7 @@ function StatusPill({ open, christmas }: { open: boolean; christmas: boolean }) 
 function ConnectionDot({ connected }: { connected: boolean }) {
   return connected ? null : (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
-      <span className="size-1.5 motion-safe:animate-pulse rounded-full bg-amber-400" /> Reconnecting…
+      <span className="size-1.5 motion-safe:animate-pulse rounded-full bg-amber-400" /> Riconnessione…
     </span>
   )
 }

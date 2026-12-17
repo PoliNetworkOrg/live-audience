@@ -90,7 +90,9 @@ function Audience({
     <div className="space-y-3 tall:space-y-4">
       <Question>{config.prompt}</Question>
       <label className="block space-y-2.5">
-        <Hint>Up to {config.maxWords} words or short phrases, one per line (60 characters each).</Hint>
+        <Hint>
+          Fino a {config.maxWords} parole o frasi brevi, una per riga (al massimo 60 caratteri ciascuna).
+        </Hint>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -102,48 +104,52 @@ function Audience({
       </label>
       {open && (
         <SubmitButton disabled={!parsed.success || !dirty || saving} onClick={() => void send()}>
-          {saving ? "Sending…" : response ? "Update answer" : "Send"}
+          {saving ? "Invio…" : response ? "Aggiorna la risposta" : "Invia"}
         </SubmitButton>
       )}
       {open && entries.length > 0 && !parsed.success && (
         <p className="text-sm text-amber-700">
-          Use up to {config.maxWords} lines, with at most 60 characters per entry.
+          Usa al massimo {config.maxWords} righe, con al massimo 60 caratteri ciascuna.
         </p>
       )}
       {!open ? (
         response ? (
-          <Verdict tone="info" icon="cloud" title="Your words are in the cloud">
-            Can you spot them on the screen?
+          <Verdict tone="info" icon="cloud" title="Le tue parole sono nella nuvola">
+            Riesci a trovarle sullo schermo?
           </Verdict>
         ) : (
-          <Verdict tone="info" icon="lock" title="Answers are closed">
-            No words from you this time.
+          <Verdict tone="info" icon="lock" title="Risposte chiuse">
+            Stavolta niente parole da parte tua.
           </Verdict>
         )
       ) : response && !dirty ? (
-        <Saved id={response}>Answer saved. You can change it until answers close.</Saved>
+        <Saved id={response}>Risposta salvata. Puoi cambiarla finché le risposte sono aperte.</Saved>
       ) : (
-        <Hint className="text-center">The more people repeat a word, the larger it appears.</Hint>
+        <Hint className="text-center">Più persone ripetono una parola, più diventa grande.</Hint>
       )}
     </div>
   )
 }
 
 function Results({ results }: { config: WordCloudConfig; results: WordCloudResults }) {
+  const t = useT()
+  const respondents = t({ it: "persone", en: "respondents" })
   const max = results.words.reduce((value, word) => Math.max(value, word.count), 1)
   return (
     <div className="space-y-4">
       <section
         className="flex min-h-32 flex-wrap items-center justify-center gap-x-3 gap-y-2"
-        aria-label="Word cloud"
+        aria-label={t({ it: "Nuvola di parole", en: "Word cloud" })}
       >
         {results.words.length === 0 ? (
-          <p className="text-sm text-slate-500">Waiting for answers…</p>
+          <p className="text-sm text-slate-500">
+            {t({ it: "In attesa di risposte…", en: "Waiting for answers…" })}
+          </p>
         ) : (
           results.words.map(({ text, count }) => (
             <span
               key={text}
-              title={`${count} respondents`}
+              title={`${count} ${respondents}`}
               className={cx(
                 "max-w-full font-display font-medium tracking-tight break-words transition-all",
                 count / max > 0.66 ? "text-pn" : count / max > 0.33 ? "text-sky-700" : "text-blue-400",
@@ -151,12 +157,16 @@ function Results({ results }: { config: WordCloudConfig; results: WordCloudResul
               style={{ fontSize: `${14 + 34 * (count / max)}px`, lineHeight: 1.2 }}
             >
               {text}
-              <span className="sr-only">: {count} respondents</span>
+              <span className="sr-only">
+                : {count} {respondents}
+              </span>
             </span>
           ))
         )}
       </section>
-      <p className="text-xs text-slate-500">{results.totalRespondents} respondents</p>
+      <p className="text-xs text-slate-500">
+        {results.totalRespondents} {respondents}
+      </p>
     </div>
   )
 }

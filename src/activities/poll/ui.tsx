@@ -125,7 +125,7 @@ function Audience({
   submit: (response: PollResponse) => Promise<void>
 }) {
   const single = config.maxChoices === 1
-  const counted = useOneOf(["Your vote is in!", "Vote counted!", "Democracy thanks you!"])
+  const counted = useOneOf(["Voto registrato!", "Voto contato!", "La democrazia ti ringrazia!"])
   const [selected, setSelected] = useState<string[]>(response?.choices ?? [])
   const [saving, setSaving] = useState(false)
   const saved = response?.choices ?? []
@@ -166,7 +166,7 @@ function Audience({
       <Question>{config.question}</Question>
       {!single && open && (
         <Hint>
-          Pick up to {config.maxChoices}{" "}
+          Scegline fino a {config.maxChoices}{" "}
           <span className="font-display font-medium text-sky-700 tabular-nums">
             ({selected.length}/{config.maxChoices})
           </span>
@@ -192,29 +192,30 @@ function Audience({
           disabled={!dirty || selected.length === 0 || saving}
           onClick={() => void send(selected)}
         >
-          {saving ? "Sending…" : saved.length ? "Update vote" : "Vote"}
+          {saving ? "Invio…" : saved.length ? "Aggiorna il voto" : "Vota"}
         </SubmitButton>
       )}
       {!open ? (
         saved.length ? (
           <Verdict tone="info" icon="eye" title={counted}>
-            Eyes on the screen for the results.
+            Guarda lo schermo per i risultati.
           </Verdict>
         ) : (
-          <Verdict tone="info" icon="hourglass" title="You missed this one">
-            Voting is closed. Be quicker next time!
+          <Verdict tone="info" icon="hourglass" title="Questa te la sei persa">
+            Le votazioni sono chiuse. La prossima volta sii più veloce!
           </Verdict>
         )
       ) : saved.length && !dirty ? (
-        <Saved id={saved}>Vote saved. You can change it until the poll closes.</Saved>
+        <Saved id={saved}>Voto salvato. Puoi cambiarlo finché il sondaggio è aperto.</Saved>
       ) : (
-        single && <Hint className="text-center">Tap an option to vote.</Hint>
+        single && <Hint className="text-center">Tocca una risposta per votare.</Hint>
       )}
     </div>
   )
 }
 
 function Results({ results }: { config: PollConfig; results: PollResults }) {
+  const t = useT()
   const max = Math.max(1, ...results.options.map((o) => o.votes))
   return (
     <div className="space-y-4">
@@ -229,7 +230,9 @@ function Results({ results }: { config: PollConfig; results: PollResults }) {
           <Bar value={o.votes} max={max} />
         </div>
       ))}
-      <p className="text-xs text-slate-500">{results.totalVoters} voters</p>
+      <p className="text-xs text-slate-500">
+        {results.totalVoters} {t({ it: "votanti", en: "voters" })}
+      </p>
     </div>
   )
 }

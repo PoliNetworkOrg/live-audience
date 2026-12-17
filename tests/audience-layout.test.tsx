@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { ActivityView } from "../src/client/audience/AudiencePage.tsx"
+import { ApiError } from "../src/client/api.ts"
+import { ActivityView, answerError } from "../src/client/audience/AudiencePage.tsx"
 import type { ShownActivity } from "../src/client/audience/shown.ts"
 
 const me = { id: "one", name: "Sara", canParticipate: true, isAdmin: false }
@@ -47,8 +48,8 @@ describe("audience activity layout", () => {
         expect(html).toContain("Ci sarai il 12 Dicembre?")
         expect(html).not.toContain("987")
         expect(html).not.toContain("Quiz night")
-        expect(html).not.toContain("Leaderboard")
-        expect(html).not.toContain("Play the next game")
+        expect(html).not.toContain("Classifica")
+        expect(html).not.toContain("Gioca alla prossima partita")
       })
     }
   }
@@ -56,5 +57,23 @@ describe("audience activity layout", () => {
   it("shows the ranking when explicitly enabled in Live", () => {
     const html = render({ ...poll, status: "closed" }, true, true)
     expect(html).toContain("987")
+    expect(html).toContain("su 2 con")
+  })
+
+  it("speaks Italian to the audience", () => {
+    const open = render({ ...poll, status: "open" }, true)
+    expect(open).toContain("Sondaggio")
+    expect(open).toContain("Aperta")
+    const closed = render({ ...poll, status: "closed" }, false)
+    expect(closed).toContain("Chiusa")
+    expect(closed).toContain("Guarda lo schermo per i risultati.")
+  })
+
+  it("explains refused answers in Italian, whatever the server said", () => {
+    expect(answerError(new ApiError(409, "This activity is not accepting answers right now"))).toBe(
+      "Le risposte non sono aperte in questo momento.",
+    )
+    expect(answerError(new ApiError(403, "This one is reserved to Soci"))).toBe("Questa è riservata ai Soci.")
+    expect(answerError(new TypeError("Failed to fetch"))).toBe("Qualcosa è andato storto. Riprova.")
   })
 })

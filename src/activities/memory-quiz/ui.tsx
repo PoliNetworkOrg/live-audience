@@ -160,9 +160,9 @@ function Audience({
   /** The last answer this person tried to send, even if it arrived too late. */
   const [tried, setTried] = useState<string | null>(null)
   const nope = useOneOf([
-    "Nope, not it. Try again!",
-    "Not quite! Have another go.",
-    "Wrong… but don't give up.",
+    "No, non è questa. Riprova!",
+    "Non proprio! Fai un altro tentativo.",
+    "Sbagliato… ma non mollare.",
   ])
   const withPoints = quizScoring(config) === "points"
   useEffect(() => {
@@ -199,7 +199,7 @@ function Audience({
       />
     ) : (
       <label className="block space-y-2.5">
-        <span className="block text-sm text-slate-500">Your answer</span>
+        <span className="block text-sm text-slate-500">La tua risposta</span>
         <input
           value={answer}
           onChange={(event) => setAnswer(event.target.value)}
@@ -222,11 +222,11 @@ function Audience({
             <QuizVerdict {...outcome} tried={tried ?? response?.answer} />
           )
         ) : (
-          <Verdict tone="info" icon="hourglass" title="Answers locked">
-            {withPoints ? "Drumroll… the answer is coming up." : "Eyes on the presentation…"}
+          <Verdict tone="info" icon="hourglass" title="Risposte bloccate">
+            {withPoints ? "Rullo di tamburi… sta per arrivare la risposta." : "Occhi sulla presentazione…"}
           </Verdict>
         )}
-        {response && <ShowHide label="your answer">{answerArea}</ShowHide>}
+        {response && <ShowHide label="la tua risposta">{answerArea}</ShowHide>}
       </div>
     )
   }
@@ -236,15 +236,15 @@ function Audience({
       <ShownAs name={me.name} />
       {answerArea}
       <SubmitButton disabled={!dirty || saving} onClick={() => void send()}>
-        {saving ? "Sending…" : response ? "Update answer" : "Send answer"}
+        {saving ? "Invio…" : response ? "Aggiorna la risposta" : "Invia la risposta"}
       </SubmitButton>
       <Hint>
         {withPoints
-          ? "Every correct answer scores, faster ones more. The answer is revealed at the end."
-          : "The first correct answer wins and closes the quiz."}
+          ? "Ogni risposta corretta fa punti, di più se arriva prima. La soluzione si scopre alla fine."
+          : "Vince la prima risposta corretta, e il quiz si chiude."}
       </Hint>
       {response && !dirty && withPoints ? (
-        <Saved id={response}>Locked in! You can change it until the reveal.</Saved>
+        <Saved id={response}>Registrata! Puoi cambiarla fino alla soluzione.</Saved>
       ) : response && !dirty ? (
         // A right answer closes the quiz on the spot: still open means this one was wrong.
         <p key={JSON.stringify(response)} className="animate-wobble text-center font-medium text-rose-600">
@@ -253,10 +253,10 @@ function Audience({
       ) : (
         <Hint className="text-center">
           {config.answerMode === "choice"
-            ? "Choose an option."
+            ? "Scegli una risposta."
             : config.answerMode === "order"
-              ? "Drag the items from first to last, then send."
-              : "Type your answer freely."}
+              ? "Trascina le voci dalla prima all'ultima, poi invia."
+              : "Scrivi la tua risposta."}
         </Hint>
       )}
     </div>
@@ -273,34 +273,38 @@ function PointsVerdict({
   youWon: boolean
   points: number | null
 }) {
-  const cheer = useOneOf(["Correct!", "Nailed it!", "Spot on!"])
+  const cheer = useOneOf(["Giusto!", "Esatto!", "Centrato!"])
   const correct = draw.correct ?? 0
   const others = correct - 1
   if (youWon) {
     return (
-      <Verdict solution tone="win" icon="zap" title="Fastest correct answer!" points={points}>
-        “{draw.answer}” was right, and nobody beat you to it.
+      <Verdict solution tone="win" icon="zap" title="Risposta giusta più veloce!" points={points}>
+        “{draw.answer}” era giusta, e nessuno ti ha battuto sul tempo.
       </Verdict>
     )
   }
   if (points) {
     return (
       <Verdict solution tone="win" icon="circle-check" title={cheer} points={points}>
-        “{draw.answer}” was right
-        {others > 0 ? `, like ${others === 1 ? "one other person" : `${others} others`}.` : "."}{" "}
-        {draw.winner && `${draw.winner.name} was the fastest.`}
+        “{draw.answer}” era giusta
+        {others > 0 ? `, come per ${others === 1 ? "un'altra persona" : `altre ${others} persone`}.` : "."}{" "}
+        {draw.winner && `La più veloce: ${draw.winner.name}.`}
       </Verdict>
     )
   }
   const rightLine =
-    correct === 0 ? "Nobody got it!" : `${correct} ${correct === 1 ? "person" : "people"} got it right.`
+    correct === 0
+      ? "Nessuno l'ha indovinata!"
+      : correct === 1
+        ? "Una persona l'ha indovinata."
+        : `${correct} persone l'hanno indovinata.`
   return points === 0 ? (
-    <Verdict solution tone="lose" icon="circle-x" title="Not quite" points={points}>
-      The answer was “{draw.answer}”. {rightLine}
+    <Verdict solution tone="lose" icon="circle-x" title="Non proprio" points={points}>
+      La risposta era “{draw.answer}”. {rightLine}
     </Verdict>
   ) : (
-    <Verdict solution tone="info" icon="lightbulb" title="Answer revealed">
-      The answer was “{draw.answer}”. {rightLine} Join in on the next one!
+    <Verdict solution tone="info" icon="lightbulb" title="Ecco la risposta">
+      La risposta era “{draw.answer}”. {rightLine} Gioca anche tu alla prossima!
     </Verdict>
   )
 }
@@ -316,46 +320,56 @@ function QuizVerdict({
   points: number | null
   tried: string | undefined
 }) {
-  const cheer = useOneOf(["You got it first!", "Big brain!", "Fastest fingers!"])
+  const cheer = useOneOf(["Prima risposta giusta!", "Che cervello!", "Dita più veloci della sala!"])
   if (youWon) {
     return (
       <Verdict solution points={points} tone="win" icon="trophy" title={cheer}>
-        “{draw.answer}” was right, and you were the quickest. You win!
+        “{draw.answer}” era giusta, e nessuno ti ha battuto sul tempo. Hai vinto!
       </Verdict>
     )
   }
   if (!draw.winner) {
     return (
-      <Verdict solution points={points} tone="info" icon="lightbulb" title="Nobody got it!">
-        The answer was “{draw.answer}”.
+      <Verdict solution points={points} tone="info" icon="lightbulb" title="Nessuno l'ha indovinata!">
+        La risposta era “{draw.answer}”.
       </Verdict>
     )
   }
   const hadIt = tried !== undefined && normalizeAnswer(tried) === normalizeAnswer(draw.answer)
   return (
-    <Verdict solution points={points} tone="lose" icon="hourglass" title="Too slow!">
+    <Verdict solution points={points} tone="lose" icon="hourglass" title="Troppo tardi!">
       {hadIt
-        ? `You had it right, but ${draw.winner.name} was faster.`
-        : `${draw.winner.name} got there first: the answer was “${draw.answer}”.`}
+        ? `Avevi la risposta giusta, ma ${draw.winner.name} ti ha battuto sul tempo.`
+        : `${draw.winner.name} ha risposto prima: la risposta era “${draw.answer}”.`}
     </Verdict>
   )
 }
 
 function Results({ results }: { config: MemoryQuizConfig; results: MemoryQuizResults }) {
+  const t = useT()
+  const winner = results.draw?.winner
+  const first = results.draw?.correct === undefined
   return (
     <div className="space-y-3 text-sm text-slate-700">
-      <p className="text-slate-500">{results.totalParticipants} participants</p>
+      <p className="text-slate-500">
+        {results.totalParticipants} {t({ it: "partecipanti", en: "participants" })}
+      </p>
       {results.draw && (
         <>
-          <p className="label-caps">Answer</p>
+          <p className="label-caps">{t({ it: "Risposta", en: "Answer" })}</p>
           <p className="font-display text-2xl font-medium tracking-tight text-pn">{results.draw.answer}</p>
           <p className="font-medium">
-            {results.draw.winner
-              ? `${results.draw.correct === undefined ? "First" : "Fastest"} correct answer: ${results.draw.winner.name}`
-              : "No correct answer."}
+            {winner
+              ? t({
+                  it: `${first ? "Prima" : "Più veloce"} risposta corretta: ${winner.name}`,
+                  en: `${first ? "First" : "Fastest"} correct answer: ${winner.name}`,
+                })
+              : t({ it: "Nessuna risposta corretta.", en: "No correct answer." })}
           </p>
           {results.draw.correct !== undefined && (
-            <p className="text-slate-500">{results.draw.correct} correct answers</p>
+            <p className="text-slate-500">
+              {results.draw.correct} {t({ it: "risposte corrette", en: "correct answers" })}
+            </p>
           )}
         </>
       )}
