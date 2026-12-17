@@ -37,7 +37,7 @@ import {
   withdrawFromCycle,
 } from "../activities/secret-santa/definition.ts"
 import type { StoredResponse } from "../activities/types.ts"
-import { isReadyTheme, type ThemeId } from "../themes.ts"
+import { isReadyTheme, type ThemeId } from "../shared/themes.ts"
 import type { Database } from "./db.ts"
 
 /** An unreleased draft should never start in the final grace period. */
@@ -2286,6 +2286,8 @@ export class Store {
   }
 
   setTheme(theme: Theme): Theme {
+    // Only themes the audience page can draw: anything else would read back as "default".
+    if (!isReadyTheme(theme)) throw new StoreError(400, `Theme "${theme}" is not available`)
     this.setSetting("theme", theme)
     return theme
   }

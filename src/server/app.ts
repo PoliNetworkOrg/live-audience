@@ -4,7 +4,7 @@ import { cors } from "hono/cors"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { activityDefinitions } from "../activities/registry.ts"
-import { isReadyTheme, type ThemeId } from "../themes.ts"
+import { READY_THEMES, type ThemeId } from "../shared/themes.ts"
 import type { AuthVariables, SessionUser } from "./auth.ts"
 import { sse, throttleByKey } from "./sse.ts"
 import { isRestricted, type Stage, type Store, StoreError } from "./store.ts"
@@ -46,7 +46,7 @@ const presentationBody = z.object({
 })
 // `theme` picks one of the ready themes; `{ christmas }` is the older on/off switch, still accepted.
 const themeBody = z.union([
-  z.object({ theme: z.string().refine(isReadyTheme, "Unknown or unfinished theme") }),
+  z.object({ theme: z.enum(READY_THEMES as [ThemeId, ...ThemeId[]]) }),
   z.object({ christmas: z.boolean() }),
 ])
 const respondBody = z.object({ activityId: z.string(), response: z.unknown() })
@@ -470,7 +470,7 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     )
     .put("/theme", async (c) => {
       const body = await parseBody(c, themeBody)
-      const theme = "theme" in body ? (body.theme as ThemeId) : body.christmas ? "christmas" : "default"
+      const theme = "theme" in body ? body.theme : body.christmas ? "christmas" : "default"
       return c.json(describeTheme(store.setTheme(theme)))
     })
     .get("/api-key", (c) => c.json({ apiKey: store.getApiKey() }))

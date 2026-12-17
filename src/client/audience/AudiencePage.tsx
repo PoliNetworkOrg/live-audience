@@ -21,12 +21,13 @@ interface AudienceStage {
   board: Omit<ShownActivity, "live">[]
 }
 
-/** How often an open page asks whether the admins switched Christmas mode on or off. */
+/** How often an open page asks which theme the admins picked. */
 const THEME_RECHECK_MS = 60_000
 
 /**
- * Whether the admins switched the audience page to Christmas mode ("Modalità Natale"). Asked on
- * load and every minute, so phones that stay open follow the switch without a reload.
+ * Whether the admins picked the Christmas theme (Admin → Impostazioni; see `src/shared/themes.ts`).
+ * Asked on load and every minute, so phones that stay open follow the switch without a reload.
+ * Christmas is the only theme drawn so far: others will read `theme` from the same answer.
  */
 function useChristmas() {
   const [christmas, setChristmas] = useState(false)

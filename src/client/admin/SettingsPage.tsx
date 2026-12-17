@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
-import { THEMES, type ThemeId } from "../../themes.ts"
+import { THEMES, type ThemeId } from "../../shared/themes.ts"
 import { api } from "../api.ts"
-import { LANGS, useLang, useT } from "../i18n.tsx"
+import { LANGS, type Text, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, Card, cx, Tag } from "../ui.tsx"
 import { PageHeader } from "./AdminLayout.tsx"
@@ -23,7 +23,7 @@ function ThemeSettings() {
   const { lang } = useLang()
   const [theme, setTheme] = useState<ThemeId | null>(null)
   const [saving, setSaving] = useState<ThemeId | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Text | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries the request
@@ -32,7 +32,7 @@ function ThemeSettings() {
     setError(null)
     api<{ theme: ThemeId }>("/api/theme")
       .then((data) => !cancelled && setTheme(data.theme))
-      .catch(() => !cancelled && setError(t({ it: "Tema non caricato", en: "Could not load the theme" })))
+      .catch(() => !cancelled && setError({ it: "Tema non caricato", en: "Could not load the theme" }))
     return () => {
       cancelled = true
     }
@@ -47,7 +47,9 @@ function ThemeSettings() {
         (await api<{ theme: ThemeId }>("/api/admin/theme", { method: "PUT", body: { theme: next } })).theme,
       )
     } catch (e) {
-      setError(e instanceof Error ? e.message : t({ it: "Non salvato", en: "Not saved" }))
+      // The server answers in English: say it in the admin's language, its words in brackets.
+      const detail = e instanceof Error && e.message ? ` (${e.message})` : ""
+      setError({ it: `Tema non salvato${detail}`, en: `Theme not saved${detail}` })
     } finally {
       setSaving(null)
     }
@@ -68,7 +70,7 @@ function ThemeSettings() {
       </div>
       {error && (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-rose-600">
-          {error}
+          {t(error)}
           {theme === null && (
             <Button variant="ghost" onClick={() => setAttempt((n) => n + 1)}>
               {t({ it: "Riprova", en: "Retry" })}
@@ -76,31 +78,31 @@ function ThemeSettings() {
           )}
         </p>
       )}
+      {/* Buttons, not radios: arrow keys move between radios and pick each one on the way, which
+          here would switch the theme of every phone at each key press. */}
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <legend className="sr-only">{t({ it: "Tema del pubblico", en: "Audience theme" })}</legend>
         {THEMES.map((option) => {
           const selected = option.id === theme
-          const disabled = !option.ready || theme === null || saving !== null
           return (
-            <label
+            <button
               key={option.id}
+              type="button"
+              aria-pressed={selected}
+              // Not disabled while saving: that would drop the keyboard focus. `choose` waits instead.
+              disabled={!option.ready || theme === null}
+              aria-busy={saving === option.id}
+              onClick={() => void choose(option.id)}
               className={cx(
-                "flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border-[1.5px] px-4 py-3 transition has-focus-visible:ring-4 has-focus-visible:ring-blue-400/30",
+                "flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border-[1.5px] px-4 py-3 text-left transition focus-visible:ring-4 focus-visible:ring-blue-400/30 focus-visible:outline-none",
                 selected
                   ? "border-pn bg-blue-50 text-pn"
                   : option.ready
-                    ? "cursor-pointer border-slate-200 bg-white text-slate-800 hover:border-slate-300"
+                    ? "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
                     : "cursor-not-allowed border-dashed border-slate-200 bg-white/50 text-slate-400",
+                saving && !selected && "cursor-wait",
               )}
             >
-              <input
-                type="radio"
-                name="audience-theme"
-                className="sr-only"
-                checked={selected}
-                disabled={disabled}
-                onChange={() => void choose(option.id)}
-              />
               <span className="font-medium">{option.label[lang]}</span>
               {selected ? (
                 <Tag tone="blue">
@@ -111,7 +113,7 @@ function ThemeSettings() {
               ) : (
                 !option.ready && <span className="text-xs">{t({ it: "In arrivo", en: "Coming soon" })}</span>
               )}
-            </label>
+            </button>
           )
         })}
       </fieldset>

@@ -40,11 +40,16 @@ const LangContext = createContext<{ lang: Lang; setLang: (lang: Lang) => void }>
 /** Remembers the language in this browser: each admin picks their own. */
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(storedLang)
-  activeLang = lang
   useEffect(() => {
+    // Back to the page's own language when leaving the admin.
+    const previous = document.documentElement.lang
     document.documentElement.lang = lang
+    return () => {
+      document.documentElement.lang = previous
+    }
   }, [lang])
   const setLang = useCallback((next: Lang) => {
+    activeLang = next
     setLangState(next)
     try {
       localStorage.setItem(STORAGE_KEY, next)
