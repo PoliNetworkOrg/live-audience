@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react"
-import { useLook } from "../../client/audience/look.ts"
 import {
   Hint,
   Question,
@@ -11,8 +10,9 @@ import {
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { useT } from "../../client/i18n.tsx"
+import { Hub, Motif, mix, Pin, sphere } from "../../client/themes/art.tsx"
+import { useLook } from "../../client/themes/index.ts"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
-import { SPARKLE_PATH, XMAS } from "../secret-santa/decorations.tsx"
 import { type AudienceOutcome, defineActivityUI } from "../ui-types.ts"
 import {
   type WheelAudienceResults,
@@ -116,34 +116,14 @@ function PhoneWheel({
   const fontSize = segments.length <= 6 ? 11 : segments.length <= 10 ? 9 : 7.5
   const maxChars = segments.length <= 6 ? 14 : 12
   const look = useLook()
-  const christmas = look.style === "christmas"
-  const empty = christmas ? [XMAS.ice, XMAS.frost] : ["#eff6ff", "#dbeafe"]
+  const empty = [mix(look.colors.light, "white", 12), mix(look.colors.light, "white", 24)]
   return (
     <div className="relative mx-auto w-60 tall:w-68" aria-hidden>
-      {/* The pointer, fixed at the top: a gold star at Christmas. */}
-      {christmas ? (
-        <svg
-          aria-hidden
-          viewBox="0 0 20 20"
-          className="absolute -top-3 left-1/2 z-10 w-9 -translate-x-1/2 drop-shadow-[0_3px_4px_rgb(0_0_0/0.3)]"
-        >
-          <path d={SPARKLE_PATH} fill={look.wheel.pointer} stroke="white" strokeWidth="1.2" />
-        </svg>
-      ) : (
-        <svg
-          aria-hidden
-          viewBox="0 0 24 20"
-          className="absolute -top-1 left-1/2 z-10 w-7 -translate-x-1/2 drop-shadow"
-        >
-          <path
-            d="M2 1h20L12 19z"
-            fill={look.wheel.pointer}
-            stroke="white"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
+      {/* The pointer, fixed at the top. */}
+      <Pin
+        look={look}
+        className="absolute -top-4 left-1/2 z-10 w-8 -translate-x-1/2 drop-shadow-[0_3px_4px_rgb(0_0_0/0.3)]"
+      />
       <div className="rounded-full">
         <svg
           ref={wheelRef}
@@ -161,7 +141,8 @@ function PhoneWheel({
                 }
           }
         >
-          <circle r="109" fill={look.wheel.rim} />
+          <circle r="109.5" fill={look.wheel.rim} />
+          <circle r="101.5" fill="none" stroke={look.colors.accent} strokeWidth="2" />
           {segments.map((name, index) => {
             const from = index * size
             const colors = !names.length
@@ -179,7 +160,7 @@ function PhoneWheel({
                   <path
                     d={`M0 0L${point(from)}A100 100 0 ${size > 180 ? 1 : 0} 1 ${point(from + size)}Z`}
                     fill={colors.fill}
-                    stroke={christmas ? XMAS.goldDark : "white"}
+                    stroke={look.wheel.seam}
                     strokeWidth="1"
                   />
                 )}
@@ -214,16 +195,7 @@ function PhoneWheel({
               />
             )
           })}
-          {christmas ? (
-            // A red bauble in the middle, with its gold cap and a shine.
-            <g>
-              <circle r="16" fill={XMAS.red} stroke={XMAS.goldDark} strokeWidth="2" />
-              <circle cx="-5" cy="-5" r="4" fill="white" opacity="0.55" />
-              <rect x="-4" y="-21" width="8" height="6" rx="1.5" fill={XMAS.gold} />
-            </g>
-          ) : (
-            <circle r="15" fill="white" stroke="#1156ae" strokeWidth="3" />
-          )}
+          <Hub look={look} />
         </svg>
       </div>
     </div>
@@ -233,21 +205,16 @@ function PhoneWheel({
 /** How long the name takes to fly from the button onto the wheel. */
 const FLY_MS = 1300
 
-/** This person's name, flying up from the button into the wheel: a gold tag at Christmas. */
+/** This person's name, flying up from the button into the wheel on a tag in the theme's gold. */
 function FlyingName({ name }: { name: string }) {
-  const christmas = useLook().style === "christmas"
+  const look = useLook()
   return (
     <span
       aria-hidden
-      className={cx(
-        "animate-name-fly pointer-events-none absolute top-1/2 left-1/2 z-10 flex max-w-48 items-center gap-1.5 px-3.5 py-1.5 font-display text-base font-semibold whitespace-nowrap shadow-lg",
-        christmas
-          ? "rounded-md border-2 border-white text-[oklch(20%_0.055_252)]"
-          : "rounded-full bg-pn text-white",
-      )}
-      style={christmas ? { background: XMAS.gold } : undefined}
+      className="animate-name-fly pointer-events-none absolute top-1/2 left-1/2 z-10 flex max-w-48 items-center gap-1.5 rounded-full border-2 border-white py-1.5 pr-3.5 pl-2 font-display text-base font-semibold whitespace-nowrap shadow-[0_10px_20px_-8px_rgb(15_23_42/0.5)]"
+      style={{ background: sphere(look.colors.accent), color: look.colors.accentInk }}
     >
-      {christmas && <span className="size-2 shrink-0 rounded-full bg-white" />}
+      <Motif look={look} color="white" className="size-4 shrink-0" />
       <span className="truncate">{name}</span>
     </span>
   )

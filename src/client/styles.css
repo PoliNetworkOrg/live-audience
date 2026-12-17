@@ -557,6 +557,19 @@
 .magic-bubble {
   animation: potion-bubble 1.2s ease-out infinite both;
 }
+/* The potion's surface sloshing from side to side. */
+@keyframes potion-wave {
+  0%,
+  100% {
+    transform: translateX(-8px);
+  }
+  50% {
+    transform: translateX(8px) translateY(-2px);
+  }
+}
+.magic-wave {
+  animation: potion-wave 0.85s ease-in-out infinite;
+}
 .magic-puff {
   animation: puff 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both;
 }
@@ -670,30 +683,20 @@
   animation: stripes-move 0.9s linear infinite;
 }
 
-/* Christmas words: baubles in red, green and gold, each hanging from a little cap. */
-.xmas-word-red,
-.xmas-word-green,
-.xmas-word-gold {
-  position: relative;
-  color: oklch(100% 0 0);
+/* Words as pills, shaded round like baubles; with a cap they hang like one. Colours come inline. */
+.word-pill {
   box-shadow:
     inset 0 -3px 6px rgb(0 0 0 / 0.18),
     inset 0 3px 5px rgb(255 255 255 / 0.35);
 }
-.xmas-word-red {
-  background: oklch(58% 0.2 25);
+.word-pill-mine {
+  outline: 2px solid white;
+  box-shadow:
+    inset 0 -3px 6px rgb(0 0 0 / 0.14),
+    inset 0 3px 5px rgb(255 255 255 / 0.45),
+    0 6px 14px -6px rgb(15 23 42 / 0.45);
 }
-.xmas-word-green {
-  background: oklch(48% 0.11 158);
-}
-.xmas-word-gold {
-  background: oklch(83% 0.14 85);
-  color: oklch(20% 0.055 252);
-  outline: 2px solid oklch(100% 0 0);
-}
-.xmas-word-red::before,
-.xmas-word-green::before,
-.xmas-word-gold::before {
+.word-pill-cap::before {
   content: "";
   position: absolute;
   top: -4px;
@@ -702,7 +705,7 @@
   height: 5px;
   translate: -50% 0;
   border-radius: 2px 2px 0 0;
-  background: oklch(70% 0.14 75);
+  background: var(--cap);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1667,6 +1670,19 @@
 .sent-drop {
   animation: sent-drop 1.7s cubic-bezier(0.5, 0, 0.6, 1) both;
 }
+/* A coin turning over as it falls. */
+@keyframes coin-spin {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.25);
+  }
+}
+.sent-coin-spin {
+  animation: coin-spin 0.45s linear 3 both;
+}
 .sent-coin {
   animation: sent-drop 1.1s cubic-bezier(0.5, 0, 0.7, 1) both;
 }
@@ -1771,6 +1787,7 @@
   .sent-card,
   .sent-drop,
   .sent-coin,
+  .sent-coin-spin,
   .sent-bump,
   .sent-check,
   .sent-label,

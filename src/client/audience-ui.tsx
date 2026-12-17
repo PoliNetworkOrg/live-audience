@@ -11,9 +11,9 @@ import {
   useRef,
   useState,
 } from "react"
-import { SPARKLE_PATH } from "../activities/secret-santa/decorations.tsx"
-import { useLook } from "./audience/look.ts"
 import { Icon, type IconName } from "./icons.tsx"
+import { Crown, Motif } from "./themes/art.tsx"
+import { useLook } from "./themes/index.ts"
 import { cx } from "./ui.tsx"
 
 /**
@@ -373,11 +373,10 @@ export function Verdict({
   )
 }
 
-/** A burst of confetti in the theme's colours; at Christmas some pieces are snowflakes and stars. */
+/** A burst of confetti in the theme's colours; some pieces are the theme's symbol. */
 function Confetti() {
   const look = useLook()
   const confettiColors = look.confetti
-  const christmas = look.style === "christmas"
   const [pieces] = useState(() =>
     Array.from({ length: 80 }, (_, index) => ({
       id: index,
@@ -386,37 +385,40 @@ function Confetti() {
       duration: 2.4 + Math.random() * 1.8,
       drift: (Math.random() - 0.5) * 160,
       spin: (Math.random() - 0.5) * 1440,
-      color: confettiColors[index % confettiColors.length],
+      color: confettiColors[index % confettiColors.length] as string,
       round: index % 3 === 0,
-      flake: christmas && index % 4 === 1,
+      motif: index % 4 === 1,
     })),
   )
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-      {pieces.map((piece) => (
-        <span
-          key={piece.id}
-          className={cx(
-            "animate-confetti absolute -top-4 block",
-            piece.flake
-              ? "text-base leading-none"
-              : cx("h-3 w-2 rounded-[2px] shadow-sm", piece.round && "size-2.5 rounded-full"),
-          )}
-          style={
-            {
-              left: `${piece.left}%`,
-              color: piece.flake ? piece.color : undefined,
-              backgroundColor: piece.flake ? undefined : piece.color,
-              animationDelay: `${piece.delay}s`,
-              animationDuration: `${piece.duration}s`,
-              "--drift": `${piece.drift}px`,
-              "--spin": `${piece.spin}deg`,
-            } as CSSProperties
-          }
-        >
-          {piece.flake ? (piece.id % 8 === 1 ? "✦" : "❄") : null}
-        </span>
-      ))}
+      {pieces.map((piece) => {
+        const motion = {
+          left: `${piece.left}%`,
+          animationDelay: `${piece.delay}s`,
+          animationDuration: `${piece.duration}s`,
+          "--drift": `${piece.drift}px`,
+          "--spin": `${piece.spin}deg`,
+        } as CSSProperties
+        return piece.motif ? (
+          <Motif
+            key={piece.id}
+            look={look}
+            color={piece.color}
+            className="animate-confetti absolute -top-4 block size-4 drop-shadow-sm"
+            style={motion}
+          />
+        ) : (
+          <span
+            key={piece.id}
+            className={cx(
+              "animate-confetti absolute -top-4 block h-3 w-2 rounded-[2px] shadow-sm",
+              piece.round && "size-2.5 rounded-full",
+            )}
+            style={{ ...motion, backgroundColor: piece.color }}
+          />
+        )
+      })}
     </div>
   )
 }
@@ -484,18 +486,18 @@ const STEPS = [
 
 /**
  * Second, first and third side by side. The steps rise one after the other, the points count up
- * and the first place gets a crown (a star at Christmas). Points that change later count from
+ * and the first place gets a crown. Points that change later count from
  * their old value; nothing moves under reduced motion.
  */
 function Podium({ top }: { top: LeaderboardView["top"] }) {
-  const { podium, style } = useLook()
+  const look = useLook()
   const places = [1, 0, 2].filter((place) => place < top.length)
   return (
     <ol className="flex items-end justify-center gap-2 pt-2">
       {places.map((place) => {
         const entry = top[place] as LeaderboardView["top"][number]
         const step = STEPS[place] as (typeof STEPS)[number]
-        const colours = podium.steps[place] as (typeof podium.steps)[number]
+        const colours = look.podium[place] as (typeof look.podium)[number]
         return (
           <li
             key={place}
@@ -505,7 +507,11 @@ function Podium({ top }: { top: LeaderboardView["top"] }) {
             value={entry.rank}
           >
             {place === 0 && (
-              <Crown colour={podium.crown} star={style === "christmas"} delay={step.delay + 450} />
+              <Crown
+                look={look}
+                className="animate-crown-drop mb-1 w-9 drop-shadow-[0_3px_3px_rgb(0_0_0/0.2)]"
+                style={{ animationDelay: `${step.delay + 450}ms` }}
+              />
             )}
             <span
               key={entry.name}
@@ -516,21 +522,26 @@ function Podium({ top }: { top: LeaderboardView["top"] }) {
               {entry.name}
             </span>
             <span
-              style={{ animationDelay: `${step.delay + 300}ms` }}
-              className="animate-pop-in mb-1.5 font-display text-base font-medium text-pn tabular-nums"
+              style={{ animationDelay: `${step.delay + 300}ms`, color: look.colors.ink }}
+              className="animate-pop-in mb-1.5 font-display text-base font-medium tabular-nums"
             >
               <CountUp value={entry.points} delay={step.delay + 300} />
             </span>
             <div
               aria-hidden
               style={{ height: step.height, background: colours.fill, animationDelay: `${step.delay}ms` }}
-              className="animate-podium-rise relative flex w-full items-start justify-center overflow-hidden rounded-t-2xl pt-2 shadow-[inset_0_2px_0_rgb(255_255_255/0.35)]"
+              className="animate-podium-rise relative flex w-full items-start justify-center overflow-hidden rounded-t-xl pt-3 shadow-[0_10px_20px_-12px_rgb(15_23_42/0.5)]"
             >
-              {/* Snow on the steps at Christmas. */}
-              {style === "christmas" && (
-                <span className="absolute inset-x-0 top-0 h-2 rounded-t-2xl bg-white shadow-[0_2px_3px_rgb(0_0_0/0.12)]" />
+              {/* Light from the left, a bevelled top edge; snow on it when the theme has some. */}
+              <span className="absolute inset-0 bg-[linear-gradient(90deg,rgb(255_255_255/0.22),transparent_45%,rgb(0_0_0/0.14))]" />
+              <span className="absolute inset-x-0 top-0 h-1.5 bg-white/40" />
+              {look.snowy && (
+                <span className="absolute inset-x-0 -top-0.5 h-2.5 rounded-b-[50%] bg-white shadow-[0_2px_3px_rgb(0_0_0/0.12)]" />
               )}
-              <span className="font-display text-2xl font-semibold" style={{ color: colours.text }}>
+              <span
+                className="relative grid size-9 place-items-center rounded-full font-display text-xl font-semibold ring-2 ring-white/60"
+                style={{ color: colours.text, background: "rgb(255 255 255 / 0.16)" }}
+              >
                 {entry.rank}
               </span>
             </div>
@@ -538,29 +549,6 @@ function Podium({ top }: { top: LeaderboardView["top"] }) {
         )
       })}
     </ol>
-  )
-}
-
-function Crown({ colour, star, delay }: { colour: string; star: boolean; delay: number }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 20 20"
-      style={{ animationDelay: `${delay}ms` }}
-      className={cx("animate-crown-drop mb-0.5 size-7 drop-shadow-sm", star && "size-8")}
-    >
-      {star ? (
-        <path d={SPARKLE_PATH} fill={colour} stroke="white" strokeWidth="0.8" />
-      ) : (
-        <path
-          d="M2 7 L6 11 L10 4 L14 11 L18 7 L16.5 16 L3.5 16 Z"
-          fill={colour}
-          stroke="white"
-          strokeWidth="1"
-          strokeLinejoin="round"
-        />
-      )}
-    </svg>
   )
 }
 
@@ -664,7 +652,7 @@ export function useRevealing(drawnAt: number | undefined, ms: number) {
 
 /** A result bar that grows from nothing when it appears, and follows later changes. */
 export function GrowingBar({ percent, highlight }: { percent: number; highlight?: boolean }) {
-  const { bars, style } = useLook()
+  const { bars } = useLook()
   const [width, setWidth] = useState(0)
   useEffect(() => {
     // Next frame: the bar paints empty first, then the transition grows it.
@@ -676,8 +664,8 @@ export function GrowingBar({ percent, highlight }: { percent: number; highlight?
       <div
         className={cx(
           "h-full rounded-full transition-[width] duration-1000 ease-out motion-reduce:transition-none",
-          // Candy canes at Christmas, their stripes sliding along.
-          style === "christmas" && "animate-stripes",
+          // Striped bars (candy canes at Christmas) slide along.
+          bars.moving && "animate-stripes",
         )}
         style={{ width: `${width}%`, background: highlight ? bars.mine : bars.other }}
       />

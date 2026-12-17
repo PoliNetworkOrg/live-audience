@@ -1,9 +1,9 @@
 import { type CSSProperties, useEffect, useState } from "react"
-import { useLook } from "../../client/audience/look.ts"
 import { audienceField, Hint, Question, Saved, SubmitButton, Verdict } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
+import { Motif, mix } from "../../client/themes/art.tsx"
+import { type Paint, useLook } from "../../client/themes/index.ts"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
-import { Snowfall } from "../secret-santa/decorations.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
   normalizeWord,
@@ -64,7 +64,10 @@ type LiveCloudResults = { totalRespondents: number; words: CloudWord[] }
  * someone else writes it too. This person's own words are filled in blue.
  */
 /** Colours of the plain cloud, picked per word so a word keeps its colour as the cloud grows. */
-const INKS = ["text-pn", "text-sky-600", "text-blue-500", "text-sky-800", "text-indigo-500", "text-cyan-600"]
+/** A pill's colours, for its CSS. */
+function pillPaint(paint: Paint): CSSProperties {
+  return { background: paint.fill, color: paint.text }
+}
 
 function hash(text: string) {
   let value = 0
@@ -85,37 +88,36 @@ function centred<T>(items: T[]): T[] {
 /**
  * Everyone's words, as on the big screen, the most repeated ones largest and in the middle. Each
  * word floats gently and pops in again whenever someone else writes it too; this person's own
- * ones are highlighted. At Christmas they hang like baubles instead, under falling snow.
+ * ones are highlighted. Themes may hang them as pills instead, like baubles, under falling snow.
  */
 function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>; big: boolean }) {
   const max = words.reduce((value, word) => Math.max(value, word.count), 1)
   const places = new Map(centred(words).map((word, index) => [word.text, index]))
   const ranks = new Map(words.map((word, index) => [word.text, index]))
   const look = useLook()
-  const christmas = look.style === "christmas"
-  const empty = christmas
-    ? "Le parole compariranno qui, come palline sull'albero."
-    : "Le parole compariranno qui, man mano che arrivano."
+  const { words: style, Particles } = look
+  const pills = style.kind === "pills"
+  const empty = "Le parole compariranno qui, man mano che arrivano."
   return (
     <section
       aria-label="Le parole di tutti"
       className={cx(
         "relative flex flex-wrap content-center items-center justify-center overflow-hidden",
-        christmas
+        pills
           ? "gap-x-1.5 gap-y-2.5 rounded-[24px] border-[1.5px] border-white bg-white/85 p-3"
           : "gap-x-3 gap-y-1 px-2 py-3",
         big ? "min-h-40 tall:min-h-52" : "h-28 tall:h-36",
       )}
     >
-      {christmas ? (
-        <Snowfall fixed={false} fullPage={false} />
+      {Particles ? (
+        <Particles />
       ) : (
         // A soft white cloud behind the words, no box.
         <span aria-hidden className="absolute inset-x-2 inset-y-1 rounded-[50%] bg-white/70 blur-2xl" />
       )}
       {words.length === 0 ? (
         <p className="relative text-sm text-slate-500">{empty}</p>
-      ) : christmas ? (
+      ) : style.kind === "pills" ? (
         // Alphabetical in the page, ranked with `order`, as below.
         [...words]
           .sort((x, y) => (x.text < y.text ? -1 : 1))
@@ -126,15 +128,20 @@ function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>
               title={count === 1 ? "1 persona" : `${count} persone`}
               style={{
                 order: ranks.get(text),
+                ...pillPaint(mine.has(text) ? style.mine : count / max > 0.5 ? style.strong : style.weak),
+                ...(style.cap ? ({ "--cap": style.cap } as CSSProperties) : {}),
                 fontSize: `${(big ? 13 : 11) + (big ? 17 : 11) * (count / max)}px`,
                 animationDelay: `${Math.min(ranks.get(text) ?? 0, 12) * 35}ms`,
               }}
               className={cx(
-                "animate-bubble-in relative max-w-full rounded-full px-2.5 py-0.5 font-display leading-tight font-medium break-words",
-                mine.has(text) ? look.words.mine : count / max > 0.5 ? look.words.strong : look.words.weak,
+                "word-pill animate-bubble-in relative flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 font-display leading-tight font-medium break-words",
+                mine.has(text) && "word-pill-mine",
+                style.cap && "word-pill-cap",
               )}
             >
-              {text}
+              {/* This person's own words carry the theme's symbol. */}
+              {mine.has(text) && <Motif look={look} color="currentColor" className="size-[0.8em] shrink-0" />}
+              <span className="min-w-0">{text}</span>
             </span>
           ))
       ) : (
@@ -159,14 +166,19 @@ function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>
                 <span
                   // A new count remounts the word, so it pops in again.
                   key={count}
-                  style={{ fontSize: `${(big ? 14 : 12) + (big ? 30 : 20) * ratio}px` }}
+                  style={{
+                    fontSize: `${(big ? 14 : 12) + (big ? 30 : 20) * ratio}px`,
+                    color: style.inks[seed % style.inks.length],
+                    // A highlighter stroke under this person's own words.
+                    background: mine.has(text)
+                      ? `linear-gradient(transparent 58%, ${style.highlight} 58%)`
+                      : undefined,
+                  }}
                   className={cx(
                     "animate-word-in inline-block font-display leading-none tracking-tight break-words",
                     ratio > 0.7 ? "font-semibold" : "font-medium",
                     ratio < 0.45 && !mine.has(text) && "opacity-75",
-                    INKS[seed % INKS.length],
-                    // A highlighter stroke under this person's own words.
-                    mine.has(text) && "bg-[linear-gradient(transparent_58%,rgb(255_185_0/0.55)_58%)] px-0.5",
+                    mine.has(text) && "px-0.5",
                   )}
                 >
                   {text}
@@ -181,30 +193,25 @@ function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>
 
 /** The words just sent, floating up out of the button as bubbles before they join the cloud. */
 function RisingBubbles({ batch }: { batch: { id: number; words: string[] } | null }) {
-  const { style } = useLook()
+  const look = useLook()
   if (!batch) return null
   return (
     <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0">
       {batch.words.map((word, index) => (
         <span
           key={`${batch.id}:${word}`}
-          className={cx(
-            "animate-bubble-rise absolute bottom-2 rounded-full px-3 py-1 font-display text-sm font-medium whitespace-nowrap",
-            style === "christmas"
-              ? index % 2
-                ? "xmas-word-green"
-                : "xmas-word-red"
-              : "border-[1.5px] border-white bg-sky-100/90 text-pn shadow-[0_10px_24px_-12px_rgb(17_86_174/0.8)]",
-          )}
+          className="animate-bubble-rise absolute bottom-2 flex items-center gap-1 rounded-full border-[1.5px] border-white px-3 py-1 font-display text-sm font-medium whitespace-nowrap shadow-[0_10px_24px_-12px_rgb(15_23_42/0.6)]"
           style={
             {
               left: `${12 + ((index * 67) % 70)}%`,
               animationDelay: `${index * 120}ms`,
               "--sway": `${index % 2 ? 14 : -14}px`,
+              background: `radial-gradient(circle at 30% 25%, white, ${mix(look.colors.light, "white", 40)})`,
+              color: look.colors.ink,
             } as CSSProperties
           }
         >
-          {style === "christmas" && "✦ "}
+          <Motif look={look} className="size-3 shrink-0" stroke={look.colors.accentDeep} />
           {word}
         </span>
       ))}
@@ -228,7 +235,7 @@ function Audience({
   const [text, setText] = useState(response?.words.join("\n") ?? "")
   const [saving, setSaving] = useState(false)
   const [sent, setSent] = useState<{ id: number; words: string[] } | null>(null)
-  const christmas = useLook().style === "christmas"
+  const pills = useLook().words.kind === "pills"
   useEffect(() => setText(response?.words.join("\n") ?? ""), [response])
   // The bubbles pop after a while: drop them, so a later send rises afresh.
   useEffect(() => {
@@ -295,10 +302,10 @@ function Audience({
             {!live ? (
               "Riesci a trovarle sullo schermo?"
             ) : response.words.every((word) => shownWords.has(normalizeWord(word))) ? (
-              christmas ? (
-                "Sono le palline dorate."
+              pills ? (
+                "Sono quelle col simbolo davanti."
               ) : (
-                "Sono quelle evidenziate in giallo."
+                "Sono quelle evidenziate."
               )
             ) : (
               // The phone shows only the most repeated words: theirs may not be among them.

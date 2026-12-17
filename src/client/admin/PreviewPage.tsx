@@ -1,13 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react"
-import { WinterBackdrop } from "../../activities/secret-santa/decorations.tsx"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import { THEMES, type ThemeId } from "../../shared/themes.ts"
 import { SociOnly, Waiting } from "../audience/AudiencePage.tsx"
-import { AudienceTheme } from "../audience/look.ts"
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, useReducedMotion } from "../audience-ui.tsx"
 import { Backdrop } from "../brand.tsx"
 import { type Text, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
+import { AudienceTheme, lookOf } from "../themes/index.ts"
 import { Button, cx, Select } from "../ui.tsx"
 import { PageHeader } from "./AdminLayout.tsx"
 
@@ -106,19 +105,19 @@ function Phone({
   children: ReactNode
 }) {
   const t = useT()
-  const christmas = theme === "christmas"
+  const { Scene, cards } = lookOf(theme)
   return (
     <figure className="flex w-full max-w-[22rem] flex-col gap-3">
       <div
         // The transform makes the frame the box of fixed children too: confetti and snow stay inside.
         className="relative h-[40rem] overflow-hidden rounded-[2.75rem] border-[10px] border-slate-800 bg-white shadow-[0_30px_60px_-30px_rgb(15_23_42/0.6)] [transform:translateZ(0)]"
       >
-        {christmas ? <WinterBackdrop /> : <Backdrop />}
+        {Scene ? <Scene /> : <Backdrop />}
         <div className="relative z-10 h-full overflow-y-auto px-4 pt-8 pb-6 text-left text-slate-950">
           <div
             className={cx(
               "space-y-4",
-              christmas &&
+              cards &&
                 "rounded-[24px] border-[1.5px] border-white bg-white/90 p-4 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
             )}
           >
