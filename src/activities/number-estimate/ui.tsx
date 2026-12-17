@@ -3,10 +3,13 @@ import {
   audienceField,
   Hint,
   Question,
+  ROLL_MS,
+  RollingNumber,
   Saved,
   ShownAs,
   SubmitButton,
   useOneOf,
+  useRevealing,
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
@@ -137,7 +140,7 @@ function Audience({
         </Hint>
       )}
       {outcome ? (
-        <EstimateVerdict {...outcome} mine={response?.number} />
+        <EstimateReveal {...outcome} mine={response?.number} />
       ) : !open ? (
         response ? (
           <Verdict tone="info" icon="hourglass" title="Stime bloccate">
@@ -158,6 +161,16 @@ function Audience({
 }
 
 const format = (number: number) => number.toLocaleString("it")
+
+/** The drum roll first, if the reveal just happened; then the verdict. */
+function EstimateReveal(props: Parameters<typeof EstimateVerdict>[0]) {
+  const rolling = useRevealing(props.draw.drawnAt, ROLL_MS)
+  return rolling ? (
+    <RollingNumber max={Math.max(100, props.draw.number * 2)} />
+  ) : (
+    <EstimateVerdict {...props} />
+  )
+}
 
 function EstimateVerdict({
   draw,

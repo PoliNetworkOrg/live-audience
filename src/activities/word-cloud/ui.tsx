@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { type CSSProperties, useEffect, useState } from "react"
 import { audienceField, Hint, Question, Saved, SubmitButton, Verdict } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
@@ -54,31 +54,112 @@ function Editor({
   )
 }
 
+type CloudWord = { text: string; count: number }
+type LiveCloudResults = { totalRespondents: number; words: CloudWord[] }
+
+/**
+ * Everyone's words, as on the big screen: each new word bubbles in, and bubbles again whenever
+ * someone else writes it too. This person's own words are filled in blue.
+ */
+function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>; big: boolean }) {
+  const max = words.reduce((value, word) => Math.max(value, word.count), 1)
+  return (
+    <section
+      aria-label="Le parole di tutti"
+      className={cx(
+        "glass flex flex-wrap content-center items-center justify-center gap-1.5 overflow-hidden p-3",
+        big ? "min-h-40 tall:min-h-52" : "h-28 tall:h-36",
+      )}
+    >
+      {words.length === 0 ? (
+        <p className="text-sm text-slate-500">Le parole compariranno qui, una bolla alla volta.</p>
+      ) : (
+        words.map(({ text, count }, index) => (
+          <span
+            // A new count remounts the bubble, so it pops again.
+            key={`${text}:${count}`}
+            title={count === 1 ? "1 persona" : `${count} persone`}
+            style={{
+              fontSize: `${(big ? 13 : 11) + (big ? 17 : 11) * (count / max)}px`,
+              animationDelay: `${Math.min(index, 12) * 35}ms`,
+            }}
+            className={cx(
+              "animate-bubble-in max-w-full rounded-full px-2.5 py-0.5 font-display leading-tight font-medium break-words",
+              mine.has(text)
+                ? "bg-pn text-white shadow-[0_8px_18px_-10px_rgb(17_86_174/0.9)]"
+                : count / max > 0.5
+                  ? "bg-white/90 text-pn"
+                  : "bg-white/60 text-sky-700",
+            )}
+          >
+            {text}
+          </span>
+        ))
+      )}
+    </section>
+  )
+}
+
+/** The words just sent, floating up out of the button as bubbles before they join the cloud. */
+function RisingBubbles({ batch }: { batch: { id: number; words: string[] } | null }) {
+  if (!batch) return null
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0">
+      {batch.words.map((word, index) => (
+        <span
+          key={`${batch.id}:${word}`}
+          className="animate-bubble-rise absolute bottom-2 rounded-full border-[1.5px] border-white bg-sky-100/90 px-3 py-1 font-display text-sm font-medium whitespace-nowrap text-pn shadow-[0_10px_24px_-12px_rgb(17_86_174/0.8)]"
+          style={
+            {
+              left: `${12 + ((index * 67) % 70)}%`,
+              animationDelay: `${index * 120}ms`,
+              "--sway": `${index % 2 ? 14 : -14}px`,
+            } as CSSProperties
+          }
+        >
+          {word}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function Audience({
   config,
   response,
   open,
   submit,
+  live,
 }: {
   config: WordCloudConfig
   response: WordCloudResponse | null
   open: boolean
   submit: (response: WordCloudResponse) => Promise<void>
+  live: LiveCloudResults | null
 }) {
   const [text, setText] = useState(response?.words.join("\n") ?? "")
   const [saving, setSaving] = useState(false)
+  const [sent, setSent] = useState<{ id: number; words: string[] } | null>(null)
   useEffect(() => setText(response?.words.join("\n") ?? ""), [response])
+  // The bubbles pop after a while: drop them, so a later send rises afresh.
+  useEffect(() => {
+    if (!sent) return
+    const timer = setTimeout(() => setSent(null), 1800 + sent.words.length * 120)
+    return () => clearTimeout(timer)
+  }, [sent])
   const entries = text.split(/\r?\n/u).filter((line) => line.trim())
   const parsed = wordCloud.responseSchema(config).safeParse({ words: entries })
   const dirty =
     JSON.stringify(parsed.success ? parsed.data.words : entries.map(normalizeWord)) !==
     JSON.stringify(response?.words ?? [])
+  const mine = new Set((response?.words ?? []).map(normalizeWord))
 
   const send = async () => {
     if (!open || saving || !parsed.success) return
     setSaving(true)
     try {
       await submit(parsed.data)
+      setSent({ id: Date.now(), words: parsed.data.words })
     } catch {
       // The audience page displays the error; keep the draft so it can be retried.
     } finally {
@@ -89,23 +170,29 @@ function Audience({
   return (
     <div className="space-y-3 tall:space-y-4">
       <Question>{config.prompt}</Question>
-      <label className="block space-y-2.5">
-        <Hint>
-          Fino a {config.maxWords} parole o frasi brevi, una per riga (al massimo 60 caratteri ciascuna).
-        </Hint>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          disabled={!open || saving}
-          rows={Math.min(config.maxWords + 1, 6)}
-          maxLength={2010}
-          className={audienceField}
-        />
-      </label>
+      {live && <LiveCloud words={live.words} mine={mine} big={!open} />}
       {open && (
-        <SubmitButton disabled={!parsed.success || !dirty || saving} onClick={() => void send()}>
-          {saving ? "Invio in corso…" : response ? "Aggiorna la risposta" : "Invia"}
-        </SubmitButton>
+        <label className="block space-y-2.5">
+          <Hint>
+            Fino a {config.maxWords} parole o frasi brevi, una per riga (al massimo 60 caratteri ciascuna).
+          </Hint>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            disabled={saving}
+            rows={Math.min(config.maxWords + 1, live ? 3 : 6)}
+            maxLength={2010}
+            className={audienceField}
+          />
+        </label>
+      )}
+      {open && (
+        <div className="relative">
+          <RisingBubbles batch={sent} />
+          <SubmitButton disabled={!parsed.success || !dirty || saving} onClick={() => void send()}>
+            {saving ? "Invio in corso…" : response ? "Aggiorna la risposta" : "Invia"}
+          </SubmitButton>
+        </div>
       )}
       {open && entries.length > 0 && !parsed.success && (
         <p className="text-sm text-amber-700">
@@ -115,7 +202,7 @@ function Audience({
       {!open ? (
         response ? (
           <Verdict tone="info" icon="cloud" title="Le tue parole sono nella nuvola">
-            Riesci a trovarle sullo schermo?
+            {live ? "Sono quelle in blu." : "Riesci a trovarle sullo schermo?"}
           </Verdict>
         ) : (
           <Verdict tone="info" icon="lock" title="Risposte chiuse">

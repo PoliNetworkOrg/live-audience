@@ -165,7 +165,9 @@ describe("wheel entries", () => {
     expect(results.results).toEqual({
       prompt: "Join the wheel for a chance to win",
       totalParticipants: 2,
-      names: expect.arrayContaining(["Sara", "Ada"]),
+      // In the order they joined: the draw's index points into it.
+      names: ["Sara", "Ada"],
+      draw: null,
     })
     expect(JSON.stringify(results)).not.toContain("Typed name")
     expect(JSON.stringify(results)).not.toContain("userId")
@@ -176,6 +178,47 @@ describe("wheel entries", () => {
     })
     await call("/api/v1/activities/fortune-wheel/reset", { key, method: "POST" })
     expect(store.getResults(id).results).toMatchObject({ totalParticipants: 0, names: [] })
+  })
+
+  it("spins on the server, so the big screen and every phone stop on the same winner", async () => {
+    const { id } = await (
+      await call("/api/admin/activities", {
+        as: "admin",
+        body: { type: "wheel", title: "Spin", slug: "spin-wheel", presentationId: groupId() },
+      })
+    ).json()
+    const key = store.getApiKey()
+    const draw = () => call("/api/v1/activities/spin-wheel/draw", { key, method: "POST" })
+    expect((await draw()).status).toBe(409) // not on a stage
+    await call("/api/v1/stage", { key, body: { activity: "spin-wheel" } })
+    expect((await draw()).status).toBe(409) // nobody on the wheel
+    for (const as of ["socio", "admin"])
+      await call("/api/audience/respond", { as, body: { activityId: id, response: {} } })
+    // Phones see the names joining, before any draw.
+    const before = await (await call("/api/audience/stage", { as: "socio" })).json()
+    expect(before.stages[0].results).toEqual({ total: 2, names: ["Sara", "Ada"], winner: null })
+
+    const drawn = await (await draw()).json()
+    const { winner, index } = drawn.results.draw
+    expect(drawn.results.names[index]).toBe(winner.name)
+    expect(JSON.stringify(drawn)).not.toContain("winnerUserId")
+    // Again: the same winner, never a new spin.
+    expect((await (await draw()).json()).results.draw).toEqual(drawn.results.draw)
+
+    const phones = await Promise.all(
+      ["socio", "admin"].map(async (as) => (await call("/api/audience/stage", { as })).json()),
+    )
+    for (const phone of phones) {
+      expect(phone.stages[0]).toMatchObject({ status: "closed", results: { winner: winner.name } })
+      expect(phone.stages[0].outcome.draw.winner.name).toBe(winner.name)
+    }
+    expect(phones.filter((phone) => phone.stages[0].outcome.youWon)).toHaveLength(1)
+    expect(phones[index].stages[0].outcome.youWon).toBe(true)
+
+    expect((await call("/api/v1/stage/open", { key, method: "POST" })).status).toBe(409)
+    await call("/api/v1/activities/spin-wheel/reset", { key, method: "POST" })
+    expect(store.getResults(id).results).toMatchObject({ totalParticipants: 0, draw: null })
+    expect((await call("/api/v1/stage/open", { key, method: "POST" })).status).toBe(200)
   })
 
   it("keeps people with the same name as separate entries", () => {

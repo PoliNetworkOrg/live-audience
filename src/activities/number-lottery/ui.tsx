@@ -3,10 +3,13 @@ import {
   audienceField,
   Hint,
   Question,
+  ROLL_MS,
+  RollingNumber,
   Saved,
   ShownAs,
   SubmitButton,
   useOneOf,
+  useRevealing,
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
@@ -118,7 +121,7 @@ function Audience({
         </Hint>
       )}
       {outcome ? (
-        <LotteryVerdict {...outcome} mine={response?.number} />
+        <LotteryReveal {...outcome} mine={response?.number} />
       ) : !open ? (
         response ? (
           <Verdict tone="info" icon="hourglass" title="Numeri bloccati">
@@ -136,6 +139,12 @@ function Audience({
       )}
     </div>
   )
+}
+
+/** The drum roll first, if the draw just happened; then the verdict. */
+function LotteryReveal(props: Parameters<typeof LotteryVerdict>[0]) {
+  const rolling = useRevealing(props.draw.drawnAt, ROLL_MS)
+  return rolling ? <RollingNumber max={100} /> : <LotteryVerdict {...props} />
 }
 
 function LotteryVerdict({

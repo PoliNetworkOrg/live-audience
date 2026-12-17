@@ -14,6 +14,8 @@ export interface ShownActivity {
   status: "open" | "closed"
   myResponse: unknown
   outcome: { draw: object; youWon: boolean; points: number | null } | null
+  /** What the type shares of its live results (see `audienceResults`), null for most. */
+  results?: unknown
 }
 
 /** What to call it: its public name, else its question or prompt, else its type. */

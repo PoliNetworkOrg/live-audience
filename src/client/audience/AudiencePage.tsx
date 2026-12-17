@@ -311,6 +311,7 @@ export function ActivityView({
           response={shown.myResponse}
           open={open}
           submit={submit}
+          live={shown.results ?? null}
         />
       </CountsToLeaderboard.Provider>
       {/* Once answers are locked the activity itself explains why (too slow, closed…). */}

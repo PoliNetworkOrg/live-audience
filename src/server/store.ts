@@ -37,6 +37,7 @@ import {
   withdrawFromCycle,
 } from "../activities/secret-santa/definition.ts"
 import type { StoredResponse } from "../activities/types.ts"
+import { type WheelDraw, wheel } from "../activities/wheel/definition.ts"
 import { isReadyTheme, type ThemeId } from "../shared/themes.ts"
 import type { Database } from "./db.ts"
 
@@ -192,7 +193,14 @@ export interface AudienceCounts {
  * leaves the server: results only carry `publicDraw(...)`.
  */
 type SavedDraw<Draw> = Draw & { winnerUserId?: string | null }
-type AnySavedDraw = SavedDraw<NumberLotteryDraw> | SavedDraw<NumberEstimateDraw> | SavedDraw<MemoryQuizDraw>
+type AnySavedDraw =
+  | SavedDraw<NumberLotteryDraw>
+  | SavedDraw<NumberEstimateDraw>
+  | SavedDraw<MemoryQuizDraw>
+  | SavedDraw<WheelDraw>
+
+/** The types decided by a draw, whose outcome phones show. */
+const DRAWN_TYPES = [numberLottery.type, numberEstimate.type, memoryQuiz.type, wheel.type]
 
 /** What one audience member learns once a game is decided. */
 export interface AudienceOutcome {
@@ -334,11 +342,16 @@ export class Store {
   /** Open audience pages per account: several tabs of one person count once. */
   private readonly present = new Map<string, number>()
 
+  /** What phones see of each activity's results, computed once per change for every phone. */
+  private readonly audienceResultsCache = new Map<string, unknown>()
+
   constructor(db: Database) {
     this.db = db
     // Every SSE connection adds listeners; the default cap of 10 would only produce warnings.
     this.events.setMaxListeners(0)
     this.events.on("results", (activityId) => {
+      this.audienceResultsCache.delete(`${activityId}:open`)
+      this.audienceResultsCache.delete(`${activityId}:closed`)
       if (this.events.listenerCount("visibility") > 0 && this.isShownAudienceSource(activityId))
         this.events.emit("visibility")
     })
@@ -492,7 +505,8 @@ export class Store {
       typeChanged &&
       (this.listResponses(activity.id).length ||
         this.getSetting(`number-draw:${activity.id}`) ||
-        this.getSetting(`quiz-draw:${activity.id}`))
+        this.getSetting(`quiz-draw:${activity.id}`) ||
+        this.getSetting(`wheel-draw:${activity.id}`))
     ) {
       throw new StoreError(409, "Reset the answers before changing the activity type")
     }
@@ -631,7 +645,12 @@ export class Store {
 
   /** Forgets how a round went: its draw, when it opened. Scores and answers are separate. */
   private clearRound(activityId: string) {
-    for (const key of [`number-draw:${activityId}`, `quiz-draw:${activityId}`, `opened-at:${activityId}`])
+    for (const key of [
+      `number-draw:${activityId}`,
+      `quiz-draw:${activityId}`,
+      `wheel-draw:${activityId}`,
+      `opened-at:${activityId}`,
+    ])
       this.db.prepare("DELETE FROM settings WHERE key = ?").run(key)
   }
 
@@ -841,7 +860,10 @@ export class Store {
 
   listResponses(activityId: string): StoredResponse[] {
     const rows = this.db
-      .prepare("SELECT user_id, user_name, response, updated_at FROM responses WHERE activity_id = ?")
+      // In the order people answered (an update keeps its row): the wheel's draw points into it.
+      .prepare(
+        "SELECT user_id, user_name, response, updated_at FROM responses WHERE activity_id = ? ORDER BY rowid",
+      )
       .all(activityId) as { user_id: string; user_name: string; response: string; updated_at: number }[]
     return rows.map((r) => ({
       userId: r.user_id,
@@ -934,7 +956,7 @@ export class Store {
       slug: activity.slug,
       type: activity.type,
       title: activity.title,
-      results: [numberLottery.type, numberEstimate.type, memoryQuiz.type].includes(activity.type)
+      results: DRAWN_TYPES.includes(activity.type)
         ? {
             ...definition.aggregate(activity.config, this.listResponses(activity.id)),
             draw: publicDraw(this.getDraw(activity)),
@@ -951,16 +973,30 @@ export class Store {
 
   /** The saved outcome of a lottery, estimate or quiz, if it has been decided. */
   private getDraw(activity: Activity) {
-    return this.getSetting<AnySavedDraw>(
-      activity.type === memoryQuiz.type ? `quiz-draw:${activity.id}` : `number-draw:${activity.id}`,
-    )
+    const prefix =
+      activity.type === memoryQuiz.type ? "quiz" : activity.type === wheel.type ? "wheel" : "number"
+    return this.getSetting<AnySavedDraw>(`${prefix}-draw:${activity.id}`)
+  }
+
+  /**
+   * What phones may see of the results of `activity` (see `audienceResults` in the definitions),
+   * null for most types. Cached until the results change: every phone asks at once.
+   */
+  getAudienceResults(activity: Activity, open: boolean): unknown {
+    const definition = getActivityDefinition(activity.type)
+    if (!definition?.audienceResults) return null
+    const key = `${activity.id}:${open ? "open" : "closed"}`
+    if (!this.audienceResultsCache.has(key)) {
+      const { results } = this.getResults(activity.id)
+      this.audienceResultsCache.set(key, definition.audienceResults(results, { open }) ?? null)
+    }
+    return this.audienceResultsCache.get(key)
   }
 
   /** The decided outcome as `userId` sees it on their phone, or null while undecided. */
   getAudienceOutcome(activityId: string, userId: string): AudienceOutcome | null {
     const activity = this.getActivity(activityId)
-    if (!activity || ![numberLottery.type, numberEstimate.type, memoryQuiz.type].includes(activity.type))
-      return null
+    if (!activity || !DRAWN_TYPES.includes(activity.type)) return null
     const draw = this.getDraw(activity)
     if (!draw) return null
     const score = this.db
@@ -1026,7 +1062,44 @@ export class Store {
         ? this.drawEstimate(idOrSlug)
         : type === secretSanta.type
           ? this.drawSecretSanta(idOrSlug)
-          : this.drawNumber(idOrSlug)
+          : type === wheel.type
+            ? this.drawWheel(idOrSlug)
+            : this.drawNumber(idOrSlug)
+  }
+
+  /**
+   * Spins the wheel: the server picks the winner, so the big screen and every phone stop on the
+   * same name. Closes entries; persistent and idempotent like the other draws. Luck scores nothing.
+   */
+  drawWheel(idOrSlug: string) {
+    const activity = this.requireActivity(idOrSlug)
+    if (activity.type !== wheel.type) throw new StoreError(400, "This activity is not a wheel")
+    if (this.getSetting(`wheel-draw:${activity.id}`)) return this.getResults(activity.id)
+    this.assertLive(activity)
+    const entries = this.listResponses(activity.id)
+    if (!entries.length) throw new StoreError(409, "At least one participant is required")
+    const index = randomInt(entries.length)
+    const winner = entries[index] as StoredResponse
+    const draw: SavedDraw<WheelDraw> = {
+      winner: { name: winner.userName },
+      index,
+      winnerUserId: winner.userId,
+      drawnAt: Date.now(),
+    }
+    let announceClosed = () => {}
+    this.db.exec("BEGIN")
+    try {
+      this.setSetting(`wheel-draw:${activity.id}`, draw)
+      announceClosed = this.closeAnswers(activity, draw.drawnAt)
+      this.db.exec("COMMIT")
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
+    }
+    // Results first: the phones' next look at the stage carries the winner.
+    this.events.emit("results", activity.id)
+    announceClosed()
+    return this.getResults(activity.id)
   }
 
   /** Reveal a configured real figure without exposing other participants' guesses. */
@@ -1136,6 +1209,9 @@ export class Store {
     }
     if (activity.type === memoryQuiz.type && this.getSetting(`quiz-draw:${activity.id}`)) {
       throw new StoreError(409, "Reset this quiz before reopening answers")
+    }
+    if (activity.type === wheel.type && this.getSetting(`wheel-draw:${activity.id}`)) {
+      throw new StoreError(409, "Reset this wheel before reopening entries")
     }
     if (
       activity.type === numberEstimate.type &&

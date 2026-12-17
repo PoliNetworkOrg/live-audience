@@ -392,7 +392,13 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .get("/events", (c) => {
       const user = c.get("user") as SessionUser
       return sse(c, (send) => {
-        const update = () => send("stage", audienceView(store, user))
+        /** The activities this phone shows: their results changing changes what it draws. */
+        let shownIds = new Set<string>()
+        const update = () => {
+          const view = audienceView(store, user)
+          shownIds = new Set(view.stages.flatMap((item) => (item.results === null ? [] : [item.activity.id])))
+          send("stage", view)
+        }
         // A change often fires both `stage` and `stages`: one update per tick is enough.
         const changed = throttleByKey(0, update)
         const onStage = () => changed.call("")
@@ -404,16 +410,24 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         // now see it, or no longer. Answers arrive in bursts: coalesced.
         const visibilityChanged = throttleByKey(250, update)
         const onVisibility = () => visibilityChanged.call("")
+        // Live results (words arriving, people joining the wheel): at most about once a second.
+        const resultsChanged = throttleByKey(1000, update)
+        const onResults = (id: string) => {
+          if (shownIds.has(id)) resultsChanged.call("")
+        }
         update()
         const leave = store.join(user.id)
         store.events.on("stage", onStage)
         store.events.on("stages", onStage)
         store.events.on("leaderboard", onLeaderboard)
         store.events.on("visibility", onVisibility)
+        store.events.on("results", onResults)
         return () => {
           leave()
           changed.cancel()
           visibilityChanged.cancel()
+          resultsChanged.cancel()
+          store.events.off("results", onResults)
           store.events.off("stage", onStage)
           store.events.off("stages", onStage)
           store.events.off("leaderboard", onLeaderboard)
@@ -654,6 +668,8 @@ function audienceView(store: Store, user: SessionUser) {
           locked,
           myResponse: locked ? null : store.getResponse(activity.id, user.id),
           outcome: locked ? null : store.getAudienceOutcome(activity.id, user.id),
+          /** The live results phones animate (a word cloud, the wheel), for the types that share them. */
+          results: locked ? null : store.getAudienceResults(activity, stage.status === "open"),
         },
       ]
     }),

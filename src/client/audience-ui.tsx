@@ -498,3 +498,94 @@ export function MyPlace({ board, className }: { board: LeaderboardView; classNam
     </p>
   )
 }
+
+/** Whether the person asked their system for less motion: then results show at once, still. */
+export function useReducedMotion() {
+  const [reduced, setReduced] = useState(
+    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  )
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return
+    const query = matchMedia("(prefers-reduced-motion: reduce)")
+    const change = () => setReduced(query.matches)
+    query.addEventListener("change", change)
+    return () => query.removeEventListener("change", change)
+  }, [])
+  return reduced
+}
+
+/** A draw this recent is played out (the wheel spins, the number rolls); an older one just shows. */
+const FRESH_DRAW_MS = 15_000
+
+/**
+ * Whether the reveal of a draw made at `drawnAt` is still running on this phone: true for `ms`
+ * from the moment the phone hears of a fresh draw, false at once for an old one (a reload, a
+ * late arrival) or under reduced motion. Decided once per draw, so later updates do not replay it.
+ */
+export function useRevealing(drawnAt: number | undefined, ms: number) {
+  const reduced = useReducedMotion()
+  const [revealing, setRevealing] = useState(
+    () => drawnAt !== undefined && !reduced && Date.now() - drawnAt < FRESH_DRAW_MS,
+  )
+  const seen = useRef(drawnAt)
+  useEffect(() => {
+    if (drawnAt === undefined) {
+      seen.current = undefined
+      setRevealing(false)
+      return
+    }
+    if (seen.current !== drawnAt) {
+      seen.current = drawnAt
+      setRevealing(!reduced && Date.now() - drawnAt < FRESH_DRAW_MS)
+    }
+  }, [drawnAt, reduced])
+  useEffect(() => {
+    if (!revealing) return
+    const timer = setTimeout(() => setRevealing(false), ms)
+    return () => clearTimeout(timer)
+  }, [revealing, ms])
+  return revealing
+}
+
+/** How long the drum roll of a drawn number lasts. */
+export const ROLL_MS = 2200
+
+/** A drum roll: random numbers up to `max` flicker while the draw is being revealed. */
+export function RollingNumber({ max }: { max: number }) {
+  const [shown, setShown] = useState(() => Math.floor(Math.random() * (max + 1)))
+  useEffect(() => {
+    const timer = setInterval(() => setShown(Math.floor(Math.random() * (max + 1))), 70)
+    return () => clearInterval(timer)
+  }, [max])
+  return (
+    <div className="glass-tint space-y-1 py-4 text-center">
+      <p role="status" className="kicker">
+        Estrazione…
+      </p>
+      <p aria-hidden className="font-display text-6xl font-medium tracking-tight text-pn tabular-nums">
+        {shown.toLocaleString("it")}
+      </p>
+    </div>
+  )
+}
+
+/** A result bar that grows from nothing when it appears, and follows later changes. */
+export function GrowingBar({ percent, highlight }: { percent: number; highlight?: boolean }) {
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    // Next frame: the bar paints empty first, then the transition grows it.
+    const frame = requestAnimationFrame(() => setWidth(percent))
+    return () => cancelAnimationFrame(frame)
+  }, [percent])
+  return (
+    <div className="h-2.5 overflow-hidden rounded-full bg-white/70 ring-[1.5px] ring-white">
+      <div
+        className={cx(
+          "h-full rounded-full transition-[width] duration-1000 ease-out motion-reduce:transition-none",
+          highlight ? "bg-pn" : "bg-blue-400/70",
+        )}
+        style={{ width: `${width}%` }}
+      />
+    </div>
+  )
+}

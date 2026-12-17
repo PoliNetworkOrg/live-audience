@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import {
   ChoiceButton,
+  GrowingBar,
   Hint,
   Question,
   Saved,
@@ -118,11 +119,13 @@ function Audience({
   response,
   open,
   submit,
+  live,
 }: {
   config: PollConfig
   response: PollResponse | null
   open: boolean
   submit: (response: PollResponse) => Promise<void>
+  live: PollResults | null
 }) {
   const single = config.maxChoices === 1
   const counted = useOneOf(["Voto registrato!", "Voto contato!", "La democrazia ti ringrazia!"])
@@ -158,6 +161,19 @@ function Audience({
         : current.length < config.maxChoices
           ? [...current, id]
           : current,
+    )
+  }
+
+  // Once voting closes, the votes grow on the phone too.
+  if (!open && live) {
+    return (
+      <div className="space-y-3 tall:space-y-4">
+        <Question>{config.question}</Question>
+        <PollBars results={live} mine={saved} />
+        {!saved.length && (
+          <Hint className="text-center">Le votazioni sono chiuse: questa te la sei persa.</Hint>
+        )}
+      </div>
     )
   }
 
@@ -210,6 +226,35 @@ function Audience({
       ) : (
         single && <Hint className="text-center">Tocca un'opzione per votare.</Hint>
       )}
+    </div>
+  )
+}
+
+/** The final votes, bars growing from nothing; this person's choices are the blue ones. */
+function PollBars({ results, mine }: { results: PollResults; mine: string[] }) {
+  return (
+    <div className="glass space-y-3.5 px-5 py-4">
+      {results.options.map((option, index) => (
+        <div
+          key={option.id}
+          className="animate-pop-in space-y-1.5"
+          style={{ animationDelay: `${index * 80}ms` }}
+        >
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 font-headline break-words text-slate-800">
+              {option.label}
+              {mine.includes(option.id) && <span className="ml-1.5 text-xs text-pn">· il tuo voto</span>}
+            </span>
+            <b className="font-display font-medium text-pn tabular-nums">
+              {option.percent.toLocaleString("it")}%
+            </b>
+          </div>
+          <GrowingBar percent={option.percent} highlight={mine.includes(option.id)} />
+        </div>
+      ))}
+      <p className="text-center text-xs text-slate-500">
+        {results.totalVoters === 1 ? "Ha votato 1 persona" : `Hanno votato ${results.totalVoters} persone`}
+      </p>
     </div>
   )
 }

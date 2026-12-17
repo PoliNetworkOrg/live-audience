@@ -77,6 +77,7 @@ const DRAW_TEXT: Record<string, Text> = {
   "number-lottery": { it: "Estrai il numero", en: "Draw the number" },
   "memory-quiz": { it: "Rivela la risposta", en: "Reveal the answer" },
   "number-estimate": { it: "Rivela il numero giusto", en: "Reveal the real number" },
+  wheel: { it: "Gira la ruota", en: "Spin the wheel" },
 }
 
 export function drawLabel(type: string, lang: "it" | "en", fallback?: string): string | undefined {
