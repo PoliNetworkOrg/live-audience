@@ -1550,3 +1550,42 @@
     transform: rotate(-1.5deg);
   }
 }
+
+/* The leaderboard's podium: steps rise from the floor, then the crown drops on the winner. */
+@keyframes podium-rise {
+  from {
+    transform: scaleY(0);
+  }
+  70% {
+    transform: scaleY(1.06);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes crown-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) rotate(-25deg) scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(2px) rotate(8deg) scale(1.1);
+  }
+  100% {
+    transform: none;
+  }
+}
+.animate-podium-rise {
+  transform-origin: bottom;
+  animation: podium-rise 0.7s cubic-bezier(0.3, 0.9, 0.4, 1.2) both;
+}
+.animate-crown-drop {
+  animation: crown-drop 0.7s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-podium-rise,
+  .animate-crown-drop {
+    animation: none;
+  }
+}

@@ -26,6 +26,13 @@ export interface Look {
   bars: { mine: string; other: string }
   /** Words in the cloud, most repeated first, and the person's own ones. */
   words: { strong: string; weak: string; mine: string }
+  /** The leaderboard's podium: the 1st, 2nd and 3rd step (CSS background, number colour), and the crown. */
+  podium: { steps: [Step, Step, Step]; crown: string }
+}
+
+interface Step {
+  fill: string
+  text: string
 }
 
 const candy = (a: string, b: string) => `repeating-linear-gradient(-45deg, ${a} 0 8px, ${b} 8px 16px)`
@@ -53,6 +60,14 @@ const DEFAULT: Look = {
     weak: "bg-white/60 text-sky-700",
     mine: "bg-pn text-white shadow-[0_8px_18px_-10px_rgb(17_86_174/0.9)]",
   },
+  podium: {
+    steps: [
+      { fill: "linear-gradient(180deg, #2b7fff, #1156ae)", text: "#ffffff" },
+      { fill: "linear-gradient(180deg, #74d4ff, #51a2ff)", text: "#0f172a" },
+      { fill: "linear-gradient(180deg, #b8e6fe, #74d4ff)", text: "#0f172a" },
+    ],
+    crown: "#ffb900",
+  },
 }
 
 const CHRISTMAS: Look = {
@@ -75,6 +90,14 @@ const CHRISTMAS: Look = {
     strong: "xmas-word-red",
     weak: "xmas-word-green",
     mine: "xmas-word-gold",
+  },
+  podium: {
+    steps: [
+      { fill: `linear-gradient(180deg, ${XMAS.red}, ${XMAS.redDark})`, text: XMAS.white },
+      { fill: `linear-gradient(180deg, ${XMAS.pineLight}, ${XMAS.pine})`, text: XMAS.white },
+      { fill: `linear-gradient(180deg, ${XMAS.gold}, ${XMAS.goldDark})`, text: XMAS.navy },
+    ],
+    crown: XMAS.gold,
   },
 }
 

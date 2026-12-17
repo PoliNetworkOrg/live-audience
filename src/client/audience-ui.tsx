@@ -7,9 +7,11 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react"
+import { SPARKLE_PATH } from "../activities/secret-santa/decorations.tsx"
 import { useLook } from "./audience/look.ts"
 import { Icon, type IconName } from "./icons.tsx"
 import { cx } from "./ui.tsx"
@@ -455,7 +457,7 @@ export function Rank({ rank }: { rank: number }) {
   )
 }
 
-/** The current presentation's top 3 and the viewer's own place. */
+/** The current presentation's top 3, on a podium, and the viewer's own place. */
 export function Leaderboard({ board }: { board: LeaderboardView }) {
   return (
     <div className="glass animate-pop-in space-y-5 p-6 text-left">
@@ -466,26 +468,131 @@ export function Leaderboard({ board }: { board: LeaderboardView }) {
       {board.top.length === 0 ? (
         <p className="text-sm text-slate-600">Ancora nessun punto: il primo gioco sta per iniziare.</p>
       ) : (
-        <ol className="divide-y-[1.5px] divide-white/85">
-          {board.top.map((entry, index) => (
-            <li
-              // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
-              key={index}
-              style={{ animationDelay: `${index * 80}ms` }}
-              className="animate-pop-in flex items-center gap-3.5 py-3 first:pt-0 last:pb-0"
-            >
-              <Rank rank={entry.rank} />
-              <span className="min-w-0 flex-1 truncate font-headline text-slate-800">{entry.name}</span>
-              <span className="font-display text-lg font-medium text-pn tabular-nums">
-                {entry.points.toLocaleString("it")}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <Podium top={board.top.slice(0, 3)} />
       )}
       <MyPlace board={board} className="border-t-[1.5px] border-white/85 pt-5" />
     </div>
   )
+}
+
+/** Step heights in px, first to third place, and when each one rises: third first, the winner last. */
+const STEPS = [
+  { height: 88, delay: 500 },
+  { height: 64, delay: 250 },
+  { height: 48, delay: 0 },
+] as const
+
+/**
+ * Second, first and third side by side. The steps rise one after the other, the points count up
+ * and the first place gets a crown (a star at Christmas). Points that change later count from
+ * their old value; nothing moves under reduced motion.
+ */
+function Podium({ top }: { top: LeaderboardView["top"] }) {
+  const { podium, style } = useLook()
+  const places = [1, 0, 2].filter((place) => place < top.length)
+  return (
+    <ol className="flex items-end justify-center gap-2 pt-2">
+      {places.map((place) => {
+        const entry = top[place] as LeaderboardView["top"][number]
+        const step = STEPS[place] as (typeof STEPS)[number]
+        const colours = podium.steps[place] as (typeof podium.steps)[number]
+        return (
+          <li
+            key={place}
+            // In reading order, as a list: first place first, whatever its position on screen.
+            style={{ order: place === 0 ? 1 : place === 1 ? 0 : 2 }}
+            className="flex w-[30%] max-w-28 min-w-0 flex-col items-center"
+            value={entry.rank}
+          >
+            {place === 0 && (
+              <Crown colour={podium.crown} star={style === "christmas"} delay={step.delay + 450} />
+            )}
+            <span
+              key={entry.name}
+              style={{ animationDelay: `${step.delay + 300}ms` }}
+              className="animate-pop-in w-full truncate text-center font-headline text-sm text-slate-800"
+              title={entry.name}
+            >
+              {entry.name}
+            </span>
+            <span
+              style={{ animationDelay: `${step.delay + 300}ms` }}
+              className="animate-pop-in mb-1.5 font-display text-base font-medium text-pn tabular-nums"
+            >
+              <CountUp value={entry.points} delay={step.delay + 300} />
+            </span>
+            <div
+              aria-hidden
+              style={{ height: step.height, background: colours.fill, animationDelay: `${step.delay}ms` }}
+              className="animate-podium-rise relative flex w-full items-start justify-center overflow-hidden rounded-t-2xl pt-2 shadow-[inset_0_2px_0_rgb(255_255_255/0.35)]"
+            >
+              {/* Snow on the steps at Christmas. */}
+              {style === "christmas" && (
+                <span className="absolute inset-x-0 top-0 h-2 rounded-t-2xl bg-white shadow-[0_2px_3px_rgb(0_0_0/0.12)]" />
+              )}
+              <span className="font-display text-2xl font-semibold" style={{ color: colours.text }}>
+                {entry.rank}
+              </span>
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function Crown({ colour, star, delay }: { colour: string; star: boolean; delay: number }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      style={{ animationDelay: `${delay}ms` }}
+      className={cx("animate-crown-drop mb-0.5 size-7 drop-shadow-sm", star && "size-8")}
+    >
+      {star ? (
+        <path d={SPARKLE_PATH} fill={colour} stroke="white" strokeWidth="0.8" />
+      ) : (
+        <path
+          d="M2 7 L6 11 L10 4 L14 11 L18 7 L16.5 16 L3.5 16 Z"
+          fill={colour}
+          stroke="white"
+          strokeWidth="1"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  )
+}
+
+/**
+ * A number that counts up to `value`: from zero when it first appears, from the old value when it
+ * changes. The page's first render (and the server's) already says the final number.
+ */
+export function CountUp({ value, delay = 0, ms = 1100 }: { value: number; delay?: number; ms?: number }) {
+  const reduced = useReducedMotion()
+  const [shown, setShown] = useState(value)
+  // What is on screen now, so a change mid-count carries on from there.
+  const current = useRef(0)
+  useLayoutEffect(() => {
+    const start = current.current
+    if (reduced || start === value) {
+      current.current = value
+      setShown(value)
+      return
+    }
+    setShown(start)
+    let frame = 0
+    const begin = performance.now() + delay
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - begin) / ms))
+      current.current = Math.round(start + (value - start) * (1 - (1 - t) ** 3))
+      setShown(current.current)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value, delay, ms, reduced])
+  return <>{shown.toLocaleString("it")}</>
 }
 
 /** One line: where the viewer stands. */

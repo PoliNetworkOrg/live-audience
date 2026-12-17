@@ -89,6 +89,8 @@ function centred<T>(items: T[]): T[] {
  */
 function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>; big: boolean }) {
   const max = words.reduce((value, word) => Math.max(value, word.count), 1)
+  const places = new Map(centred(words).map((word, index) => [word.text, index]))
+  const ranks = new Map(words.map((word, index) => [word.text, index]))
   const look = useLook()
   const christmas = look.style === "christmas"
   const empty = christmas
@@ -114,52 +116,64 @@ function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>
       {words.length === 0 ? (
         <p className="relative text-sm text-slate-500">{empty}</p>
       ) : christmas ? (
-        words.map(({ text, count }, index) => (
-          <span
-            // A new count remounts the bauble, so it pops again.
-            key={`${text}:${count}`}
-            title={count === 1 ? "1 persona" : `${count} persone`}
-            style={{
-              fontSize: `${(big ? 13 : 11) + (big ? 17 : 11) * (count / max)}px`,
-              animationDelay: `${Math.min(index, 12) * 35}ms`,
-            }}
-            className={cx(
-              "animate-bubble-in relative max-w-full rounded-full px-2.5 py-0.5 font-display leading-tight font-medium break-words",
-              mine.has(text) ? look.words.mine : count / max > 0.5 ? look.words.strong : look.words.weak,
-            )}
-          >
-            {text}
-          </span>
-        ))
-      ) : (
-        centred(words).map(({ text, count }) => {
-          const ratio = Math.sqrt(count / max)
-          const seed = hash(text)
-          return (
+        // Alphabetical in the page, ranked with `order`, as below.
+        [...words]
+          .sort((x, y) => (x.text < y.text ? -1 : 1))
+          .map(({ text, count }) => (
             <span
-              key={text}
+              // A new count remounts the bauble, so it pops again.
+              key={`${text}:${count}`}
               title={count === 1 ? "1 persona" : `${count} persone`}
-              className="animate-word-float relative max-w-full"
-              style={{ animationDuration: `${4 + (seed % 30) / 10}s`, animationDelay: `-${seed % 4000}ms` }}
+              style={{
+                order: ranks.get(text),
+                fontSize: `${(big ? 13 : 11) + (big ? 17 : 11) * (count / max)}px`,
+                animationDelay: `${Math.min(ranks.get(text) ?? 0, 12) * 35}ms`,
+              }}
+              className={cx(
+                "animate-bubble-in relative max-w-full rounded-full px-2.5 py-0.5 font-display leading-tight font-medium break-words",
+                mine.has(text) ? look.words.mine : count / max > 0.5 ? look.words.strong : look.words.weak,
+              )}
             >
-              <span
-                // A new count remounts the word, so it pops in again.
-                key={count}
-                style={{ fontSize: `${(big ? 14 : 12) + (big ? 30 : 20) * ratio}px` }}
-                className={cx(
-                  "animate-word-in inline-block font-display leading-none tracking-tight break-words",
-                  ratio > 0.7 ? "font-semibold" : "font-medium",
-                  ratio < 0.45 && !mine.has(text) && "opacity-75",
-                  INKS[seed % INKS.length],
-                  // A highlighter stroke under this person's own words.
-                  mine.has(text) && "bg-[linear-gradient(transparent_58%,rgb(255_185_0/0.55)_58%)] px-0.5",
-                )}
-              >
-                {text}
-              </span>
+              {text}
             </span>
-          )
-        })
+          ))
+      ) : (
+        // In the page alphabetically and placed with `order`: moving a node restarts its animations,
+        // so a reshuffle in the ranking would make the words blink out and pop in again.
+        [...words]
+          .sort((x, y) => (x.text < y.text ? -1 : 1))
+          .map(({ text, count }) => {
+            const ratio = Math.sqrt(count / max)
+            const seed = hash(text)
+            return (
+              <span
+                key={text}
+                title={count === 1 ? "1 persona" : `${count} persone`}
+                className="animate-word-float relative max-w-full"
+                style={{
+                  order: places.get(text),
+                  animationDuration: `${4 + (seed % 30) / 10}s`,
+                  animationDelay: `-${seed % 4000}ms`,
+                }}
+              >
+                <span
+                  // A new count remounts the word, so it pops in again.
+                  key={count}
+                  style={{ fontSize: `${(big ? 14 : 12) + (big ? 30 : 20) * ratio}px` }}
+                  className={cx(
+                    "animate-word-in inline-block font-display leading-none tracking-tight break-words",
+                    ratio > 0.7 ? "font-semibold" : "font-medium",
+                    ratio < 0.45 && !mine.has(text) && "opacity-75",
+                    INKS[seed % INKS.length],
+                    // A highlighter stroke under this person's own words.
+                    mine.has(text) && "bg-[linear-gradient(transparent_58%,rgb(255_185_0/0.55)_58%)] px-0.5",
+                  )}
+                >
+                  {text}
+                </span>
+              </span>
+            )
+          })
       )}
     </section>
   )
