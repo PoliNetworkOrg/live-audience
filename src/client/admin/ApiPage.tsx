@@ -137,8 +137,9 @@ export function ApiPage() {
             <tr>
               <td>POST /api/v1/activities/:slug/draw</td>
               <td>
-                Draw a number lottery, reveal a real number or a memory quiz, and score it; repeats return the
-                same saved outcome
+                Draw a number lottery, reveal a real number or a memory quiz and score it, or spin a wheel
+                (the server picks the winner, so phones stop on the same name); repeats return the same saved
+                outcome
               </td>
             </tr>
             <tr>

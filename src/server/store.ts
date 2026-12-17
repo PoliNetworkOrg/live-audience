@@ -581,8 +581,9 @@ export class Store {
         updated.updatedAt,
         updated.id,
       )
-    this.announceStageOf(updated.id)
+    // Results first, which empties the phones' cache: the stage update then reads the new ones.
     this.events.emit("results", updated.id)
+    this.announceStageOf(updated.id)
     // Its points move with it, or leave the leaderboard.
     if (updated.presentationId !== activity.presentationId) {
       if (activity.presentationId) this.events.emit("leaderboard", activity.presentationId)
@@ -975,16 +976,13 @@ export class Store {
     }
   }
 
-  /** The saved outcome of a lottery, estimate or quiz, if it has been decided. */
+  /** The saved outcome of a lottery, estimate, quiz or wheel, if it has been decided. */
   private getDraw(activity: Activity): AnySavedDraw | undefined {
     const prefix =
       activity.type === memoryQuiz.type ? "quiz" : activity.type === wheel.type ? "wheel" : "number"
-    const draw = this.getSetting<AnySavedDraw>(`${prefix}-draw:${activity.id}`)
-    if (activity.type !== wheel.type || !draw?.winnerUserId) return draw
-    // The winner's place in today's list of names: the account is what was drawn, the place
-    // follows it should the list ever change.
-    const index = this.listResponses(activity.id).findIndex(({ userId }) => userId === draw.winnerUserId)
-    return index < 0 ? draw : { ...(draw as SavedDraw<WheelDraw>), index }
+    // A wheel's saved `index` stays right: entries close with the draw and only a reset (which
+    // drops the draw too) removes them. Phones read this on every update, so no recount here.
+    return this.getSetting<AnySavedDraw>(`${prefix}-draw:${activity.id}`)
   }
 
   /**

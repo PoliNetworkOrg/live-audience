@@ -201,8 +201,10 @@ export function StringLights({ className = "" }: { className?: string }) {
 
 // ---- landscape -----------------------------------------------------------------------------
 
-/** A snowman with a PoliNetwork-blue scarf and beanie. */
-/** A snowman; `waving` makes him wave his right arm (still under reduced motion). */
+/**
+ * A snowman with a PoliNetwork-blue scarf and beanie; `waving` makes him wave his right arm
+ * (still under reduced motion).
+ */
 export function Snowman({ className, waving = false }: { className?: string; waving?: boolean }) {
   return (
     <svg viewBox="0 0 80 110" className={className} aria-hidden overflow="visible">

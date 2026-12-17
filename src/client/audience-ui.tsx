@@ -491,7 +491,7 @@ const STEPS = [
  */
 function Podium({ top }: { top: LeaderboardView["top"] }) {
   const look = useLook()
-  const places = [1, 0, 2].filter((place) => place < top.length)
+  const places = [0, 1, 2].filter((place) => place < top.length)
   return (
     <ol className="flex items-end justify-center gap-2 pt-2">
       {places.map((place) => {
@@ -501,7 +501,7 @@ function Podium({ top }: { top: LeaderboardView["top"] }) {
         return (
           <li
             key={place}
-            // In reading order, as a list: first place first, whatever its position on screen.
+            // The list stays in reading order (first place first); `order` puts first in the middle.
             style={{ order: place === 0 ? 1 : place === 1 ? 0 : 2 }}
             className="flex w-[30%] max-w-28 min-w-0 flex-col items-center"
             value={entry.rank}
