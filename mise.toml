@@ -1,0 +1,5 @@
+# Toolchains for this project. `mise install` in the repo installs them; mise picks them up
+# automatically in this directory.
+[tools]
+node = "24"
+pnpm = "10.33.2"
