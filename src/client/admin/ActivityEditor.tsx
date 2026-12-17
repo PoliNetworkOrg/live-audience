@@ -4,10 +4,11 @@ import { activityUIs } from "../../activities/ui-registry.ts"
 import { ApiError, api, useApi, useEventStream } from "../api.ts"
 import { useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
-import { Button, Card, Field, Input, Select, Tag, Textarea, Toggle } from "../ui.tsx"
+import { Button, Card, Field, Input, Select, Tag, Toggle } from "../ui.tsx"
 import { type ActivitySummary, GroupSelect, setActivityArchived, useGroups } from "./ActivityList.tsx"
 import { activitiesResetEvent, controlStage, PageHeader, resetActivity, useStage } from "./AdminLayout.tsx"
 import { typeDescription, typeLabel } from "./activity-types.ts"
+import { EmailTags } from "./EmailTags.tsx"
 
 const SECRET_SANTA = "secret-santa"
 
@@ -235,116 +236,6 @@ export function ActivityEditor({ id }: { id: string }) {
               <Input value={draft.slug} onChange={(e) => setDraft({ ...draft, slug: e.target.value })} />
             </Field>
           </div>
-          {!offStage && (
-            <Field
-              label={t({ it: "Nome mostrato al pubblico", en: "Name shown to the audience" })}
-              hint={t({
-                it: "Sui telefoni, quando sono aperte più attività insieme. Vuoto: si usa la domanda.",
-                en: "On phones, when several activities are open at once. Empty: its question is used.",
-              })}
-            >
-              <Input
-                value={draft.publicName ?? ""}
-                maxLength={120}
-                onChange={(e) => setDraft({ ...draft, publicName: e.target.value || null })}
-              />
-            </Field>
-          )}
-          <Field
-            label={t({ it: "Gruppo", en: "Group" })}
-            hint={
-              neverScores
-                ? undefined
-                : t({
-                    it: "I punti fatti qui contano nella sua classifica.",
-                    en: "Points scored here count towards its leaderboard.",
-                  })
-            }
-          >
-            <GroupSelect
-              groups={groups.data ?? []}
-              value={draft.presentationId ?? ""}
-              onChange={(presentationId) => setDraft({ ...draft, presentationId })}
-            />
-          </Field>
-          <Field
-            label={t({ it: "Chi la vede", en: "Visible to" })}
-            hint={t({
-              it: "Solo chi è iscritto all'attività scelta (per esempio un Secret Santa), o ha una delle email qui sotto, la vede. Tutti gli altri, admin compresi, non vedono nulla sul palco.",
-              en: "Only who signed up to the chosen activity (e.g. a Secret Santa), or has one of the emails below, sees this one. Everybody else, admins included, sees nothing on stage.",
-            })}
-          >
-            <Select
-              value={draft.audienceActivityId ?? ""}
-              onChange={(audienceActivityId) =>
-                setDraft({ ...draft, audienceActivityId: audienceActivityId || null })
-              }
-              options={[
-                {
-                  value: "",
-                  label: draft.audienceEmails.length
-                    ? t({
-                        it: "Nessuna attività: solo le email qui sotto",
-                        en: "No activity: only the emails below",
-                      })
-                    : t({ it: "Tutti", en: "Everyone" }),
-                },
-                // Its source may have been deleted: then nobody sees it until another one is chosen.
-                ...(draft.audienceActivityId &&
-                !activities.data?.some((a) => a.id === draft.audienceActivityId)
-                  ? [
-                      {
-                        value: draft.audienceActivityId,
-                        label: t({ it: "Un'attività eliminata: nessuno", en: "A deleted activity: nobody" }),
-                      },
-                    ]
-                  : []),
-                ...(activities.data ?? [])
-                  // Archived ones stay out of the choice, except the one already chosen.
-                  .filter((a) => a.id !== id && (!archivedIds.has(a.id) || a.id === draft.audienceActivityId))
-                  // Secret Santas first: their sign-ups are the usual list of people.
-                  .sort((a, b) => Number(b.type === SECRET_SANTA) - Number(a.type === SECRET_SANTA))
-                  .map((a) => ({
-                    value: a.id,
-                    label: t({ it: `Iscritti a "${a.title}"`, en: `Participants of "${a.title}"` }),
-                  })),
-              ]}
-            />
-          </Field>
-          <Field
-            label={t({ it: "La vedono anche queste email", en: "Also visible to these emails" })}
-            hint={t({
-              it: "Una per riga. L'email del loro account PoliNetwork; maiuscole e spazi non contano.",
-              en: "One per line. The email of their PoliNetwork account; capitals and spaces do not matter.",
-            })}
-          >
-            <EmailList
-              value={draft.audienceEmails}
-              onChange={(audienceEmails) => setDraft({ ...draft, audienceEmails })}
-            />
-          </Field>
-          <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
-            <Toggle
-              label={t({ it: "Solo Soci", en: "Soci only" })}
-              hint={t({
-                it: "Spento: risponde chiunque abbia un account PoliNetwork. Acceso: solo i Soci.",
-                en: "Off: anyone signed in with a PoliNetwork account can answer. On: only Soci.",
-              })}
-              checked={draft.membersOnly}
-              onChange={(membersOnly) => setDraft({ ...draft, membersOnly })}
-            />
-            {!neverScores && (
-              <Toggle
-                label={t({ it: "Conta per la classifica", en: "Counts towards the leaderboard" })}
-                hint={t({
-                  it: "Spento: il gioco dà comunque punti sui telefoni, ma restano fuori dalla classifica.",
-                  en: "Off: the game still scores and shows points on phones, but they stay off the leaderboard.",
-                })}
-                checked={draft.countsToLeaderboard}
-                onChange={(countsToLeaderboard) => setDraft({ ...draft, countsToLeaderboard })}
-              />
-            )}
-          </div>
           {draft.type !== saved.type && (
             <p className="rounded-xl bg-amber-400/15 px-3 py-2 text-sm text-amber-800">
               {t({
@@ -353,17 +244,140 @@ export function ActivityEditor({ id }: { id: string }) {
               })}
             </p>
           )}
-          <hr className="border-t border-slate-200/80" />
-          {ui ? (
-            <ui.Editor config={draft.config} onChange={(config) => setDraft({ ...draft, config })} />
-          ) : (
-            <p className="text-sm text-rose-600">
-              {t({
-                it: `Tipo di attività sconosciuto: "${draft.type}".`,
-                en: `Unknown activity type "${draft.type}".`,
+          <section className="space-y-5 border-t border-slate-200/80 pt-6">
+            <SectionTitle>{t({ it: "Contenuto", en: "Content" })}</SectionTitle>
+            {ui ? (
+              <ui.Editor config={draft.config} onChange={(config) => setDraft({ ...draft, config })} />
+            ) : (
+              <p className="text-sm text-rose-600">
+                {t({
+                  it: `Tipo di attività sconosciuto: "${draft.type}".`,
+                  en: `Unknown activity type "${draft.type}".`,
+                })}
+              </p>
+            )}
+          </section>
+          <section className="space-y-6 border-t border-slate-200/80 pt-6">
+            <SectionTitle>{t({ it: "Gruppo e pubblico", en: "Group and audience" })}</SectionTitle>
+            <Field
+              label={t({ it: "Gruppo", en: "Group" })}
+              hint={
+                neverScores
+                  ? undefined
+                  : t({
+                      it: "I punti fatti qui contano nella sua classifica.",
+                      en: "Points scored here count towards its leaderboard.",
+                    })
+              }
+            >
+              <GroupSelect
+                groups={groups.data ?? []}
+                value={draft.presentationId ?? ""}
+                onChange={(presentationId) => setDraft({ ...draft, presentationId })}
+              />
+            </Field>
+            {!offStage && (
+              <Field
+                label={t({ it: "Nome mostrato al pubblico", en: "Name shown to the audience" })}
+                hint={t({
+                  it: "Sui telefoni, quando sono aperte più attività insieme. Vuoto: si usa la domanda.",
+                  en: "On phones, when several activities are open at once. Empty: its question is used.",
+                })}
+              >
+                <Input
+                  value={draft.publicName ?? ""}
+                  maxLength={120}
+                  onChange={(e) => setDraft({ ...draft, publicName: e.target.value || null })}
+                />
+              </Field>
+            )}
+            <Field
+              label={t({ it: "Chi la vede", en: "Visible to" })}
+              hint={t({
+                it: "Solo chi è iscritto all'attività scelta (per esempio un Secret Santa), o ha una delle email qui sotto, la vede. Tutti gli altri, admin compresi, non vedono nulla sul palco.",
+                en: "Only who signed up to the chosen activity (e.g. a Secret Santa), or has one of the emails below, sees this one. Everybody else, admins included, sees nothing on stage.",
               })}
-            </p>
-          )}
+            >
+              <Select
+                value={draft.audienceActivityId ?? ""}
+                onChange={(audienceActivityId) =>
+                  setDraft({ ...draft, audienceActivityId: audienceActivityId || null })
+                }
+                options={[
+                  {
+                    value: "",
+                    label: draft.audienceEmails.length
+                      ? t({
+                          it: "Nessuna attività: solo le email qui sotto",
+                          en: "No activity: only the emails below",
+                        })
+                      : t({ it: "Tutti", en: "Everyone" }),
+                  },
+                  // Its source may have been deleted: then nobody sees it until another one is chosen.
+                  ...(draft.audienceActivityId &&
+                  !activities.data?.some((a) => a.id === draft.audienceActivityId)
+                    ? [
+                        {
+                          value: draft.audienceActivityId,
+                          label: t({
+                            it: "Un'attività eliminata: nessuno",
+                            en: "A deleted activity: nobody",
+                          }),
+                        },
+                      ]
+                    : []),
+                  ...(activities.data ?? [])
+                    // Archived ones stay out of the choice, except the one already chosen.
+                    .filter(
+                      (a) => a.id !== id && (!archivedIds.has(a.id) || a.id === draft.audienceActivityId),
+                    )
+                    // Secret Santas first: their sign-ups are the usual list of people.
+                    .sort((a, b) => Number(b.type === SECRET_SANTA) - Number(a.type === SECRET_SANTA))
+                    .map((a) => ({
+                      value: a.id,
+                      label: t({ it: `Iscritti a "${a.title}"`, en: `Participants of "${a.title}"` }),
+                    })),
+                ]}
+              />
+            </Field>
+            <Field
+              label={t({ it: "La vedono anche queste email", en: "Also visible to these emails" })}
+              htmlFor="audience-emails"
+              hint={t({
+                it: "Scrivi un'email e premi spazio o Invio; puoi anche incollare una lista. Usa l'email del loro account PoliNetwork.",
+                en: "Type an email and press space or Enter; you can also paste a list. Use the email of their PoliNetwork account.",
+              })}
+            >
+              <EmailTags
+                id="audience-emails"
+                value={draft.audienceEmails}
+                placeholder="mario.rossi@polinetwork.org"
+                onChange={(audienceEmails) => setDraft({ ...draft, audienceEmails })}
+              />
+            </Field>
+            <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
+              <Toggle
+                label={t({ it: "Solo Soci", en: "Soci only" })}
+                hint={t({
+                  it: "Spento: risponde chiunque abbia un account PoliNetwork. Acceso: solo i Soci.",
+                  en: "Off: anyone signed in with a PoliNetwork account can answer. On: only Soci.",
+                })}
+                checked={draft.membersOnly}
+                onChange={(membersOnly) => setDraft({ ...draft, membersOnly })}
+              />
+              {!neverScores && (
+                <Toggle
+                  label={t({ it: "Conta per la classifica", en: "Counts towards the leaderboard" })}
+                  hint={t({
+                    it: "Spento: il gioco dà comunque punti sui telefoni, ma restano fuori dalla classifica.",
+                    en: "Off: the game still scores and shows points on phones, but they stay off the leaderboard.",
+                  })}
+                  checked={draft.countsToLeaderboard}
+                  onChange={(countsToLeaderboard) => setDraft({ ...draft, countsToLeaderboard })}
+                />
+              )}
+            </div>
+          </section>
           {error && <ErrorBox error={error} />}
           <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200/80 pt-5">
             <Button variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
@@ -404,49 +418,6 @@ export function ActivityEditor({ id }: { id: string }) {
       {SavedAdmin && saved.type === "secret-santa" && <SavedAdmin activityId={id} config={saved.config} />}
     </div>
   )
-}
-
-/** Emails, one per line (commas, semicolons and spaces separate them too), as typed. */
-function EmailList({ value, onChange }: { value: string[]; onChange: (emails: string[]) => void }) {
-  const [text, setText] = useState(() => value.join("\n"))
-  // Follow changes from outside (a save, "Discard changes"), not the ones typed here.
-  useEffect(() => {
-    setText((current) =>
-      JSON.stringify(parseEmails(current)) === JSON.stringify(value) ? current : value.join("\n"),
-    )
-  }, [value])
-  const count = value.length
-  return (
-    <div className="space-y-1.5">
-      <Textarea
-        value={text}
-        placeholder={"mario.rossi@polinetwork.org\nanna.bianchi@mail.polimi.it"}
-        onChange={(event) => {
-          setText(event.target.value)
-          onChange(parseEmails(event.target.value))
-        }}
-      />
-      {count > 0 && <p className="text-xs text-slate-500">{count} email</p>}
-    </div>
-  )
-}
-
-function parseEmails(text: string): string[] {
-  // Pasted from a mail client, "Mario Rossi <mario@x.it> Anna <anna@x.it>" counts as its addresses.
-  const addresses = text.split(/[\n,;]+/).flatMap((part) => {
-    const segments = part.split(/<([^<>]+)>/)
-    if (segments.length === 1) return part.split(/\s+/)
-    // Outside brackets, keep address tokens and skip display names.
-    return segments.flatMap((segment, index) =>
-      index % 2
-        ? [segment]
-        : segment
-            .replace(/"(?:[^"\\]|\\.)*"/g, " ")
-            .split(/\s+/)
-            .filter((token) => /^[^<>"@]+@[^<>"@]+$/.test(token)),
-    )
-  })
-  return [...new Set(addresses.map((email) => email.trim().toLowerCase()).filter(Boolean))]
 }
 
 /** Fresh settings for `type`, keeping the question or prompt already written. */
@@ -620,6 +591,10 @@ function ResultsPanel({ activity }: { activity: Activity }) {
       </p>
     </Card>
   )
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return <h2 className="font-headline text-lg text-slate-800">{children}</h2>
 }
 
 function ErrorBox({ error }: { error: ApiError }) {

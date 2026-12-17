@@ -9,6 +9,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
+import { useT } from "../../client/i18n.tsx"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -26,13 +27,27 @@ function Editor({
   config: NumberLotteryConfig
   onChange: (config: NumberLotteryConfig) => void
 }) {
+  const t = useT()
   return (
     <div className="space-y-6">
-      <Field label="Prompt">
-        <Textarea value={config.prompt} onChange={(event) => onChange({ prompt: event.target.value })} />
+      <Field
+        label={t({ it: "Domanda", en: "Question" })}
+        hint={t({ it: "Ognuno sceglie un numero da 0 a 100.", en: "Everyone picks a number from 0 to 100." })}
+      >
+        <Textarea
+          value={config.prompt}
+          placeholder={t({
+            it: "Indovina il numero che ho in mente!",
+            en: "Guess the number I'm thinking of!",
+          })}
+          onChange={(event) => onChange({ prompt: event.target.value })}
+        />
       </Field>
       <p className="text-sm text-slate-500">
-        Closest guess wins. If several people are equally close, one winner is drawn at random among them.
+        {t({
+          it: "Vince chi si avvicina di più. Se più persone sono alla stessa distanza, il vincitore si estrae a sorte tra loro.",
+          en: "Closest guess wins. If several people are equally close, one winner is drawn at random among them.",
+        })}
       </p>
     </div>
   )

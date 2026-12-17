@@ -12,6 +12,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
+import { useT } from "../../client/i18n.tsx"
 import { Field, Select, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -31,26 +32,40 @@ function Editor({
   config: MemoryQuizConfig
   onChange: (config: MemoryQuizConfig) => void
 }) {
+  const t = useT()
   return (
     <div className="space-y-6">
-      <Field label="Question">
+      <Field label={t({ it: "Domanda", en: "Question" })}>
         <Textarea
           value={config.question}
+          placeholder={t({ it: "In che anno è nata PoliNetwork?", en: "What year was PoliNetwork founded?" })}
           onChange={(event) => onChange({ ...config, question: event.target.value })}
         />
       </Field>
-      <Field label="Scoring">
+      <Field label={t({ it: "Punteggio", en: "Scoring" })}>
         <Select
           className="w-auto"
           value={quizScoring(config)}
           onChange={(scoring) => onChange({ ...config, scoring: scoring as "points" | "first" })}
           options={[
-            { value: "points", label: "Points: every correct answer scores, faster ones more" },
-            { value: "first", label: "First correct answer wins and closes the quiz" },
+            {
+              value: "points",
+              label: t({
+                it: "Punti: ogni risposta giusta vale, quelle più veloci di più",
+                en: "Points: every correct answer scores, faster ones more",
+              }),
+            },
+            {
+              value: "first",
+              label: t({
+                it: "La prima risposta giusta vince e chiude il quiz",
+                en: "First correct answer wins and closes the quiz",
+              }),
+            },
           ]}
         />
       </Field>
-      <Field label="Answer format">
+      <Field label={t({ it: "Come si risponde", en: "Answer format" })}>
         <Select
           className="w-auto"
           value={config.answerMode ?? "text"}
@@ -62,16 +77,30 @@ function Editor({
             })
           }
           options={[
-            { value: "text", label: "Free text" },
-            { value: "choice", label: "Choose an option" },
-            { value: "order", label: "Put items in order" },
+            { value: "text", label: t({ it: "Testo libero", en: "Free text" }) },
+            { value: "choice", label: t({ it: "Scegliendo una risposta", en: "Choose an option" }) },
+            { value: "order", label: t({ it: "Mettendo in ordine", en: "Put items in order" }) },
           ]}
         />
       </Field>
       {config.answerMode && (
         <Field
-          label="Options / items (one per line; 2–4 choices, 2–6 ordered items)"
-          hint="Blank lines are ignored."
+          label={
+            config.answerMode === "order"
+              ? t({ it: "Elementi da ordinare", en: "Items to order" })
+              : t({ it: "Risposte tra cui scegliere", en: "Options" })
+          }
+          hint={
+            config.answerMode === "order"
+              ? t({
+                  it: "Uno per riga, da 2 a 6, nell'ordine in cui li vede il pubblico. Le righe vuote non contano.",
+                  en: "One per line, 2 to 6, in the order the audience sees them. Blank lines are ignored.",
+                })
+              : t({
+                  it: "Una per riga, da 2 a 4. Le righe vuote non contano.",
+                  en: "One per line, 2 to 4. Blank lines are ignored.",
+                })
+          }
         >
           <Textarea
             value={(config.choices ?? []).join("\n")}
@@ -80,8 +109,14 @@ function Editor({
         </Field>
       )}
       <Field
-        label="Accepted answers (hidden from participants)"
-        hint="One exact answer per line; blank lines are ignored. For ordering, separate the items with →. Case, whitespace and trailing . ! ? are ignored."
+        label={t({
+          it: "Risposte giuste (il pubblico non le vede)",
+          en: "Accepted answers (hidden from participants)",
+        })}
+        hint={t({
+          it: "Una per riga, esatta; le righe vuote non contano. Per l'ordine, separa gli elementi con →. Maiuscole, spazi e . ! ? finali non contano.",
+          en: "One exact answer per line; blank lines are ignored. For ordering, separate the items with →. Case, whitespace and trailing . ! ? are ignored.",
+        })}
       >
         <Textarea
           value={config.acceptedAnswers.join("\n")}
@@ -90,8 +125,14 @@ function Editor({
       </Field>
       <p className="text-sm text-slate-500">
         {quizScoring(config) === "points"
-          ? "Answers stay hidden until you reveal them. Each correct one scores up to 1000 points, down to 500 over the first 30 seconds; the fastest wins."
-          : "The first correct answer received by the server wins and immediately closes the quiz."}
+          ? t({
+              it: "Le risposte restano nascoste finché non le riveli. Ognuna giusta vale fino a 1000 punti, che scendono a 500 nei primi 30 secondi; vince la più veloce.",
+              en: "Answers stay hidden until you reveal them. Each correct one scores up to 1000 points, down to 500 over the first 30 seconds; the fastest wins.",
+            })
+          : t({
+              it: "Vince la prima risposta giusta che arriva al server, e il quiz si chiude subito.",
+              en: "The first correct answer received by the server wins and immediately closes the quiz.",
+            })}
       </p>
     </div>
   )

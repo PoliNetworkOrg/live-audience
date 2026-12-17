@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { audienceField, Hint, Question, Saved, SubmitButton, Verdict } from "../../client/audience-ui.tsx"
+import { useT } from "../../client/i18n.tsx"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -17,18 +18,28 @@ function Editor({
   config: WordCloudConfig
   onChange: (config: WordCloudConfig) => void
 }) {
+  const t = useT()
   return (
     <div className="space-y-6">
-      <Field label="Prompt">
+      <Field
+        label={t({ it: "Domanda", en: "Question" })}
+        hint={t({
+          it: "Quella a cui il pubblico risponde con parole o frasi brevi.",
+          en: "What the audience answers with words or short phrases.",
+        })}
+      >
         <Textarea
           value={config.prompt}
           onChange={(e) => onChange({ ...config, prompt: e.target.value })}
-          placeholder="What gadgets should we make?"
+          placeholder={t({ it: "Che gadget dovremmo fare?", en: "What gadgets should we make?" })}
         />
       </Field>
       <Field
-        label="Words or phrases per person"
-        hint="Each line is one entry, up to 60 characters. Repeating it counts once per person."
+        label={t({ it: "Parole o frasi per persona", en: "Words or phrases per person" })}
+        hint={t({
+          it: "Ognuna fino a 60 caratteri. Se una persona la ripete, conta una volta sola.",
+          en: "Each up to 60 characters. Repeated by one person, it counts once.",
+        })}
       >
         <Input
           type="number"

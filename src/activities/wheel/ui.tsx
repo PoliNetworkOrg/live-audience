@@ -1,13 +1,28 @@
 import { useState } from "react"
 import { Hint, Question, Saved, ShownAs, SubmitButton, Verdict } from "../../client/audience-ui.tsx"
+import { useT } from "../../client/i18n.tsx"
 import { Field, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import { type WheelConfig, type WheelResponse, type WheelResults, wheel } from "./definition.ts"
 
 function Editor({ config, onChange }: { config: WheelConfig; onChange: (config: WheelConfig) => void }) {
+  const t = useT()
   return (
-    <Field label="Prompt">
-      <Textarea value={config.prompt} onChange={(event) => onChange({ prompt: event.target.value })} />
+    <Field
+      label={t({ it: "Testo per il pubblico", en: "Text for the audience" })}
+      hint={t({
+        it: "Cosa si vince o perché partecipare: si legge sul telefono, sopra il pulsante per entrare nella ruota.",
+        en: "What's to win or why to join: shown on phones, above the button to join the wheel.",
+      })}
+    >
+      <Textarea
+        value={config.prompt}
+        placeholder={t({
+          it: "Gira la ruota e vinci una felpa PoliNetwork!",
+          en: "Spin the wheel and win a PoliNetwork hoodie!",
+        })}
+        onChange={(event) => onChange({ prompt: event.target.value })}
+      />
     </Field>
   )
 }
