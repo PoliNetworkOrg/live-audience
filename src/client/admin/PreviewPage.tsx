@@ -6,7 +6,7 @@ import { CountsToLeaderboard, Leaderboard, type LeaderboardView, useReducedMotio
 import { Backdrop } from "../brand.tsx"
 import { type Text, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
-import { AudienceTheme, hasLook, lookOf } from "../themes/index.ts"
+import { AudienceLook, hasLook, useLook, useThemeLook } from "../themes/index.ts"
 import { Button, cx, Select } from "../ui.tsx"
 import { PageHeader } from "./AdminLayout.tsx"
 
@@ -37,6 +37,7 @@ export function PreviewPage() {
   const t = useT()
   const { lang } = useLang()
   const [theme, setTheme] = useState<ThemeId>("default")
+  const look = useThemeLook(theme)
   const reduced = useReducedMotion()
   return (
     <div className="space-y-8">
@@ -84,33 +85,31 @@ export function PreviewPage() {
           })}
         </p>
       )}
-      <AudienceTheme.Provider value={theme}>
+      <AudienceLook.Provider value={look}>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(22rem,1fr))] justify-items-center gap-x-6 gap-y-10">
-          <WheelScene theme={theme} />
-          <WordCloudScene theme={theme} />
-          <DrawScene type="number-lottery" theme={theme} />
-          <DrawScene type="number-estimate" theme={theme} />
-          <DrawScene type="memory-quiz" theme={theme} />
-          <ClosingScene type="poll" theme={theme} />
-          <ClosingScene type="purchase-interest" theme={theme} />
-          <LeaderboardScene theme={theme} />
-          <ScreenScene theme={theme} screen="waiting" />
-          <ScreenScene theme={theme} screen="soci" />
+          <WheelScene />
+          <WordCloudScene />
+          <DrawScene type="number-lottery" />
+          <DrawScene type="number-estimate" />
+          <DrawScene type="memory-quiz" />
+          <ClosingScene type="poll" />
+          <ClosingScene type="purchase-interest" />
+          <LeaderboardScene />
+          <ScreenScene screen="waiting" />
+          <ScreenScene screen="soci" />
         </div>
-      </AudienceTheme.Provider>
+      </AudienceLook.Provider>
     </div>
   )
 }
 
 /** A phone with one scene inside, and its title and buttons below. */
 function Phone({
-  theme,
   title,
   what,
   controls,
   children,
 }: {
-  theme: ThemeId
   title: Text
   /** Which animations to look for. */
   what: Text
@@ -118,7 +117,7 @@ function Phone({
   children: ReactNode
 }) {
   const t = useT()
-  const look = lookOf(theme)
+  const look = useLook()
   const { Scene, cards } = look
   return (
     <figure className="flex w-full max-w-[22rem] flex-col gap-3">
@@ -208,7 +207,7 @@ function Audience(props: {
   )
 }
 
-function WheelScene({ theme }: { theme: ThemeId }) {
+function WheelScene() {
   const [run, setRun] = useState(0)
   const [joined, setJoined] = useState(false)
   const [youWin, setYouWin] = useState(false)
@@ -228,7 +227,6 @@ function WheelScene({ theme }: { theme: ThemeId }) {
   }
   return (
     <Phone
-      theme={theme}
       title={{ it: "Ruota della fortuna", en: "Wheel of fortune" }}
       what={{
         it: "La ruota gira piano con i nomi di chi entra (tocca «Entra nella ruota»: il tuo nome ci vola sopra), poi parte quando la fai girare dall'admin; si ferma sul vincitore, con coriandoli se sei tu.",
@@ -262,7 +260,7 @@ function WheelScene({ theme }: { theme: ThemeId }) {
   )
 }
 
-function WordCloudScene({ theme }: { theme: ThemeId }) {
+function WordCloudScene() {
   const t = useT()
   const [run, setRun] = useState(0)
   const [open, setOpen] = useState(true)
@@ -289,7 +287,6 @@ function WordCloudScene({ theme }: { theme: ThemeId }) {
     .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text))
   return (
     <Phone
-      theme={theme}
       title={{ it: "Nuvola di parole", en: "Word cloud" }}
       what={{
         it: "Le parole degli altri arrivano e crescono; scrivine una e invia: salgono le bolle e la tua resta evidenziata. Chiudendo, la nuvola si allarga.",
@@ -390,7 +387,7 @@ const DRAW_SCENES = {
 } as const
 
 /** Games decided by a draw, revealed with a bag, a deck of cards or a potion. */
-function DrawScene({ type, theme }: { type: keyof typeof DRAW_SCENES; theme: ThemeId }) {
+function DrawScene({ type }: { type: keyof typeof DRAW_SCENES }) {
   const t = useT()
   const scene = DRAW_SCENES[type]
   const [kind, setKind] = useState<Kind>("bag")
@@ -400,7 +397,6 @@ function DrawScene({ type, theme }: { type: keyof typeof DRAW_SCENES; theme: The
   const response = type === "memory-quiz" && drawnAt !== null && !youWin ? { answer: "2014" } : scene.response
   return (
     <Phone
-      theme={theme}
       title={scene.title}
       what={{
         it: "Il numero o la risposta esce dal sacchetto, da una carta magica o dalla nuvola di una pozione (scegli qui sotto; nell'attività si sceglie nel modulo). Poi il verdetto.",
@@ -496,14 +492,13 @@ const CLOSING_SCENES = {
 } as const
 
 /** Activities whose results show once answers close. */
-function ClosingScene({ type, theme }: { type: keyof typeof CLOSING_SCENES; theme: ThemeId }) {
+function ClosingScene({ type }: { type: keyof typeof CLOSING_SCENES }) {
   const scene = CLOSING_SCENES[type]
   const [run, setRun] = useState(0)
   const [open, setOpen] = useState(true)
   const [response, setResponse] = useState<unknown>(null)
   return (
     <Phone
-      theme={theme}
       title={scene.title}
       what={scene.what}
       controls={
@@ -539,7 +534,7 @@ function ClosingScene({ type, theme }: { type: keyof typeof CLOSING_SCENES; them
   )
 }
 
-function LeaderboardScene({ theme }: { theme: ThemeId }) {
+function LeaderboardScene() {
   const t = useT()
   const [run, setRun] = useState(0)
   const [board, setBoard] = useState(BOARD)
@@ -558,7 +553,6 @@ function LeaderboardScene({ theme }: { theme: ThemeId }) {
   }
   return (
     <Phone
-      theme={theme}
       title={{ it: "Classifica", en: "Leaderboard" }}
       what={{
         it: "Tra un gioco e l'altro: i gradini del podio salgono uno dopo l'altro, i punti contano e il primo riceve la corona (una stella a Natale). Quando i punti cambiano, contano dal valore di prima.",
@@ -613,11 +607,10 @@ const SCREENS = {
 } as const
 
 /** The screens without an activity. */
-function ScreenScene({ theme, screen }: { theme: ThemeId; screen: keyof typeof SCREENS }) {
+function ScreenScene({ screen }: { screen: keyof typeof SCREENS }) {
   const [run, setRun] = useState(0)
   return (
     <Phone
-      theme={theme}
       title={SCREENS[screen].title}
       what={SCREENS[screen].what}
       controls={<Replay onClick={() => setRun((n) => n + 1)} />}

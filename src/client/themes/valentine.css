@@ -56,6 +56,9 @@
 
 /* Hearts rising out of the chocolate box, inside its SVG: px are the drawing's own units. */
 .valentine-float {
+  /* Scaled around itself, not around the corner of the drawing it sits in. */
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
   animation: valentine-float 6.5s ease-out infinite;
   opacity: 0;
 }

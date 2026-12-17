@@ -870,7 +870,8 @@ export const valentineLook: Look = {
     segments: [
       { fill: V.raspberry, text: V.white },
       { fill: V.blush, text: V.burgundy },
-      { fill: V.rosy, text: V.white },
+      // A shade deeper than `rosy`, so the small white names read well (4.5:1).
+      { fill: "oklch(55% 0.185 6)", text: V.white },
       { fill: V.petal, text: V.burgundy },
       { fill: V.cocoa, text: V.cream },
       { fill: V.goldLight, text: V.ganache },

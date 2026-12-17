@@ -7,7 +7,7 @@ import { ApiError, api, loginUrl, logout, type Me, useEventStream, useMe } from 
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, MyPlace } from "../audience-ui.tsx"
 import { Backdrop, Orbit, Wordmark } from "../brand.tsx"
 import { Icon } from "../icons.tsx"
-import { AudienceTheme, type Look, lookOf } from "../themes/index.ts"
+import { AudienceLook, type Look, useThemeLook } from "../themes/index.ts"
 import { cx } from "../ui.tsx"
 import { activityName, type ShownActivity } from "./shown.ts"
 import { LockedArt, WaitingArt } from "./waiting.tsx"
@@ -57,16 +57,19 @@ function useTheme() {
   return theme
 }
 
-/** The white of the cards over a scene: nearly opaque over a dark one, where the scene would show through. */
+/**
+ * The white of the cards over a scene: nearly opaque over a dark one, where the scene would show
+ * through, and then not blurred either (it would cost frames over a moving scene, for nothing).
+ */
 export function cardBackground(look: Look): CSSProperties {
-  return { "--card-bg": look.night ? "rgb(255 255 255 / 0.97)" : "rgb(255 255 255 / 0.9)" } as CSSProperties
+  return (look.night ? { "--card-bg": "rgb(255 255 255 / 0.97)", "--card-blur": "0px" } : {}) as CSSProperties
 }
 
 export function AudiencePage() {
   const me = useMe()
   const user = me.data?.user
   const theme = useTheme()
-  const look = lookOf(theme)
+  const look = useThemeLook(theme)
   const { Scene } = look
   const carded = look.cards
 
@@ -76,7 +79,7 @@ export function AudiencePage() {
   else content = <SignedIn me={user} carded={carded} />
 
   return (
-    <AudienceTheme.Provider value={theme}>
+    <AudienceLook.Provider value={look}>
       <div className="relative flex min-h-dvh flex-col text-slate-950" style={cardBackground(look)}>
         {Scene ? <Scene /> : <Backdrop />}
         <header
@@ -107,14 +110,14 @@ export function AudiencePage() {
             {carded && !user && (
               <div
                 aria-hidden
-                className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-(--card-bg) shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-sm"
+                className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-(--card-bg) shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-(--card-blur)"
               />
             )}
             {content}
           </div>
         </main>
       </div>
-    </AudienceTheme.Provider>
+    </AudienceLook.Provider>
   )
 }
 
@@ -306,7 +309,7 @@ export function ActivityView({
       className={cx(
         "animate-pop-in space-y-4",
         carded &&
-          "rounded-[24px] border-[1.5px] border-white bg-(--card-bg) p-5 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)] backdrop-blur-sm sm:p-6",
+          "rounded-[24px] border-[1.5px] border-white bg-(--card-bg) p-5 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)] backdrop-blur-(--card-blur) sm:p-6",
       )}
     >
       <div className="flex items-center justify-between gap-3">

@@ -404,6 +404,9 @@
   }
 }
 .new-year-bubble {
+  /* Scaled around itself, not around the corner of the drawing it sits in. */
+  transform-box: fill-box;
+  transform-origin: center;
   animation: new-year-bubble 9s infinite both;
 }
 @keyframes new-year-bubble {

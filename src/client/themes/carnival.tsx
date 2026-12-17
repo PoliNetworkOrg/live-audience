@@ -13,7 +13,6 @@ import "./carnival.css"
 
 const C = {
   // Harlequin red, light to deep, down to the curtains' velvet…
-  blush: "oklch(93% 0.035 28)",
   coral: "oklch(70% 0.16 28)",
   red: "oklch(56% 0.2 27)",
   crimson: "oklch(46% 0.18 25)",
@@ -1312,6 +1311,7 @@ export const carnivalLook: Look = {
   id: "carnival",
   Scene,
   strip: false,
+  // The backdrop is ivory, but the curtain behind the header is dark red: the header needs its pill.
   night: true,
   cards: true,
   motif: LOZENGE,

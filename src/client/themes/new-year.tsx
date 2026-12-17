@@ -485,7 +485,7 @@ function Skyline() {
 
 // ---- the waiting screen ---------------------------------------------------------------------
 
-/** The years either side of midnight: from December, this one and the next; in January, the last and this one. */
+/** The years either side of midnight: from July, this one and the next; until June, the last and this one. */
 function yearsAround(now: Date): [string, string] {
   const year = now.getFullYear()
   const [from, to] = now.getMonth() >= 6 ? [year, year + 1] : [year - 1, year]
@@ -740,9 +740,10 @@ function Bottle({ className }: { className?: string }) {
 }
 
 const HERO_BURSTS: { left: number; top: number; size: number; colors: [string, string]; delay: number }[] = [
-  { left: 10, top: -6, size: 104, colors: [NY.champagneDeep, NY.magenta], delay: 0 },
-  { left: 144, top: -22, size: 84, colors: [NY.magenta, NY.champagneDeep], delay: 0.45 },
-  { left: 94, top: -36, size: 60, colors: [NY.cyanDeep, NY.champagneDeep], delay: 0.9 },
+  // Kept inside the card's padding: higher, they would spill over its top edge onto the sky.
+  { left: 10, top: -2, size: 104, colors: [NY.champagneDeep, NY.magenta], delay: 0 },
+  { left: 144, top: -8, size: 84, colors: [NY.magenta, NY.champagneDeep], delay: 0.45 },
+  { left: 94, top: -14, size: 60, colors: [NY.cyanDeep, NY.champagneDeep], delay: 0.9 },
 ]
 
 const HERO_GLINTS = [
@@ -752,8 +753,9 @@ const HERO_GLINTS = [
 ]
 
 function Hero() {
+  // The clock sits left and the bottle right: on a narrow phone they just come closer.
   return (
-    <div aria-hidden className="relative mx-auto mb-8 h-48 w-[17rem]">
+    <div aria-hidden className="relative mx-auto mb-8 h-48 w-[17rem] max-w-full">
       {HERO_BURSTS.map((burst) => (
         <Burst
           key={burst.left}
@@ -941,7 +943,8 @@ export const newYearLook: Look = {
       { fill: NY.champagne, text: NY.navy },
       { fill: NY.indigo, text: NY.white },
       { fill: NY.silver, text: NY.navy },
-      { fill: NY.magenta, text: NY.white },
+      // A shade deeper than `magenta`, so the small white names read well (4.5:1).
+      { fill: "oklch(55% 0.22 352)", text: NY.white },
       { fill: NY.champagneLight, text: NY.navy },
     ],
     mine: { fill: NY.cyan, text: NY.navy },

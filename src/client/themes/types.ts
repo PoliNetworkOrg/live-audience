@@ -12,7 +12,10 @@ export interface Look {
   Scene: ComponentType | null
   /** The scene draws a strip above the header on tall screens (a garland…): the header makes room. */
   strip: boolean
-  /** The scene is dark (a night sky…): the header gets a light pill to stay readable. */
+  /**
+   * The scene is dark behind the header or the cards (a night sky, a red curtain…): the header gets
+   * a light pill to stay readable and the cards turn nearly opaque.
+   */
   night: boolean
   /** Activities sit on white cards over the scene: themes whose scene is busy or dark. */
   cards: boolean
