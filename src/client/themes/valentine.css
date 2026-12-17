@@ -1,0 +1,161 @@
+/* Valentine's Day: hearts rising and swaying, soft bokeh breathing, sparkles, the lid bobbing. */
+
+/* Hearts up the page: they sway side to side, tilt with the sway, and fade before the header. */
+.valentine-rise {
+  animation: valentine-rise 24s linear infinite;
+  opacity: 0;
+}
+@keyframes valentine-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  6% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate3d(var(--sway, 14px), calc(var(--rise, -100svh) * 0.25), 0) rotate(var(--tilt, 8deg));
+    animation-timing-function: ease-in-out;
+  }
+  50% {
+    transform: translate3d(0, calc(var(--rise, -100svh) * 0.5), 0) rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(calc(var(--sway, 14px) * -1), calc(var(--rise, -100svh) * 0.75), 0)
+      rotate(calc(var(--tilt, 8deg) * -1));
+    animation-timing-function: ease-in-out;
+  }
+  86% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, var(--rise, -100svh), 0) rotate(0deg);
+  }
+}
+
+/* Small hearts drifting down inside a box. */
+.valentine-fall {
+  animation: valentine-fall 9s linear infinite;
+}
+@keyframes valentine-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 18rem) * 0.5), 0)
+      rotate(calc(var(--spin, 60deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 18rem), 0) rotate(var(--spin, 60deg));
+  }
+}
+
+/* Hearts rising out of the chocolate box, inside its SVG: px are the drawing's own units. */
+.valentine-float {
+  animation: valentine-float 6.5s ease-out infinite;
+  opacity: 0;
+}
+@keyframes valentine-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--drift, 0px) * -0.5), -48px) scale(1);
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0px), -100px) scale(1.1);
+  }
+}
+
+.valentine-bokeh {
+  animation: valentine-bokeh 9s ease-in-out infinite alternate;
+}
+@keyframes valentine-bokeh {
+  from {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+
+.valentine-drift {
+  animation: valentine-drift 11s ease-in-out infinite alternate;
+  opacity: 0.6;
+}
+@keyframes valentine-drift {
+  from {
+    opacity: 0.45;
+    transform: translate(0, 0);
+  }
+  to {
+    opacity: 0.85;
+    transform: translate(8px, -10px);
+  }
+}
+
+.valentine-twinkle {
+  animation: valentine-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes valentine-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+/* The lid, propped behind the box, rocks a little as if just lifted. */
+.valentine-lid {
+  animation: valentine-lid 4.4s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes valentine-lid {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate(0, -3px) rotate(-1.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .valentine-rise,
+  .valentine-fall,
+  .valentine-float {
+    display: none;
+  }
+  .valentine-bokeh,
+  .valentine-drift,
+  .valentine-twinkle,
+  .valentine-lid {
+    animation: none;
+  }
+  .valentine-bokeh {
+    opacity: 0.7;
+  }
+  .valentine-twinkle {
+    opacity: 0.8;
+  }
+}
