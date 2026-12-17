@@ -9,7 +9,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
-import { useT } from "../../client/i18n.tsx"
+import { plural, useT } from "../../client/i18n.tsx"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -108,7 +108,7 @@ function Audience({
       </label>
       {open && (
         <SubmitButton disabled={!dirty || saving} onClick={() => void send()}>
-          {saving ? "Invio…" : response ? "Cambia numero" : "Invia il numero"}
+          {saving ? "Invio in corso…" : response ? "Cambia il numero" : "Invia il numero"}
         </SubmitButton>
       )}
       {open && (
@@ -193,7 +193,13 @@ function Results({ results }: { config: NumberLotteryConfig; results: NumberLott
   return (
     <div className="space-y-4 text-sm text-slate-700">
       <p className="text-slate-500">
-        {results.totalParticipants} {t({ it: "partecipanti", en: "participants" })}
+        {t(
+          plural(
+            results.totalParticipants,
+            { it: "partecipante", en: "participant" },
+            { it: "partecipanti", en: "participants" },
+          ),
+        )}
       </p>
       {results.draw && (
         <div className="space-y-3">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { audienceField, Hint, Question, Saved, SubmitButton, Verdict } from "../../client/audience-ui.tsx"
-import { useT } from "../../client/i18n.tsx"
+import { plural, useT } from "../../client/i18n.tsx"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -104,12 +104,12 @@ function Audience({
       </label>
       {open && (
         <SubmitButton disabled={!parsed.success || !dirty || saving} onClick={() => void send()}>
-          {saving ? "Invio…" : response ? "Aggiorna la risposta" : "Invia"}
+          {saving ? "Invio in corso…" : response ? "Aggiorna la risposta" : "Invia"}
         </SubmitButton>
       )}
       {open && entries.length > 0 && !parsed.success && (
         <p className="text-sm text-amber-700">
-          Usa al massimo {config.maxWords} righe, con al massimo 60 caratteri ciascuna.
+          Usa al massimo {config.maxWords} righe, di non più di 60 caratteri ciascuna.
         </p>
       )}
       {!open ? (
@@ -133,7 +133,8 @@ function Audience({
 
 function Results({ results }: { config: WordCloudConfig; results: WordCloudResults }) {
   const t = useT()
-  const respondents = t({ it: "persone", en: "respondents" })
+  const people = (count: number) =>
+    t(plural(count, { it: "persona", en: "respondent" }, { it: "persone", en: "respondents" }))
   const max = results.words.reduce((value, word) => Math.max(value, word.count), 1)
   return (
     <div className="space-y-4">
@@ -149,7 +150,7 @@ function Results({ results }: { config: WordCloudConfig; results: WordCloudResul
           results.words.map(({ text, count }) => (
             <span
               key={text}
-              title={`${count} ${respondents}`}
+              title={people(count)}
               className={cx(
                 "max-w-full font-display font-medium tracking-tight break-words transition-all",
                 count / max > 0.66 ? "text-pn" : count / max > 0.33 ? "text-sky-700" : "text-blue-400",
@@ -157,16 +158,12 @@ function Results({ results }: { config: WordCloudConfig; results: WordCloudResul
               style={{ fontSize: `${14 + 34 * (count / max)}px`, lineHeight: 1.2 }}
             >
               {text}
-              <span className="sr-only">
-                : {count} {respondents}
-              </span>
+              <span className="sr-only">: {people(count)}</span>
             </span>
           ))
         )}
       </section>
-      <p className="text-xs text-slate-500">
-        {results.totalRespondents} {respondents}
-      </p>
+      <p className="text-xs text-slate-500">{people(results.totalRespondents)}</p>
     </div>
   )
 }

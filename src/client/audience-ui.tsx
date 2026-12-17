@@ -262,7 +262,8 @@ export function ShowHide({ label, children }: { label: string; children: ReactNo
 export function ShownAs({ name }: { name: string }) {
   return (
     <p className="truncate text-xs text-slate-500" title="Il nome del tuo account PoliNetwork">
-      Giochi come <b className="font-semibold text-slate-800">{name}</b> · può comparire sullo schermo
+      Partecipi come <b className="font-semibold text-slate-800">{name}</b> · il tuo nome può comparire sullo
+      schermo
     </p>
   )
 }

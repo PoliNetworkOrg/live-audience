@@ -8,7 +8,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
-import { useT } from "../../client/i18n.tsx"
+import { plural, useT } from "../../client/i18n.tsx"
 import { Icon } from "../../client/icons.tsx"
 import { Bar, Button, Field, Input, shortId, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
@@ -192,7 +192,7 @@ function Audience({
           disabled={!dirty || selected.length === 0 || saving}
           onClick={() => void send(selected)}
         >
-          {saving ? "Invio…" : saved.length ? "Aggiorna il voto" : "Vota"}
+          {saving ? "Invio in corso…" : saved.length ? "Aggiorna il voto" : "Vota"}
         </SubmitButton>
       )}
       {!open ? (
@@ -208,7 +208,7 @@ function Audience({
       ) : saved.length && !dirty ? (
         <Saved id={saved}>Voto salvato. Puoi cambiarlo finché il sondaggio è aperto.</Saved>
       ) : (
-        single && <Hint className="text-center">Tocca una risposta per votare.</Hint>
+        single && <Hint className="text-center">Tocca un'opzione per votare.</Hint>
       )}
     </div>
   )
@@ -231,7 +231,7 @@ function Results({ results }: { config: PollConfig; results: PollResults }) {
         </div>
       ))}
       <p className="text-xs text-slate-500">
-        {results.totalVoters} {t({ it: "votanti", en: "voters" })}
+        {t(plural(results.totalVoters, { it: "votante", en: "voter" }, { it: "votanti", en: "voters" }))}
       </p>
     </div>
   )

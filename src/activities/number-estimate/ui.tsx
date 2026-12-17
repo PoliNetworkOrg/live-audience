@@ -9,7 +9,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
-import { useT } from "../../client/i18n.tsx"
+import { plural, useT } from "../../client/i18n.tsx"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -112,7 +112,7 @@ function Audience({
       <Question>{config.prompt}</Question>
       {open && <ShownAs name={me.name} />}
       <label className={cx("block space-y-2.5", !open && "hidden")}>
-        <span className="block text-sm text-slate-500">Il tuo numero, da 0 a 1.000.000</span>
+        <span className="block text-sm text-slate-500">La tua stima, da 0 a 1.000.000</span>
         <input
           type="number"
           min={0}
@@ -127,7 +127,7 @@ function Audience({
       </label>
       {open && (
         <SubmitButton disabled={!dirty || saving} onClick={() => void send()}>
-          {saving ? "Invio…" : response ? "Cambia numero" : "Invia il numero"}
+          {saving ? "Invio in corso…" : response ? "Cambia la stima" : "Invia la stima"}
         </SubmitButton>
       )}
       {open && (
@@ -140,18 +140,18 @@ function Audience({
         <EstimateVerdict {...outcome} mine={response?.number} />
       ) : !open ? (
         response ? (
-          <Verdict tone="info" icon="hourglass" title="Numeri bloccati">
-            Hai detto <b>{format(response.number)}</b>. In attesa del grande svelamento…
+          <Verdict tone="info" icon="hourglass" title="Stime bloccate">
+            La tua stima: <b>{format(response.number)}</b>. Tra poco si scopre il numero…
           </Verdict>
         ) : (
-          <Verdict tone="info" icon="lock" title="Giocate chiuse">
-            Stavolta nessun numero da parte tua.
+          <Verdict tone="info" icon="lock" title="Stime chiuse">
+            Stavolta nessuna stima da parte tua.
           </Verdict>
         )
       ) : response && !dirty ? (
-        <Saved id={response}>Numero salvato. Puoi cambiarlo fino allo svelamento.</Saved>
+        <Saved id={response}>Stima salvata. Puoi cambiarla finché non si scopre il numero.</Saved>
       ) : (
-        <Hint className="text-center">Un numero a persona.</Hint>
+        <Hint className="text-center">Una stima a persona.</Hint>
       )}
     </div>
   )
@@ -180,7 +180,7 @@ function EstimateVerdict({
       </Verdict>
     ) : (
       <Verdict solution points={points} tone="win" icon="trophy" title={cheer}>
-        Il numero vero era {real}: il tuo {format(mine ?? 0)} era il più vicino.
+        Il numero vero era {real}: la tua stima di {format(mine ?? 0)} era la più vicina.
       </Verdict>
     )
   }
@@ -219,7 +219,7 @@ function EstimateVerdict({
         : (["circle-x", "Fuori strada!"] as const)
   return (
     <Verdict solution points={points} tone="lose" icon={icon} title={title}>
-      Il numero vero era {real}, tu hai detto {format(mine)}. {winnerLine}
+      Il numero vero era {real}, la tua stima era {format(mine)}. {winnerLine}
     </Verdict>
   )
 }
@@ -230,7 +230,13 @@ function Results({ results }: { config: NumberEstimateConfig; results: NumberEst
   return (
     <div className="space-y-4 text-sm text-slate-700">
       <p className="text-slate-500">
-        {results.totalParticipants} {t({ it: "partecipanti", en: "participants" })}
+        {t(
+          plural(
+            results.totalParticipants,
+            { it: "partecipante", en: "participant" },
+            { it: "partecipanti", en: "participants" },
+          ),
+        )}
       </p>
       {results.draw && (
         <>

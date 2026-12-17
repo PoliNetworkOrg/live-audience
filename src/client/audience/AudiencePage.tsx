@@ -2,12 +2,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { StringLights, WinterBackdrop } from "../../activities/secret-santa/decorations.tsx"
 import { SecretSantaTeasers, useSecretSantas } from "../../activities/secret-santa/ui.tsx"
 import { activityUIs } from "../../activities/ui-registry.ts"
+import { typeLabel } from "../admin/activity-types.ts"
 import { ApiError, api, loginUrl, logout, type Me, useEventStream, useMe } from "../api.ts"
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, MyPlace } from "../audience-ui.tsx"
 import { Backdrop, Orbit, Wordmark } from "../brand.tsx"
 import { Icon } from "../icons.tsx"
 import { cx } from "../ui.tsx"
-import { activityName, type ShownActivity, typeLabel } from "./shown.ts"
+import { activityName, type ShownActivity } from "./shown.ts"
 
 /** What is on one of the stages this person sees. */
 interface StageItem extends ShownActivity {
@@ -204,7 +205,7 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
         emblem
         kicker={leaderboard ? "Tra un gioco e l'altro" : "Ci sei"}
         title={leaderboard ? "Riprendi fiato" : "Per ora niente a cui rispondere"}
-        text="Tieni aperta questa pagina: le domande compaiono qui appena chi presenta le fa."
+        text="Tieni aperta questa pagina: le domande compaiono qui appena vengono poste."
         footer={<ConnectionDot connected={connected} />}
       />
       {leaderboard && <Leaderboard board={leaderboard} />}
@@ -288,7 +289,7 @@ export function ActivityView({
 
   return (
     <section
-      aria-label={typeLabel(shown.activity.type)}
+      aria-label={typeLabel(shown.activity.type, "it", "Attività")}
       className={cx(
         "animate-pop-in space-y-4",
         christmas &&
@@ -297,7 +298,7 @@ export function ActivityView({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          {christmas && <span className="kicker">{typeLabel(shown.activity.type)}</span>}
+          {christmas && <span className="kicker">{typeLabel(shown.activity.type, "it", "Attività")}</span>}
           <StatusPill open={open} christmas={christmas} />
         </div>
         <ConnectionDot connected={connected} />
@@ -331,7 +332,7 @@ export function answerError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 400) return "Risposta non valida: controllala e riprova."
     if (error.status === 401) return "La sessione è scaduta: ricarica la pagina e accedi di nuovo."
-    if (error.status === 403) return "Questa è riservata ai Soci."
+    if (error.status === 403) return "Questa attività è riservata ai Soci."
     if (error.status === 409) return "Le risposte non sono aperte in questo momento."
   }
   return "Qualcosa è andato storto. Riprova."
@@ -401,7 +402,7 @@ function UserMenu({ user }: { user: Me }) {
           "glass flex min-w-9 items-center gap-2 rounded-full! py-1 pl-1 text-slate-700 hover:bg-white/80",
           user.isAdmin ? "pr-1 sm:pr-3" : "pr-3",
         )}
-        title={`Accesso come ${user.name}. Esci`}
+        title={`Connesso come ${user.name}. Tocca per uscire`}
       >
         {user.picture ? (
           <img src={user.picture} alt="" className="size-7 shrink-0 rounded-full" />

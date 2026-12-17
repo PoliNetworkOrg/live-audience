@@ -12,7 +12,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
-import { useT } from "../../client/i18n.tsx"
+import { plural, useT } from "../../client/i18n.tsx"
 import { Field, Select, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -236,7 +236,7 @@ function Audience({
       <ShownAs name={me.name} />
       {answerArea}
       <SubmitButton disabled={!dirty || saving} onClick={() => void send()}>
-        {saving ? "Invio…" : response ? "Aggiorna la risposta" : "Invia la risposta"}
+        {saving ? "Invio in corso…" : response ? "Aggiorna la risposta" : "Invia la risposta"}
       </SubmitButton>
       <Hint>
         {withPoints
@@ -244,7 +244,7 @@ function Audience({
           : "Vince la prima risposta corretta, e il quiz si chiude."}
       </Hint>
       {response && !dirty && withPoints ? (
-        <Saved id={response}>Registrata! Puoi cambiarla fino alla soluzione.</Saved>
+        <Saved id={response}>Registrata! Puoi cambiarla finché non viene svelata la risposta.</Saved>
       ) : response && !dirty ? (
         // A right answer closes the quiz on the spot: still open means this one was wrong.
         <p key={JSON.stringify(response)} className="animate-wobble text-center font-medium text-rose-600">
@@ -287,7 +287,11 @@ function PointsVerdict({
     return (
       <Verdict solution tone="win" icon="circle-check" title={cheer} points={points}>
         “{draw.answer}” era giusta
-        {others > 0 ? `, come per ${others === 1 ? "un'altra persona" : `altre ${others} persone`}.` : "."}{" "}
+        {others === 0
+          ? "."
+          : others === 1
+            ? ": l'ha indovinata anche un'altra persona."
+            : `: l'hanno indovinata anche altre ${others} persone.`}{" "}
         {draw.winner && `La più veloce: ${draw.winner.name}.`}
       </Verdict>
     )
@@ -352,7 +356,13 @@ function Results({ results }: { config: MemoryQuizConfig; results: MemoryQuizRes
   return (
     <div className="space-y-3 text-sm text-slate-700">
       <p className="text-slate-500">
-        {results.totalParticipants} {t({ it: "partecipanti", en: "participants" })}
+        {t(
+          plural(
+            results.totalParticipants,
+            { it: "partecipante", en: "participant" },
+            { it: "partecipanti", en: "participants" },
+          ),
+        )}
       </p>
       {results.draw && (
         <>
@@ -368,7 +378,13 @@ function Results({ results }: { config: MemoryQuizConfig; results: MemoryQuizRes
           </p>
           {results.draw.correct !== undefined && (
             <p className="text-slate-500">
-              {results.draw.correct} {t({ it: "risposte corrette", en: "correct answers" })}
+              {t(
+                plural(
+                  results.draw.correct,
+                  { it: "risposta corretta", en: "correct answer" },
+                  { it: "risposte corrette", en: "correct answers" },
+                ),
+              )}
             </p>
           )}
         </>

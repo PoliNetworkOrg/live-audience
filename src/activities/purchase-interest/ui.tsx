@@ -117,7 +117,7 @@ function Audience({
       )}
       {open && (
         <SubmitButton disabled={!dirty || saving} onClick={() => void send()}>
-          {saving ? "Invio…" : response ? "Aggiorna la risposta" : "Invia la risposta"}
+          {saving ? "Invio in corso…" : response ? "Aggiorna la risposta" : "Invia la risposta"}
         </SubmitButton>
       )}
       {!open ? (
@@ -127,7 +127,7 @@ function Audience({
           </Verdict>
         ) : response ? (
           <Verdict tone="info" icon="circle-check" title="Segnato!">
-            Non fa per te, ed è utile saperlo anche questo.
+            Non fa per te: anche questa è un'informazione utile.
           </Verdict>
         ) : (
           <Verdict tone="info" icon="lock" title="Risposte chiuse">
@@ -180,8 +180,8 @@ function Results({ results }: { config: PurchaseConfig; results: PurchaseResults
       </div>
       <p className="text-xs text-slate-500">
         {t({
-          it: `${results.totalRespondents} risposte: ${results.yes} sì, ${results.no} no`,
-          en: `${results.totalRespondents} respondents: ${results.yes} yes, ${results.no} no`,
+          it: `${results.totalRespondents} ${results.totalRespondents === 1 ? "risposta" : "risposte"}: ${results.yes} sì, ${results.no} no`,
+          en: `${results.totalRespondents} ${results.totalRespondents === 1 ? "respondent" : "respondents"}: ${results.yes} yes, ${results.no} no`,
         })}
       </p>
     </div>

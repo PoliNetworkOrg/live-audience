@@ -73,7 +73,9 @@ describe("audience activity layout", () => {
     expect(answerError(new ApiError(409, "This activity is not accepting answers right now"))).toBe(
       "Le risposte non sono aperte in questo momento.",
     )
-    expect(answerError(new ApiError(403, "This one is reserved to Soci"))).toBe("Questa è riservata ai Soci.")
+    expect(answerError(new ApiError(403, "This one is reserved to Soci"))).toBe(
+      "Questa attività è riservata ai Soci.",
+    )
     expect(answerError(new TypeError("Failed to fetch"))).toBe("Qualcosa è andato storto. Riprova.")
   })
 })

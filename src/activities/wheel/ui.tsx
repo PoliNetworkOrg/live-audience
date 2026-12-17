@@ -86,7 +86,9 @@ function Results({ results }: { config: WheelConfig; results: WheelResults }) {
     <div className="space-y-3">
       <p className="text-sm text-slate-500">
         <b className="font-display text-lg font-medium text-pn">{results.totalParticipants}</b>{" "}
-        {t({ it: "partecipanti", en: "participants" })}
+        {results.totalParticipants === 1
+          ? t({ it: "partecipante", en: "participant" })
+          : t({ it: "partecipanti", en: "participants" })}
       </p>
       <ol className="max-h-80 list-decimal space-y-1.5 overflow-auto pl-6 text-sm text-slate-700 marker:font-display marker:text-slate-400">
         {results.names.map((name, index) => (
