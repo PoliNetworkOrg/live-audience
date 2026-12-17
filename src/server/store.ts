@@ -511,8 +511,10 @@ export class Store {
       throw new StoreError(409, "Reset the answers before changing the activity type")
     }
     // The admin page sends the config along with every save, e.g. of the toggles: only edits count.
+    // The reveal animation changes nothing about the game: it can be picked at any time.
     const configChanged =
-      patch.config !== undefined && JSON.stringify(patch.config) !== JSON.stringify(activity.config)
+      patch.config !== undefined &&
+      JSON.stringify(gameRules(patch.config)) !== JSON.stringify(gameRules(activity.config))
     if (configChanged && activity.type === memoryQuiz.type && this.getSetting(`quiz-draw:${activity.id}`)) {
       throw new StoreError(409, "Reset this quiz before editing its question or answers")
     }
@@ -2748,6 +2750,13 @@ function assertOwnAudience(type: string, before: Activity | null, after: Activit
     400,
     "Only a Secret Santa has an audience of its own: put the activity on a stage for the people who should see it",
   )
+}
+
+/** A config without what only changes how phones show it (the reveal animation). */
+function gameRules(config: unknown): unknown {
+  if (!config || typeof config !== "object") return config
+  const { reveal: _, ...rules } = config as Record<string, unknown>
+  return rules
 }
 
 function publicDraw(draw: AnySavedDraw | undefined): object | null {

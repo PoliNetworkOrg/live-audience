@@ -221,6 +221,26 @@ describe("wheel entries", () => {
     expect((await call("/api/v1/stage/open", { key, method: "POST" })).status).toBe(200)
   })
 
+  it("lets the reveal animation change after answers, unlike the game itself", async () => {
+    const { id } = await (
+      await call("/api/admin/activities", {
+        as: "admin",
+        body: { type: "number-estimate", title: "Guess", slug: "guess-reveal", presentationId: groupId() },
+      })
+    ).json()
+    const key = store.getApiKey()
+    const patch = (config: unknown) =>
+      call(`/api/admin/activities/${id}`, { as: "admin", method: "PATCH", body: { config } })
+    expect((await patch({ prompt: "How many?", target: 42 })).status).toBe(200)
+    await call("/api/v1/stage", { key, body: { activity: "guess-reveal" } })
+    await call("/api/audience/respond", { as: "socio", body: { activityId: id, response: { number: 40 } } })
+    expect((await patch({ prompt: "How many?", target: 42, reveal: "potion" })).status).toBe(200)
+    expect((await patch({ prompt: "How many?", target: 43, reveal: "potion" })).status).toBe(409)
+    // Phones learn the reveal, never the target.
+    const phone = await (await call("/api/audience/stage", { as: "socio" })).json()
+    expect(phone.stages[0].activity.config).toEqual({ prompt: "How many?", reveal: "potion" })
+  })
+
   it("keeps people with the same name as separate entries", () => {
     const entry = (userId: string) => ({ userId, userName: "Same name", response: {}, updatedAt: 0 })
     expect(wheel.aggregate({ prompt: "Join" }, [entry("one"), entry("two")]).names).toEqual([

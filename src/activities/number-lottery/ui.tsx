@@ -3,8 +3,6 @@ import {
   audienceField,
   Hint,
   Question,
-  ROLL_MS,
-  RollingNumber,
   Saved,
   ShownAs,
   SubmitButton,
@@ -13,7 +11,9 @@ import {
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
+import { MAGIC_MS, MagicReveal, RevealField } from "../../client/reveals.tsx"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
+import { type Reveal, revealFor } from "../reveal.ts"
 import { defineActivityUI } from "../ui-types.ts"
 import {
   type NumberLotteryConfig,
@@ -43,7 +43,7 @@ function Editor({
             it: "Scegli un numero: vince chi si avvicina di più a quello estratto!",
             en: "Pick a number: whoever gets closest to the one drawn wins!",
           })}
-          onChange={(event) => onChange({ prompt: event.target.value })}
+          onChange={(event) => onChange({ ...config, prompt: event.target.value })}
         />
       </Field>
       <p className="text-sm text-slate-500">
@@ -52,6 +52,7 @@ function Editor({
           en: 'The number is drawn at random with "Draw the number", next to the results, and the closest guess wins. If several people are equally close, one winner is drawn among them.',
         })}
       </p>
+      <RevealField value={config.reveal} onChange={(reveal) => onChange({ ...config, reveal })} />
     </div>
   )
 }
@@ -121,7 +122,7 @@ function Audience({
         </Hint>
       )}
       {outcome ? (
-        <LotteryReveal {...outcome} mine={response?.number} />
+        <LotteryReveal {...outcome} mine={response?.number} reveal={config.reveal} />
       ) : !open ? (
         response ? (
           <Verdict tone="info" icon="hourglass" title="Numeri bloccati">
@@ -142,9 +143,13 @@ function Audience({
 }
 
 /** The drum roll first, if the draw just happened; then the verdict. */
-function LotteryReveal(props: Parameters<typeof LotteryVerdict>[0]) {
-  const rolling = useRevealing(props.draw.drawnAt, ROLL_MS)
-  return rolling ? <RollingNumber max={100} /> : <LotteryVerdict {...props} />
+function LotteryReveal({ reveal, ...props }: Parameters<typeof LotteryVerdict>[0] & { reveal?: Reveal }) {
+  const revealing = useRevealing(props.draw.drawnAt, MAGIC_MS)
+  return revealing ? (
+    <MagicReveal kind={revealFor(reveal, props.draw.drawnAt)} value={String(props.draw.number)} />
+  ) : (
+    <LotteryVerdict {...props} />
+  )
 }
 
 function LotteryVerdict({

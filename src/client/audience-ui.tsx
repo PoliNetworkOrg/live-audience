@@ -555,47 +555,6 @@ export function useRevealing(drawnAt: number | undefined, ms: number) {
   return revealing
 }
 
-/** How long the drum roll of a drawn number lasts. */
-export const ROLL_MS = 2200
-
-/** A drum roll: random numbers up to `max` flicker while the draw is being revealed. */
-export function RollingNumber({ max }: { max: number }) {
-  const [shown, setShown] = useState(() => Math.floor(Math.random() * (max + 1)))
-  const { style } = useLook()
-  useEffect(() => {
-    const timer = setInterval(() => setShown(Math.floor(Math.random() * (max + 1))), 70)
-    return () => clearInterval(timer)
-  }, [max])
-  if (style === "christmas") {
-    // A present being unwrapped: a red box with a gold ribbon, the number shaking inside.
-    return (
-      <div className="xmas-roll relative overflow-hidden rounded-[22px] py-5 text-center">
-        <span aria-hidden className="xmas-roll-ribbon-v" />
-        <span aria-hidden className="xmas-roll-ribbon-h" />
-        <p role="status" className="relative text-xs font-semibold tracking-[0.25em] text-white uppercase">
-          ✦ Estrazione ✦
-        </p>
-        <p
-          aria-hidden
-          className="xmas-roll-number relative font-display text-6xl font-medium tracking-tight text-white tabular-nums"
-        >
-          {shown.toLocaleString("it")}
-        </p>
-      </div>
-    )
-  }
-  return (
-    <div className="glass-tint space-y-1 py-4 text-center">
-      <p role="status" className="kicker">
-        Estrazione…
-      </p>
-      <p aria-hidden className="font-display text-6xl font-medium tracking-tight text-pn tabular-nums">
-        {shown.toLocaleString("it")}
-      </p>
-    </div>
-  )
-}
-
 /** A result bar that grows from nothing when it appears, and follows later changes. */
 export function GrowingBar({ percent, highlight }: { percent: number; highlight?: boolean }) {
   const { bars, style } = useLook()
@@ -615,62 +574,6 @@ export function GrowingBar({ percent, highlight }: { percent: number; highlight?
         )}
         style={{ width: `${width}%`, background: highlight ? bars.mine : bars.other }}
       />
-    </div>
-  )
-}
-
-/** How long a quiz's answer takes to turn over before the verdict. */
-export const FLIP_MS = 2600
-
-/**
- * The quiz's answer, revealed: a card shakes, turns over and shows it. Mount it only while the
- * reveal runs (see `useRevealing`). At Christmas the card is a red envelope with a gold seal.
- */
-export function FlipReveal({ answer }: { answer: string }) {
-  const { style } = useLook()
-  const christmas = style === "christmas"
-  const [flipped, setFlipped] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setFlipped(true), 1100)
-    return () => clearTimeout(timer)
-  }, [])
-  return (
-    <div className="flip-card">
-      <p role="status" className="sr-only">
-        {flipped ? `La risposta è ${answer}` : "Ecco la risposta…"}
-      </p>
-      <div aria-hidden className={cx("flip-card-inner", flipped && "flipped")}>
-        <div
-          className={cx(
-            "flip-card-face flex min-h-32 flex-col items-center justify-center gap-2 rounded-[22px] text-white",
-            !flipped && "animate-card-shake",
-            christmas
-              ? "xmas-roll"
-              : "bg-gradient-to-br from-blue-400 to-pn shadow-[0_20px_40px_-24px_rgb(17_86_174/0.9)]",
-          )}
-        >
-          {christmas ? (
-            <span className="relative flex size-14 items-center justify-center rounded-full bg-[oklch(83%_0.14_85)] text-2xl text-[oklch(47%_0.17_25)] shadow-[inset_0_-3px_6px_rgb(0_0_0/0.2)]">
-              ✦
-            </span>
-          ) : (
-            <span className="font-display text-6xl font-medium">?</span>
-          )}
-          <span className="relative text-xs font-semibold tracking-[0.25em] uppercase">La risposta è…</span>
-        </div>
-        <div
-          className={cx(
-            "flip-card-face flip-card-back flex items-center justify-center rounded-[22px] px-5 text-center",
-            christmas
-              ? "border-[3px] border-[oklch(83%_0.14_85)] bg-[oklch(97%_0.015_240)] text-[oklch(47%_0.17_25)]"
-              : "glass-tint text-pn",
-          )}
-        >
-          <span className="font-display text-3xl leading-tight font-medium tracking-tight text-balance break-words">
-            {answer}
-          </span>
-        </div>
-      </div>
     </div>
   )
 }

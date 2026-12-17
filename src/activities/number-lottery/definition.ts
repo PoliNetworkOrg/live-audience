@@ -1,8 +1,10 @@
 import { z } from "zod"
+import { revealSchema } from "../reveal.ts"
 import { defineActivity } from "../types.ts"
 
 const configSchema = z.object({
   prompt: z.string().trim().min(1).max(300),
+  reveal: revealSchema,
 })
 export type NumberLotteryConfig = z.infer<typeof configSchema>
 export type NumberLotteryResponse = { number: number }

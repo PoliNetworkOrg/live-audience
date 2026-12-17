@@ -397,6 +397,211 @@
   }
 }
 
+/* ---- Magic reveals of a draw (src/client/reveals.tsx): timed from the mount ---- */
+/* The value shows at 2.7s in every reveal; the build-up comes before. */
+@keyframes bag-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30%,
+  50% {
+    transform: rotate(-4deg);
+  }
+  20%,
+  40% {
+    transform: rotate(4deg);
+  }
+  60%,
+  80% {
+    transform: rotate(-8deg) scale(1.03);
+  }
+  70%,
+  90% {
+    transform: rotate(8deg) scale(1.03);
+  }
+}
+@keyframes magic-dim {
+  to {
+    opacity: 0.35;
+  }
+}
+.magic-bag {
+  transform-origin: 50% 90%;
+  animation:
+    bag-shake 1.7s ease-in-out both,
+    magic-dim 0.5s 2.5s ease-out forwards;
+}
+@keyframes marble-rise {
+  from {
+    transform: translateY(30px) scale(0.6);
+  }
+  to {
+    transform: translateY(-80px) scale(1);
+  }
+}
+@keyframes marble-grow {
+  from {
+    z-index: 0;
+    transform: translateY(-80px) scale(1);
+  }
+  to {
+    z-index: 20;
+    transform: translateY(-70px) scale(2.1);
+  }
+}
+.magic-marble {
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.45);
+  animation:
+    marble-rise 0.9s 1.6s cubic-bezier(0.3, 1.4, 0.5, 1) both,
+    marble-grow 0.6s 2.5s cubic-bezier(0.3, 1.4, 0.5, 1) forwards;
+}
+
+@keyframes deck-shuffle {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  50% {
+    transform: translateX(var(--dx)) rotate(calc(var(--dx) / 10 * 1deg));
+  }
+}
+@keyframes deck-fan {
+  to {
+    opacity: 0.45;
+    transform: translateY(14px) rotate(var(--fan));
+  }
+}
+.magic-deck-card {
+  transform-origin: 50% 100%;
+  animation:
+    deck-shuffle 0.8s ease-in-out 2 both,
+    deck-fan 0.6s 1.8s ease-out forwards;
+}
+@keyframes card-rise {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-4px) scale(1.3);
+  }
+}
+@keyframes card-turn {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+.magic-card {
+  animation: card-rise 0.6s 1.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.magic-card-turn {
+  animation: card-turn 0.8s 2.1s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+
+@keyframes potion-wobble {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  60% {
+    transform: rotate(-7deg);
+  }
+  40%,
+  80% {
+    transform: rotate(7deg);
+  }
+}
+@keyframes liquid-glow {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.35) saturate(1.3);
+  }
+}
+@keyframes potion-bubble {
+  from {
+    opacity: 0.8;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-50px);
+  }
+}
+@keyframes puff {
+  from {
+    opacity: 0;
+    transform: translateY(60px) scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.magic-potion {
+  transform-origin: 50% 90%;
+  animation:
+    potion-wobble 0.85s ease-in-out 2 both,
+    magic-dim 0.5s 2.5s ease-out forwards;
+}
+.magic-liquid {
+  animation: liquid-glow 0.9s ease-in-out infinite;
+}
+.magic-bubble {
+  animation: potion-bubble 1.2s ease-out infinite both;
+}
+.magic-puff {
+  animation: puff 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes value-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes value-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes spark-fly {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) rotate(180deg);
+  }
+}
+.magic-value-pop {
+  animation: value-pop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.magic-value-in {
+  animation: value-in 0.4s ease-out both;
+}
+.magic-spark {
+  animation: spark-fly 1s ease-out both;
+}
+
 /* Plain word cloud: words come out of a blur, then float gently in place. */
 @keyframes word-in {
   0% {
@@ -465,42 +670,6 @@
   animation: stripes-move 0.9s linear infinite;
 }
 
-/* A card turning over to show what is written on its back (the quiz's answer). */
-.flip-card {
-  perspective: 900px;
-}
-.flip-card-inner {
-  position: relative;
-  transform-style: preserve-3d;
-  transition: transform 0.9s cubic-bezier(0.3, 1.3, 0.5, 1);
-}
-.flip-card-inner.flipped {
-  transform: rotateY(180deg);
-}
-.flip-card-face {
-  backface-visibility: hidden;
-}
-.flip-card-back {
-  position: absolute;
-  inset: 0;
-  transform: rotateY(180deg);
-}
-@keyframes card-shake {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  25% {
-    transform: rotate(-2.5deg) scale(1.02);
-  }
-  75% {
-    transform: rotate(2.5deg) scale(1.02);
-  }
-}
-.animate-card-shake {
-  animation: card-shake 0.45s ease-in-out infinite;
-}
-
 /* Christmas words: baubles in red, green and gold, each hanging from a little cap. */
 .xmas-word-red,
 .xmas-word-green,
@@ -536,45 +705,10 @@
   background: oklch(70% 0.14 75);
 }
 
-/* The Christmas drum roll: a red present with a gold ribbon, the number shaking inside. */
-.xmas-roll {
-  background: radial-gradient(circle at 30% 20%, oklch(65% 0.2 25), oklch(47% 0.17 25));
-  box-shadow: 0 20px 40px -24px oklch(47% 0.17 25);
-}
-.xmas-roll-ribbon-v,
-.xmas-roll-ribbon-h {
-  position: absolute;
-  background: linear-gradient(90deg, oklch(70% 0.14 75), oklch(83% 0.14 85), oklch(70% 0.14 75));
-}
-.xmas-roll-ribbon-v {
-  inset-block: 0;
-  left: 50%;
-  width: 18px;
-  translate: -50% 0;
-}
-.xmas-roll-ribbon-h {
-  inset-inline: 0;
-  top: 50%;
-  height: 18px;
-  translate: 0 -50%;
-  background: linear-gradient(180deg, oklch(70% 0.14 75), oklch(83% 0.14 85), oklch(70% 0.14 75));
-}
-.xmas-roll-number {
-  text-shadow:
-    0 2px 0 oklch(47% 0.17 25),
-    0 0 18px oklch(83% 0.14 85 / 0.8);
-  animation: card-shake 0.3s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .flip-card-inner {
-    transition: none;
-  }
   .animate-bulb,
   .animate-bulb-fast,
-  .animate-stripes,
-  .animate-card-shake,
-  .xmas-roll-number {
+  .animate-stripes {
     animation: none;
   }
 }

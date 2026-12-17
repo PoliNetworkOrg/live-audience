@@ -2,8 +2,6 @@ import { type ReactNode, useEffect, useState } from "react"
 import {
   audienceField,
   ChoiceButton,
-  FLIP_MS,
-  FlipReveal,
   Hint,
   Question,
   Saved,
@@ -16,7 +14,9 @@ import {
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
+import { MAGIC_MS, MagicReveal, RevealField } from "../../client/reveals.tsx"
 import { Field, Select, Textarea } from "../../client/ui.tsx"
+import { type Reveal, revealFor } from "../reveal.ts"
 import { defineActivityUI } from "../ui-types.ts"
 import {
   type MemoryQuizConfig,
@@ -137,6 +137,7 @@ function Editor({
               en: "The first correct answer received by the server wins and immediately closes the quiz.",
             })}
       </p>
+      <RevealField value={config.reveal} onChange={(reveal) => onChange({ ...config, reveal })} />
     </div>
   )
 }
@@ -219,7 +220,7 @@ function Audience({
       <div className="space-y-3 tall:space-y-4">
         <Question>{config.question}</Question>
         {outcome ? (
-          <AnswerReveal drawnAt={outcome.draw.drawnAt} answer={outcome.draw.answer}>
+          <AnswerReveal drawnAt={outcome.draw.drawnAt} answer={outcome.draw.answer} reveal={config.reveal}>
             {withPoints ? (
               <PointsVerdict {...outcome} />
             ) : (
@@ -272,14 +273,16 @@ function Audience({
 function AnswerReveal({
   drawnAt,
   answer,
+  reveal,
   children,
 }: {
   drawnAt: number
   answer: string
+  reveal: Reveal | undefined
   children: ReactNode
 }) {
-  const revealing = useRevealing(drawnAt, FLIP_MS)
-  return revealing ? <FlipReveal answer={answer} /> : children
+  const revealing = useRevealing(drawnAt, MAGIC_MS)
+  return revealing ? <MagicReveal kind={revealFor(reveal, drawnAt)} value={answer} /> : children
 }
 
 /** Points quizzes: everyone right celebrates, the fastest most. */
