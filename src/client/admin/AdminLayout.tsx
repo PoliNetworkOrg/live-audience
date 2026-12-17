@@ -1,5 +1,5 @@
-import { createContext, type ReactNode, useContext, useState } from "react"
-import { Link, useRoute } from "wouter"
+import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react"
+import { Link, useLocation, useRoute } from "wouter"
 import { api, loginUrl, logout, useEventStream, useMe } from "../api.ts"
 import { Backdrop, Wordmark } from "../brand.tsx"
 import { tr, useT } from "../i18n.tsx"
@@ -127,48 +127,30 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         <Backdrop calm />
         {/* Sticky only on wide screens: on a phone it would cover half of the page. */}
         <header className="relative z-20 px-4 pt-4 lg:sticky lg:top-0">
-          <div className="glass-solid mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 rounded-3xl! py-2 pr-2 pl-4 xl:flex-nowrap xl:rounded-full!">
-            <Link href="/" className="shrink-0">
+          {/* Above the stage bar, so the open menu covers it. */}
+          <div className="glass-solid relative z-10 mx-auto flex max-w-6xl items-center gap-2 rounded-full! py-2 pr-2 pl-4">
+            <Link href="/" className="mr-2 shrink-0">
               <Wordmark suffix="Live admin" />
             </Link>
-            {/* Below the logo up to `xl`, scrolling sideways if it must; beside it on wide screens. */}
-            <nav className="-mx-1 order-last flex w-full gap-1 overflow-x-auto px-1 pb-0.5 text-sm xl:order-none xl:w-auto xl:overflow-visible xl:pb-0">
+            {/* The pages used every day; the rest is in the menu. On phones everything is. */}
+            <nav aria-label={t({ it: "Sezioni", en: "Sections" })} className="hidden gap-1 text-sm md:flex">
               <NavLink href="/" icon="layers" also={["/groups/*", "/activities/*"]}>
                 {t({ it: "Gruppi", en: "Groups" })}
               </NavLink>
               <NavLink href="/archive" icon="archive">
                 {t({ it: "Archivio", en: "Archive" })}
               </NavLink>
-              <NavLink href="/api" icon="key">
-                API
-              </NavLink>
-              <NavLink href="/settings" icon="settings">
-                {t({ it: "Impostazioni", en: "Settings" })}
-              </NavLink>
+            </nav>
+            <div className="ml-auto flex shrink-0 items-center gap-1 text-sm">
               <a
                 href="/"
                 target="_blank"
                 rel="noreferrer"
-                className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 whitespace-nowrap text-slate-600 transition hover:bg-white hover:text-pn"
+                className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 whitespace-nowrap text-slate-600 transition hover:bg-white hover:text-pn md:flex"
               >
-                {t({ it: "Pagina del pubblico", en: "Audience page" })}{" "}
-                <Icon name="external-link" className="size-3.5" />
+                {t({ it: "Pubblico", en: "Audience" })} <Icon name="external-link" className="size-3.5" />
               </a>
-            </nav>
-            <div className="ml-auto flex shrink-0 items-center gap-1 text-sm text-slate-600">
-              <span className="hidden max-w-40 truncate px-2 2xl:inline" title={user.name}>
-                {user.name}
-              </span>
-              <Button
-                variant="ghost"
-                className="px-2.5 sm:px-4"
-                onClick={() => void logout()}
-                title={`${t({ it: "Esci", en: "Sign out" })} (${user.name})`}
-                aria-label={t({ it: "Esci", en: "Sign out" })}
-              >
-                <Icon name="log-out" />{" "}
-                <span className="hidden sm:inline">{t({ it: "Esci", en: "Sign out" })}</span>
-              </Button>
+              <HeaderMenu userName={user.name} />
             </div>
           </div>
           <StageBar stage={stage} counts={counts} />
@@ -255,6 +237,128 @@ function SwitchButton({
         />
       </span>
     </button>
+  )
+}
+
+/**
+ * Everything else, in a drop-down: settings, the API, signing out and, on phones, the sections too.
+ * A plain list of links behind a button, closed by Escape, a click outside or a new page.
+ */
+function HeaderMenu({ userName }: { userName: string }) {
+  const t = useT()
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const [location] = useLocation()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page closes it
+  useEffect(() => setOpen(false), [location])
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      setOpen(false)
+      button.current?.focus()
+    }
+    document.addEventListener("pointerdown", outside)
+    document.addEventListener("keydown", onEscape)
+    return () => {
+      document.removeEventListener("pointerdown", outside)
+      document.removeEventListener("keydown", onEscape)
+    }
+  }, [open])
+
+  const item =
+    "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-slate-700 transition hover:bg-pn/8 hover:text-pn [&>svg]:size-4 [&>svg]:shrink-0"
+  return (
+    <div ref={box} className="relative">
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={t({ it: "Menu", en: "Menu" })}
+        onClick={() => setOpen(!open)}
+        className={cx(
+          "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-slate-700 transition hover:bg-white hover:text-pn [&>svg]:size-4",
+          open && "bg-white text-pn",
+        )}
+      >
+        <Icon name="menu" className="md:hidden" />
+        <Icon name="user" className="hidden md:block" />
+        <span className="hidden max-w-36 truncate md:inline">{userName}</span>
+        <Icon name="chevron-down" className={cx("hidden transition md:block", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div
+          id={id}
+          // Opaque: inside the blurred header its own blur would not reach the page below.
+          className="absolute top-full right-0 z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] space-y-1 rounded-2xl border border-slate-200/80 bg-white p-2 text-sm shadow-[0_24px_48px_-20px_rgb(17_86_174/0.35)]"
+        >
+          <nav aria-label={t({ it: "Menu", en: "Menu" })} className="space-y-1">
+            <div className="space-y-1 border-b border-slate-200/80 pb-1 md:hidden">
+              <MenuLink href="/" icon="layers" className={item} also={["/groups/*", "/activities/*"]}>
+                {t({ it: "Gruppi", en: "Groups" })}
+              </MenuLink>
+              <MenuLink href="/archive" icon="archive" className={item}>
+                {t({ it: "Archivio", en: "Archive" })}
+              </MenuLink>
+              <a href="/" target="_blank" rel="noreferrer" className={item}>
+                <Icon name="external-link" />
+                {t({ it: "Pagina del pubblico", en: "Audience page" })}
+              </a>
+            </div>
+            <MenuLink href="/settings" icon="settings" className={item}>
+              {t({ it: "Impostazioni", en: "Settings" })}
+            </MenuLink>
+            <MenuLink href="/api" icon="key" className={item}>
+              {t({ it: "API e chiave per le slide", en: "API and slides key" })}
+            </MenuLink>
+          </nav>
+          <div className="border-t border-slate-200/80 pt-1">
+            <p className="truncate px-3 pt-2 pb-1 text-xs text-slate-500" title={userName}>
+              {t({ it: "Accesso come", en: "Signed in as" })} {userName}
+            </p>
+            <button type="button" className={item} onClick={() => void logout()}>
+              <Icon name="log-out" />
+              {t({ it: "Esci", en: "Sign out" })}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MenuLink({
+  href,
+  icon,
+  also = [],
+  className,
+  children,
+}: {
+  href: string
+  icon: IconName
+  also?: string[]
+  className: string
+  children: ReactNode
+}) {
+  const [exact] = useRoute(href)
+  const [first] = useRoute(also[0] ?? href)
+  const [second] = useRoute(also[1] ?? href)
+  const active = exact || first || second
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cx(className, active && "bg-pn/10 font-medium text-pn")}
+    >
+      <Icon name={icon} />
+      {children}
+    </Link>
   )
 }
 
