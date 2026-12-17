@@ -1,0 +1,520 @@
+/*
+ * Capodanno: fireworks over Milan, the year flipping over, a bottle of champagne popping.
+ * Only transform and opacity move; everything stops (and falling things hide) under reduced motion.
+ */
+
+/* ---- the sky ---------------------------------------------------------------------------------- */
+
+.new-year-twinkle {
+  animation: new-year-twinkle 3.4s ease-in-out infinite;
+}
+@keyframes new-year-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.65);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* A firework: the rocket climbs, the shell bursts and grows, then droops and fades. */
+.new-year-rocket,
+.new-year-burst,
+.new-year-glow {
+  animation-duration: 6s;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  opacity: 0;
+}
+.new-year-rocket {
+  animation-name: new-year-rocket;
+  animation-timing-function: cubic-bezier(0.25, 0.6, 0.45, 1);
+  transform-origin: 50% 0;
+}
+@keyframes new-year-rocket {
+  0% {
+    transform: translateY(var(--rise, 240px)) scaleY(0.5);
+    opacity: 0;
+  }
+  4% {
+    opacity: 0.9;
+  }
+  17% {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+  20%,
+  100% {
+    transform: translateY(-4px) scaleY(0.15);
+    opacity: 0;
+  }
+}
+.new-year-burst {
+  animation-name: new-year-burst;
+}
+@keyframes new-year-burst {
+  0%,
+  18% {
+    transform: scale(0.08);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.05, 0.7, 0.25, 1);
+  }
+  20% {
+    opacity: 1;
+  }
+  46% {
+    transform: scale(0.95) translateY(0);
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  68%,
+  100% {
+    transform: scale(1) translateY(5%);
+    opacity: 0;
+  }
+}
+.new-year-glow {
+  animation-name: new-year-glow;
+  animation-timing-function: ease-out;
+}
+@keyframes new-year-glow {
+  0%,
+  18% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  22% {
+    transform: scale(0.8);
+    opacity: 0.85;
+  }
+  52%,
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+/* The Madonnina's glint, and the red light on top of the tower. */
+.new-year-halo {
+  animation: new-year-halo 4s ease-in-out infinite;
+}
+@keyframes new-year-halo {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+.new-year-blink {
+  animation: new-year-blink 2.6s ease-in-out infinite;
+}
+@keyframes new-year-blink {
+  0%,
+  55%,
+  100% {
+    opacity: 0.15;
+  }
+  65%,
+  80% {
+    opacity: 1;
+  }
+}
+
+/* ---- the waiting screen: the year flips, the cork pops (a 9 s loop) ----------------------------- */
+
+.new-year-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.new-year-half-top {
+  top: 0;
+  border-radius: 7px 7px 0 0;
+  transform-origin: 50% 100%;
+  background: linear-gradient(180deg, oklch(37% 0.1 277), oklch(28% 0.09 275));
+}
+.new-year-half-bottom {
+  bottom: 0;
+  border-radius: 0 0 7px 7px;
+  transform-origin: 50% 0;
+  background: linear-gradient(180deg, oklch(23% 0.08 274), oklch(29% 0.09 276));
+}
+.new-year-glyph {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, oklch(97% 0.04 92) 18%, oklch(86% 0.11 86) 48%, oklch(68% 0.12 74) 84%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.new-year-half-top .new-year-glyph {
+  top: 0;
+}
+.new-year-half-bottom .new-year-glyph {
+  bottom: 0;
+}
+.new-year-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.new-year-flap-top {
+  animation: new-year-flap-top 9s infinite both;
+}
+@keyframes new-year-flap-top {
+  0%,
+  30% {
+    transform: rotateX(0);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45);
+  }
+  35% {
+    transform: rotateX(-90deg);
+    opacity: 1;
+  }
+  35.5% {
+    transform: rotateX(-90deg);
+    opacity: 0;
+  }
+  88% {
+    transform: rotateX(0);
+    opacity: 0;
+  }
+  95%,
+  100% {
+    transform: rotateX(0);
+    opacity: 1;
+  }
+}
+.new-year-flap-top .new-year-shade {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.65));
+  animation: new-year-shade-top 9s infinite both;
+}
+@keyframes new-year-shade-top {
+  0%,
+  30% {
+    opacity: 0;
+    animation-timing-function: ease-in;
+  }
+  35% {
+    opacity: 1;
+  }
+  88%,
+  100% {
+    opacity: 0;
+  }
+}
+.new-year-flap-bottom {
+  animation: new-year-flap-bottom 9s infinite both;
+}
+@keyframes new-year-flap-bottom {
+  0%,
+  35% {
+    transform: rotateX(90deg);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.4, 1);
+  }
+  40% {
+    transform: rotateX(-12deg);
+    animation-timing-function: ease-in-out;
+  }
+  43% {
+    transform: rotateX(0);
+  }
+  88% {
+    transform: rotateX(0);
+    opacity: 1;
+  }
+  95% {
+    transform: rotateX(0);
+    opacity: 0;
+  }
+  96%,
+  100% {
+    transform: rotateX(90deg);
+    opacity: 0;
+  }
+}
+.new-year-flap-bottom .new-year-shade {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.1));
+  animation: new-year-shade-bottom 9s infinite both;
+}
+@keyframes new-year-shade-bottom {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  43%,
+  96% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+/* The old digit's lower half darkens as the flap comes down over it. */
+.new-year-under {
+  background: rgb(0 0 0 / 0.5);
+  animation: new-year-under 9s infinite both;
+}
+@keyframes new-year-under {
+  0%,
+  34% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  43%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The bottle trembles, the cork flies off, foam and bubbles come out, sparkling spray. */
+.new-year-shake {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: new-year-shake 9s infinite both;
+}
+@keyframes new-year-shake {
+  0%,
+  26% {
+    transform: rotate(0);
+  }
+  28%,
+  31%,
+  34% {
+    transform: rotate(-3deg);
+  }
+  29.5%,
+  32.5% {
+    transform: rotate(3deg);
+  }
+  35.5% {
+    transform: rotate(5deg);
+  }
+  40%,
+  100% {
+    transform: rotate(0);
+  }
+}
+.new-year-cork {
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+  animation: new-year-cork 9s infinite both;
+}
+@keyframes new-year-cork {
+  0%,
+  27% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  31% {
+    transform: translate(0, -2px) rotate(-4deg);
+  }
+  35% {
+    transform: translate(0, -3px) rotate(3deg);
+    animation-timing-function: cubic-bezier(0.15, 0.7, 0.35, 1);
+  }
+  44% {
+    opacity: 1;
+  }
+  52% {
+    transform: translate(-26px, -120px) rotate(-320deg);
+    opacity: 0;
+  }
+  90% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 0;
+  }
+  97%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+}
+.new-year-foam {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: new-year-foam 9s infinite both;
+}
+@keyframes new-year-foam {
+  0%,
+  35% {
+    transform: scale(0.3, 0);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  }
+  36% {
+    opacity: 1;
+  }
+  41% {
+    transform: scale(1.08, 1.12);
+  }
+  50% {
+    transform: scale(1, 1);
+    opacity: 1;
+  }
+  78%,
+  100% {
+    transform: scale(0.7, 0.35);
+    opacity: 0;
+  }
+}
+.new-year-spray {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: new-year-spray 9s infinite both;
+}
+@keyframes new-year-spray {
+  0%,
+  35% {
+    transform: scale(0.15);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1);
+  }
+  36% {
+    opacity: 1;
+  }
+  52%,
+  100% {
+    transform: scale(1) translateY(4px);
+    opacity: 0;
+  }
+}
+.new-year-bubble {
+  /* Scaled around itself, not around the corner of the drawing it sits in. */
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: new-year-bubble 9s infinite both;
+}
+@keyframes new-year-bubble {
+  0%,
+  37% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.3, 0.5, 0.6, 1);
+  }
+  40% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.8;
+  }
+  82%,
+  100% {
+    transform: translate(var(--sway, 0), -70px) scale(1);
+    opacity: 0;
+  }
+}
+.new-year-hero-burst {
+  animation: new-year-hero-burst 9s infinite both;
+}
+@keyframes new-year-hero-burst {
+  0%,
+  36% {
+    transform: scale(0.08);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.05, 0.7, 0.25, 1);
+  }
+  38% {
+    opacity: 1;
+  }
+  58% {
+    transform: scale(0.96) translateY(0);
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  76%,
+  100% {
+    transform: scale(1) translateY(6%);
+    opacity: 0;
+  }
+}
+
+/* ---- glitter and streamers falling in small boxes -------------------------------------------- */
+
+.new-year-glitter,
+.new-year-streamer {
+  animation-name: new-year-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes new-year-fall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.9;
+  }
+  25% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(var(--drift, 0), var(--fall, 16rem), 0) rotate(var(--spin, 360deg));
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-year-twinkle,
+  .new-year-halo,
+  .new-year-blink,
+  .new-year-shake,
+  .new-year-cork,
+  .new-year-flap-bottom,
+  .new-year-flap-bottom .new-year-shade,
+  .new-year-flap-top .new-year-shade,
+  .new-year-under {
+    animation: none;
+  }
+  /* Still fireworks in the sky, the new year already showing. */
+  .new-year-burst,
+  .new-year-hero-burst {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .new-year-burst {
+    opacity: 0.7;
+  }
+  .new-year-flap-top {
+    animation: none;
+    opacity: 0;
+  }
+  .new-year-rocket,
+  .new-year-glow,
+  .new-year-foam,
+  .new-year-spray,
+  .new-year-bubble,
+  .new-year-glitter,
+  .new-year-streamer {
+    animation: none;
+    display: none;
+  }
+}

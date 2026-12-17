@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react"
+import { createContext, useContext, useEffect, useState } from "react"
 import type { ThemeId } from "../../shared/themes.ts"
 import { christmasLook } from "./christmas.tsx"
 import { defaultLook } from "./default.tsx"
@@ -6,19 +6,52 @@ import type { Look } from "./types.ts"
 
 export type { Look, Paint } from "./types.ts"
 
-/** Every theme drawn so far; the others look like the default until they get their file. */
-const LOOKS: Partial<Record<ThemeId, Look>> = {
-  default: defaultLook,
-  christmas: christmasLook,
+/**
+ * Every theme drawn so far; the others look like the default until they get their file. Only the
+ * default and Christmas (whose drawings the Secret Santa page shares) come with the page: the
+ * rest load when picked, so phones download only the theme they show.
+ */
+const loaded = new Map<ThemeId, Look>([
+  ["default", defaultLook],
+  ["christmas", christmasLook],
+])
+const loaders: Partial<Record<ThemeId, () => Promise<Look>>> = {
+  "new-year": () => import("./new-year.tsx").then((file) => file.newYearLook),
+  winter: () => import("./winter.tsx").then((file) => file.winterLook),
+  epiphany: () => import("./epiphany.tsx").then((file) => file.epiphanyLook),
+  valentine: () => import("./valentine.tsx").then((file) => file.valentineLook),
+  carnival: () => import("./carnival.tsx").then((file) => file.carnivalLook),
 }
 
-export function lookOf(theme: ThemeId): Look {
-  return LOOKS[theme] ?? defaultLook
+/** Whether the theme has its own look (it may still be a draft, not pickable in Settings). */
+export function hasLook(theme: ThemeId) {
+  return loaded.has(theme) || theme in loaders
 }
 
-/** The theme the admins picked, given by the audience page (and the admin preview) to everything below. */
-export const AudienceTheme = createContext<ThemeId>("default")
+/** The look of `theme`: the default one while its file loads (or if it has none). */
+export function useThemeLook(theme: ThemeId): Look {
+  const [, setReady] = useState<ThemeId | null>(null)
+  useEffect(() => {
+    const load = loaders[theme]
+    if (loaded.has(theme) || !load) return
+    let current = true
+    load()
+      .then((look) => {
+        loaded.set(theme, look)
+        if (current) setReady(theme)
+      })
+      // A failed download (offline) leaves the default look: the page still works.
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [theme])
+  return loaded.get(theme) ?? defaultLook
+}
+
+/** The look of the theme the admins picked, given by the audience page (and the admin preview). */
+export const AudienceLook = createContext<Look>(defaultLook)
 
 export function useLook(): Look {
-  return lookOf(useContext(AudienceTheme))
+  return useContext(AudienceLook)
 }

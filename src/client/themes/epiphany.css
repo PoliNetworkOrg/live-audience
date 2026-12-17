@@ -1,0 +1,186 @@
+/*
+ * Befana: she flies across the moon, smoke rises from the chimneys, the stockings sway, candies fall.
+ * Only transform and opacity move; everything stops (and falling things hide) under reduced motion.
+ */
+
+/* ---- the sky ---------------------------------------------------------------------------------- */
+
+.epiphany-twinkle {
+  animation: epiphany-twinkle 3.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes epiphany-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.epiphany-halo {
+  animation: epiphany-halo 6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes epiphany-halo {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+/*
+ * The Befana crosses from off the left edge to off the right one, then the sky stays empty a while.
+ * The flying box is as wide as the scene and she sits just past its right edge, so -100% brings her in.
+ */
+.epiphany-fly {
+  animation: epiphany-fly 32s linear infinite;
+}
+@keyframes epiphany-fly {
+  0% {
+    transform: translateX(calc(-100% - 8rem));
+  }
+  80%,
+  100% {
+    transform: translateX(0);
+  }
+}
+.epiphany-bob {
+  animation: epiphany-bob 3.2s ease-in-out infinite alternate;
+}
+@keyframes epiphany-bob {
+  from {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+  to {
+    transform: translateY(5px) rotate(1.5deg);
+  }
+}
+
+/* ---- the rooftops ------------------------------------------------------------------------------ */
+
+.epiphany-smoke {
+  animation: epiphany-smoke 6.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+@keyframes epiphany-smoke {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-16px, -50px) scale(2.3);
+  }
+}
+
+/* Each stocking swings from its peg, the origin of its own drawing. */
+.epiphany-sway {
+  animation: epiphany-sway 3.6s ease-in-out infinite alternate;
+  transform-origin: 0 0;
+}
+@keyframes epiphany-sway {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+
+/* ---- candies falling, in the scene and in small boxes ----------------------------------------- */
+
+.epiphany-fall {
+  animation: epiphany-fall 18s linear infinite;
+}
+@keyframes epiphany-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 240deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 240deg));
+  }
+}
+
+/* ---- the waiting screen ---------------------------------------------------------------------- */
+
+/* Sweets bobbing in the stocking: px are the drawing's own units. */
+.epiphany-peek {
+  animation: epiphany-peek 2.8s ease-in-out infinite alternate;
+}
+@keyframes epiphany-peek {
+  from {
+    transform: translateY(1.5px);
+  }
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+/* The little Befana crossing the round window. */
+.epiphany-hero-fly {
+  animation: epiphany-hero-fly 15s linear infinite;
+}
+@keyframes epiphany-hero-fly {
+  from {
+    transform: translate(-80px, 4px);
+  }
+  to {
+    transform: translate(250px, -4px);
+  }
+}
+.epiphany-hero-bob {
+  animation: epiphany-hero-bob 2.6s ease-in-out infinite alternate;
+}
+@keyframes epiphany-hero-bob {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .epiphany-twinkle,
+  .epiphany-halo,
+  .epiphany-bob,
+  .epiphany-sway,
+  .epiphany-peek,
+  .epiphany-hero-bob {
+    animation: none;
+  }
+  /* She stays still, in front of the moon. */
+  .epiphany-fly {
+    animation: none;
+    transform: translateX(calc(-10% - 8.5rem));
+  }
+  .epiphany-hero-fly {
+    animation: none;
+    transform: translate(158px, -2px);
+  }
+  .epiphany-smoke,
+  .epiphany-fall {
+    animation: none;
+    display: none;
+  }
+}

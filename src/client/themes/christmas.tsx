@@ -71,6 +71,7 @@ export const christmasLook: Look = {
   id: "christmas",
   Scene,
   strip: true,
+  night: false,
   cards: true,
   motif: STAR,
   colors: {

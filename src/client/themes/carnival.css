@@ -1,0 +1,231 @@
+/* Carnevale: coriandoli tumbling, stelle filanti swaying, the mask and its plume rocking, sparkles. */
+
+/* Coriandoli down the page: each turns over and over as it falls (squashed flat, then round again). */
+.carnival-fall {
+  animation: carnival-fall 14s linear infinite;
+  opacity: 0;
+}
+@keyframes carnival-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scaleY(1);
+  }
+  5% {
+    opacity: var(--peak, 1);
+  }
+  12.5% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.5), calc(var(--fall, 100svh) * 0.125), 0)
+      rotate(calc(var(--spin, 180deg) * 0.125)) scaleY(0.2);
+  }
+  25% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.9), calc(var(--fall, 100svh) * 0.25), 0)
+      rotate(calc(var(--spin, 180deg) * 0.25)) scaleY(1);
+  }
+  37.5% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.6), calc(var(--fall, 100svh) * 0.375), 0)
+      rotate(calc(var(--spin, 180deg) * 0.375)) scaleY(0.25);
+  }
+  50% {
+    transform: translate3d(0, calc(var(--fall, 100svh) * 0.5), 0) rotate(calc(var(--spin, 180deg) * 0.5))
+      scaleY(1);
+  }
+  62.5% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.5), calc(var(--fall, 100svh) * 0.625), 0)
+      rotate(calc(var(--spin, 180deg) * 0.625)) scaleY(0.2);
+  }
+  75% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.9), calc(var(--fall, 100svh) * 0.75), 0)
+      rotate(calc(var(--spin, 180deg) * 0.75)) scaleY(1);
+  }
+  87.5% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.5), calc(var(--fall, 100svh) * 0.875), 0)
+      rotate(calc(var(--spin, 180deg) * 0.875)) scaleY(0.25);
+  }
+  92% {
+    opacity: var(--peak, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, var(--fall, 100svh), 0) rotate(var(--spin, 180deg)) scaleY(1);
+  }
+}
+
+/* In small boxes: a strip as tall as the box sinks through it, carrying a coriandolo that tumbles. */
+.carnival-sink {
+  animation: carnival-sink 8s linear infinite;
+}
+@keyframes carnival-sink {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, calc(100% + 3.5rem), 0);
+  }
+}
+.carnival-tumble {
+  animation: carnival-tumble 2.6s linear infinite;
+}
+@keyframes carnival-tumble {
+  0% {
+    transform: translateX(0) rotate(0deg) scaleY(1);
+  }
+  25% {
+    transform: translateX(calc(var(--drift, 0px) * 0.7)) rotate(calc(var(--spin, 360deg) * 0.25)) scaleY(0.2);
+  }
+  50% {
+    transform: translateX(var(--drift, 0px)) rotate(calc(var(--spin, 360deg) * 0.5)) scaleY(1);
+  }
+  75% {
+    transform: translateX(calc(var(--drift, 0px) * 0.3)) rotate(calc(var(--spin, 360deg) * 0.75)) scaleY(0.2);
+  }
+  100% {
+    transform: translateX(0) rotate(var(--spin, 360deg)) scaleY(1);
+  }
+}
+
+/* Little streamers falling slowly, swinging from side to side. */
+.carnival-drift {
+  animation: carnival-drift 18s linear infinite;
+  opacity: 0;
+}
+@keyframes carnival-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(-14deg);
+    animation-timing-function: ease-in-out;
+  }
+  6% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.6), calc(var(--fall, 100svh) * 0.25), 0) rotate(16deg);
+    animation-timing-function: ease-in-out;
+  }
+  50% {
+    transform: translate3d(0, calc(var(--fall, 100svh) * 0.5), 0) rotate(-14deg);
+    animation-timing-function: ease-in-out;
+  }
+  75% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.75), 0) rotate(16deg);
+    animation-timing-function: ease-in-out;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, var(--fall, 100svh), 0) rotate(-14deg);
+  }
+}
+
+/* Streamers hanging from the pelmet, swaying from where they're caught. */
+.carnival-hang {
+  animation: carnival-hang 5.5s ease-in-out infinite alternate;
+  transform-origin: 50% 0;
+}
+@keyframes carnival-hang {
+  from {
+    transform: rotate(-3.5deg);
+  }
+  to {
+    transform: rotate(3.5deg);
+  }
+}
+
+/* Inside the waiting picture's SVG: px are the drawing's own units. The mask rocks on its stick… */
+.carnival-sway {
+  animation: carnival-sway 5s ease-in-out infinite alternate;
+  transform-box: view-box;
+  transform-origin: 36px 204px;
+}
+@keyframes carnival-sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+
+/* …its plume nods from the brooch… */
+.carnival-plume {
+  animation: carnival-plume 3.2s ease-in-out infinite alternate;
+  transform-box: view-box;
+  transform-origin: 206px 64px;
+}
+@keyframes carnival-plume {
+  from {
+    transform: rotate(-2.5deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+/* …and a few coriandoli flutter down past it. */
+.carnival-flutter {
+  animation: carnival-flutter 5.6s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+@keyframes carnival-flutter {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scaleY(1);
+  }
+  10% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(calc(var(--drift, 0px) * 0.8), 52px) scaleY(0.2);
+  }
+  50% {
+    transform: translate(0, 104px) scaleY(1);
+  }
+  75% {
+    transform: translate(calc(var(--drift, 0px) * -0.8), 156px) scaleY(0.2);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 208px) scaleY(1);
+  }
+}
+
+.carnival-twinkle {
+  animation: carnival-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes carnival-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carnival-fall,
+  .carnival-drift,
+  .carnival-flutter,
+  .carnival-sink {
+    display: none;
+  }
+  .carnival-hang,
+  .carnival-sway,
+  .carnival-plume,
+  .carnival-twinkle {
+    animation: none;
+  }
+  .carnival-twinkle {
+    opacity: 0.8;
+  }
+}
