@@ -94,8 +94,8 @@ export function ActivityList() {
       {activities.data?.length === 0 && <p className="text-sm text-slate-500">No activities yet.</p>}
       {groups.map((group) => (
         <section key={group.key ?? ""} className="space-y-4">
-          <div className="flex items-center gap-3 px-1">
-            <h2 className="mr-auto font-headline text-lg text-slate-800">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+            <h2 className="mr-auto min-w-0 font-headline text-lg text-slate-800">
               {group.presentation ? (
                 <Link
                   href={`/presentations/${group.presentation.id}`}
@@ -155,23 +155,28 @@ export function ActivityRows({
 }) {
   const stage = useStage()
   return (
-    <Card className="divide-y-[1.5px] divide-white p-0">
+    <Card flush className="divide-y divide-slate-200/80">
       {activities.length === 0 && <p className="px-6 py-5 text-sm text-slate-500">No activities yet.</p>}
       {activities.map((a) => {
         const onStage = stage?.activity?.id === a.id
         const label = types.find((t) => t.type === a.type)?.label ?? a.type
         return (
-          <div key={a.id} className="flex items-center gap-4 px-6 py-4">
+          // Title and tags on top, buttons underneath on phones; side by side from `sm` up.
+          <div
+            key={a.id}
+            className="flex flex-col gap-3 px-4 py-4 transition first:rounded-t-[20px] last:rounded-b-[20px] hover:bg-white/50 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+          >
             <div className="min-w-0 flex-1 space-y-1.5">
               <Link
                 href={`/activities/${a.id}`}
-                className="block truncate font-headline text-slate-800 hover:text-pn"
+                className="block font-headline break-words text-slate-800 hover:text-pn sm:truncate"
+                title={a.title}
               >
                 {a.title}
               </Link>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-500">
                 <Tag>{label}</Tag>
-                <code className="font-mono">{a.slug}</code>
+                <code className="min-w-0 font-mono break-all">{a.slug}</code>
                 {a.membersOnly && <Tag>Soci only</Tag>}
                 {a.restricted && <Tag>{audienceLabel(a)}</Tag>}
                 {a.board && <Tag tone={a.board === "open" ? "live" : "warn"}>on home · {a.board}</Tag>}
@@ -179,30 +184,34 @@ export function ActivityRows({
                 {answerCount(a.answers) && <span>· {answerCount(a.answers)}</span>}
               </div>
             </div>
-            {onStage && (
-              <Tag tone={stage?.status === "open" ? "live" : "warn"}>on stage · {stage?.status}</Tag>
-            )}
-            <Button
-              variant="ghost"
-              className="px-2.5"
-              title="Reset answers"
-              aria-label={`Reset the answers of ${a.title}`}
-              onClick={async () => {
-                if (await resetActivity(a)) onReset()
-              }}
-            >
-              <Icon name="rotate-ccw" />
-            </Button>
-            {/* Secret Santa runs off stage, from the home page. */}
-            {a.type !== "secret-santa" && (
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              {onStage && (
+                <Tag tone={stage?.status === "open" ? "live" : "warn"} className="mr-auto sm:mr-0">
+                  on stage · {stage?.status}
+                </Tag>
+              )}
               <Button
-                variant={onStage ? "secondary" : "success"}
-                disabled={onStage && stage?.status === "open"}
-                onClick={() => void controlStage({ activity: a.id, status: "open" })}
+                variant="ghost"
+                className="px-2.5"
+                title="Reset answers"
+                aria-label={`Reset the answers of ${a.title}`}
+                onClick={async () => {
+                  if (await resetActivity(a)) onReset()
+                }}
               >
-                <Icon name="play" /> Open
+                <Icon name="rotate-ccw" />
               </Button>
-            )}
+              {/* Secret Santa runs off stage, from the home page. */}
+              {a.type !== "secret-santa" && (
+                <Button
+                  variant={onStage ? "secondary" : "success"}
+                  disabled={onStage && stage?.status === "open"}
+                  onClick={() => void controlStage({ activity: a.id, status: "open" })}
+                >
+                  <Icon name="play" /> Open
+                </Button>
+              )}
+            </div>
           </div>
         )
       })}
@@ -284,7 +293,12 @@ export function NewActivity({
             />
           )}
         </Field>
-        <Button type="submit" variant="primary" disabled={!title.trim() || !effectiveSlug} className="py-2">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!title.trim() || !effectiveSlug}
+          className="py-2 @lg:col-span-2 @lg:justify-self-start @4xl:col-span-1"
+        >
           <Icon name="plus" /> Create
         </Button>
       </form>

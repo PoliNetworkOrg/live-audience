@@ -92,7 +92,7 @@ function Editor({
           <Input value={config.budget} maxLength={60} onChange={(e) => set({ budget: e.target.value })} />
         </Field>
       </div>
-      <hr className="border-t-[1.5px] border-white" />
+      <hr className="border-t border-slate-200/80" />
       <Toggle
         label={`Raccogli adesioni per ${GADGET_NAME}`}
         hint="Per ora raccogliamo solo le adesioni al gadget. L'estrazione è sospesa."

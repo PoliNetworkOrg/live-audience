@@ -50,15 +50,25 @@ export function Button({
   )
 }
 
-const fieldClass =
-  "w-full rounded-xl border-[1.5px] border-white bg-white/75 px-3 py-2 text-sm text-slate-900 shadow-[inset_0_1px_2px_rgb(17_86_174/0.08)] outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-400/20"
+/** Inputs, textareas and selects: a white field with a visible border, also on the white cards. */
+const fieldBase =
+  "w-full min-w-0 rounded-xl border-[1.5px] border-slate-200 bg-white px-3 py-2 text-slate-900 shadow-[inset_0_1px_2px_rgb(17_86_174/0.06)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-400 focus:ring-4 focus:ring-blue-400/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+
+/**
+ * The field classes plus `className`. Small text unless `className` picks a size: two text sizes on
+ * one element would fight, and the winner depends on the order of the generated CSS (16px avoids
+ * iOS zooming in on focus).
+ */
+export function fieldClass(className?: string) {
+  return cx(fieldBase, !/(^|\s)text-(xs|sm|base|lg|xl)(\s|$)/.test(className ?? "") && "text-sm", className)
+}
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cx(fieldClass, className)} {...props} />
+  return <input className={fieldClass(className)} {...props} />
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx(fieldClass, "min-h-20", className)} {...props} />
+  return <textarea className={fieldClass(cx("min-h-20", className))} {...props} />
 }
 
 export interface SelectOption {
@@ -185,11 +195,12 @@ export function Select({
         aria-expanded={open}
         aria-controls={`${id}-menu`}
         aria-activedescendant={open ? `${id}-${active}` : undefined}
-        className={cx(
-          fieldClass,
-          "flex min-w-0 items-center justify-between gap-2 text-left",
-          open && "border-blue-400 bg-white ring-4 ring-blue-400/20",
-          className,
+        className={fieldClass(
+          cx(
+            "flex min-w-0 items-center justify-between gap-2 text-left",
+            open && "border-blue-400 bg-white ring-4 ring-blue-400/20",
+            className,
+          ),
         )}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
@@ -301,8 +312,20 @@ export function Toggle({
   )
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx("glass-solid p-6", className)}>{children}</div>
+/**
+ * A frosted card. `flush` drops the padding, for lists whose rows bring their own: two padding
+ * classes on one element would fight, and the winner depends on the order of the generated CSS.
+ */
+export function Card({
+  className,
+  flush = false,
+  children,
+}: {
+  className?: string
+  flush?: boolean
+  children: ReactNode
+}) {
+  return <div className={cx("glass-solid min-w-0", !flush && "p-5 sm:p-6", className)}>{children}</div>
 }
 
 /** A small rounded tag: what an activity is, whether it is on stage… */

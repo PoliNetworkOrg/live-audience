@@ -45,7 +45,7 @@ export function ApiPage() {
           same, so do not publish it; regenerate it if it leaks.
         </p>
         <div className="flex flex-wrap items-center gap-2.5">
-          <code className="rounded-xl border-[1.5px] border-white bg-white/75 px-3 py-1.5 font-mono text-sm break-all">
+          <code className="rounded-xl border-[1.5px] border-slate-200 bg-white px-3 py-1.5 font-mono text-sm break-all">
             {revealed ? apiKey : apiKey.replace(/./g, "•").slice(0, 32)}
           </code>
           <Button onClick={() => setRevealed((r) => !r)}>{revealed ? "Hide" : "Reveal"}</Button>
@@ -63,14 +63,15 @@ export function ApiPage() {
         </pre>
       </Card>
 
-      <Card className="space-y-4">
+      <Card className="space-y-4 [&_code]:text-[0.85em]">
         <h2 className="kicker">HTTP reference</h2>
         <p className="text-sm text-slate-600">
           Send <code>Authorization: Bearer &lt;key&gt;</code> (or <code>?key=</code>, needed for EventSource).
           Activities are addressed by slug or id. CORS is open to every origin.
         </p>
-        <table className="w-full text-left text-sm">
-          <tbody className="divide-y-[1.5px] divide-white text-slate-700 [&_td]:py-2.5 [&_td:first-child]:pr-4 [&_td:first-child]:font-mono [&_td:first-child]:text-xs [&_td:first-child]:whitespace-nowrap [&_td:first-child]:text-pn">
+        <table className="block w-full text-left text-sm sm:table">
+          {/* Phones: each endpoint above its description. */}
+          <tbody className="block divide-y divide-slate-200/80 text-slate-700 sm:table-row-group [&_td]:block [&_td]:py-1 sm:[&_td]:table-cell sm:[&_td]:py-2.5 [&_td:first-child]:pt-2.5 [&_td:first-child]:font-mono [&_td:first-child]:text-xs [&_td:first-child]:break-all [&_td:first-child]:text-pn sm:[&_td:first-child]:pr-4 sm:[&_td:first-child]:break-normal sm:[&_td:first-child]:whitespace-nowrap [&_td:last-child]:pb-2.5 [&_tr]:block sm:[&_tr]:table-row [&_code]:break-words">
             <tr>
               <td>GET /api/v1/stage</td>
               <td>What is on stage: {"{ status, activity, presentation }"}</td>
