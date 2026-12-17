@@ -470,70 +470,89 @@ function StageBar({ stage, counts }: { stage: StageInfo | null; counts: Audience
               <Icon name="users" /> {counts.connected} {t({ it: "connessi", en: "connected" })}
             </span>
           )}
-          {stage.presentation && (
-            <Link
-              href={`/groups/${stage.presentation.id}`}
-              title={t({
-                it: "Presentazione in corso: tra un'attività e l'altra il pubblico vede la sua classifica",
-                en: "Running presentation: the audience sees its leaderboard between activities",
-              })}
-              className="min-w-0"
-            >
-              <Tag tone="blue" className="max-w-56 hover:bg-sky-800">
-                <Icon name="layers" /> <span className="truncate">{stage.presentation.title}</span>
-              </Tag>
-            </Link>
-          )}
         </span>
       </div>
-      {/* What the presenter can do about it. */}
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2 lg:border-0 lg:pt-0">
-        <SwitchButton
-          checked={stage.showLeaderboard}
-          busy={savingLeaderboard}
-          disabled={savingLeaderboard}
-          onClick={() => void toggleLeaderboard()}
-          title={t({
-            it: "Mostra o nasconde la classifica al pubblico. I punti continuano a essere calcolati.",
-            en: "Shows or hides the leaderboard to the audience. Points are still counted.",
-          })}
-        >
-          {t({ it: "Mostra classifica", en: "Show leaderboard" })}
-        </SwitchButton>
-        {leaderboardError && (
-          <span role="alert" className="text-xs text-rose-600">
-            {leaderboardError}
+      {/* The running presentation: its leaderboard fills the gaps between activities. */}
+      {stage.presentation && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-slate-200/70 pt-2 lg:border-0 lg:border-l lg:pt-0 lg:pl-4">
+          <span className="text-slate-500">
+            {t({ it: "Presentazione in corso:", en: "Running presentation:" })}
           </span>
-        )}
-        {stage.activity && (
-          <>
-            {open ? (
-              <Button onClick={() => void controlStage("close")}>
-                <Icon name="lock" /> {t({ it: "Chiudi risposte", en: "Close answers" })}
-              </Button>
-            ) : (
-              <Button variant="success" onClick={() => void controlStage("open")}>
-                <Icon name="play" /> {t({ it: "Apri risposte", en: "Open answers" })}
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              className="px-2.5"
-              title={t({ it: "Cancella risposte e punti", en: "Delete its answers and points" })}
-              aria-label={t({
-                it: "Azzera le risposte di ciò che è sul palco",
-                en: "Reset the answers of what is on stage",
+          <Link
+            href={`/groups/${stage.presentation.id}`}
+            className="max-w-56 truncate font-medium text-pn hover:underline"
+            title={t({
+              it: "Tra un'attività e l'altra il pubblico vede la sua classifica",
+              en: "Between activities the audience sees its leaderboard",
+            })}
+          >
+            {stage.presentation.title}
+          </Link>
+          <Button
+            variant="ghost"
+            onClick={() => void controlPresentation(null)}
+            title={t({
+              it: "Termina la presentazione: il pubblico non vede più la sua classifica",
+              en: "End the presentation: the audience no longer sees its leaderboard",
+            })}
+          >
+            {t({ it: "Termina", en: "End" })}
+          </Button>
+        </div>
+      )}
+      {/* What the presenter can do about it. */}
+      {(stage.presentation || stage.activity || leaderboardError) && (
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2 lg:ml-auto lg:border-0 lg:pt-0">
+          {/* The leaderboard is the running presentation's: without one there is nothing to show. */}
+          {stage.presentation && (
+            <SwitchButton
+              checked={stage.showLeaderboard}
+              busy={savingLeaderboard}
+              disabled={savingLeaderboard}
+              onClick={() => void toggleLeaderboard()}
+              title={t({
+                it: "Mostra o nasconde la classifica al pubblico. I punti continuano a essere calcolati.",
+                en: "Shows or hides the leaderboard to the audience. Points are still counted.",
               })}
-              onClick={() => stage.activity && void resetActivity(stage.activity)}
             >
-              <Icon name="rotate-ccw" />
-            </Button>
-            <Button variant="ghost" onClick={() => void controlStage("clear")}>
-              {t({ it: "Svuota palco", en: "Clear stage" })}
-            </Button>
-          </>
-        )}
-      </div>
+              {t({ it: "Mostra classifica", en: "Show leaderboard" })}
+            </SwitchButton>
+          )}
+          {leaderboardError && (
+            <span role="alert" className="text-xs text-rose-600">
+              {leaderboardError}
+            </span>
+          )}
+          {stage.activity && (
+            <>
+              {open ? (
+                <Button onClick={() => void controlStage("close")}>
+                  <Icon name="lock" /> {t({ it: "Chiudi risposte", en: "Close answers" })}
+                </Button>
+              ) : (
+                <Button variant="success" onClick={() => void controlStage("open")}>
+                  <Icon name="play" /> {t({ it: "Apri risposte", en: "Open answers" })}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                className="px-2.5"
+                title={t({ it: "Cancella risposte e punti", en: "Delete its answers and points" })}
+                aria-label={t({
+                  it: "Azzera le risposte di ciò che è sul palco",
+                  en: "Reset the answers of what is on stage",
+                })}
+                onClick={() => stage.activity && void resetActivity(stage.activity)}
+              >
+                <Icon name="rotate-ccw" />
+              </Button>
+              <Button variant="ghost" onClick={() => void controlStage("clear")}>
+                {t({ it: "Svuota palco", en: "Clear stage" })}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }
