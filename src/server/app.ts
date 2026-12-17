@@ -432,7 +432,16 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         const onVisibility = () => visibilityChanged.call("")
         // Only the results, not the whole view: the phone merges them into what it shows.
         const onResults = (update: PhoneResults) => {
-          if (shownIds.has(update.activityId)) send("results", update)
+          if (!shownIds.has(update.activityId)) return
+          // `shownIds` comes from the last view, which may lag behind a change of audience: check
+          // again that this person still sees it, unlocked, before sending what it holds.
+          const still = store
+            .stagesFor(user)
+            .some(
+              ({ activity }) =>
+                activity.id === update.activityId && !(activity.membersOnly && !isMember(user)),
+            )
+          if (still) send("results", update)
         }
         update()
         const leave = store.join(user.id)

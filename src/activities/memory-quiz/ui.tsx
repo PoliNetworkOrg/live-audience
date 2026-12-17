@@ -11,6 +11,7 @@ import {
   SubmitButton,
   useOneOf,
   useRevealing,
+  useSawUndecided,
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
@@ -157,6 +158,7 @@ function Audience({
   open: boolean
   submit: (response: MemoryQuizResponse) => Promise<void>
 }) {
+  const sawUndecided = useSawUndecided(outcome !== null)
   const [answer, setAnswer] = useState(
     response?.answer ?? (config.answerMode === "order" ? (config.choices?.join(" → ") ?? "") : ""),
   )
@@ -220,7 +222,12 @@ function Audience({
       <div className="space-y-3 tall:space-y-4">
         <Question>{config.question}</Question>
         {outcome ? (
-          <AnswerReveal drawnAt={outcome.draw.drawnAt} answer={outcome.draw.answer} reveal={config.reveal}>
+          <AnswerReveal
+            drawnAt={outcome.draw.drawnAt}
+            answer={outcome.draw.answer}
+            reveal={config.reveal}
+            sawUndecided={sawUndecided}
+          >
             {withPoints ? (
               <PointsVerdict {...outcome} />
             ) : (
@@ -274,14 +281,16 @@ function AnswerReveal({
   drawnAt,
   answer,
   reveal,
+  sawUndecided,
   children,
 }: {
   drawnAt: number
   answer: string
   reveal: Reveal | undefined
+  sawUndecided: boolean
   children: ReactNode
 }) {
-  const revealing = useRevealing(drawnAt, MAGIC_MS)
+  const revealing = useRevealing(drawnAt, MAGIC_MS, sawUndecided)
   return revealing ? <MagicReveal kind={revealFor(reveal, drawnAt)} value={answer} /> : children
 }
 

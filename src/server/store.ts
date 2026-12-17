@@ -940,12 +940,20 @@ export class Store {
 
   resetResponses(idOrSlug: string): void {
     const activity = this.requireActivity(idOrSlug)
-    this.db.prepare("DELETE FROM responses WHERE activity_id = ?").run(activity.id)
-    this.db.prepare("DELETE FROM scores WHERE activity_id = ?").run(activity.id)
-    this.clearRound(activity.id)
-    this.deleteSecretSantaDraws(activity.id)
-    // A new round starts counting from now if the activity is still open.
-    if (this.acceptsAnswers(activity)) this.setSetting(`opened-at:${activity.id}`, Date.now())
+    // All or nothing: a saved winner (a wheel's) must not outlive the entries it was drawn from.
+    this.db.exec("BEGIN")
+    try {
+      this.db.prepare("DELETE FROM responses WHERE activity_id = ?").run(activity.id)
+      this.db.prepare("DELETE FROM scores WHERE activity_id = ?").run(activity.id)
+      this.clearRound(activity.id)
+      this.deleteSecretSantaDraws(activity.id)
+      // A new round starts counting from now if the activity is still open.
+      if (this.acceptsAnswers(activity)) this.setSetting(`opened-at:${activity.id}`, Date.now())
+      this.db.exec("COMMIT")
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
+    }
     this.events.emit("results", activity.id)
     this.scoresChanged(activity)
     // Phones drop their answer and the verdict of the round that was reset.

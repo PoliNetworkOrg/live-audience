@@ -621,32 +621,49 @@ export function useReducedMotion() {
 const FRESH_DRAW_MS = 15_000
 
 /**
+ * Whether this activity has been seen undecided on this page: call it where the activity is always
+ * mounted, and pass the answer to `useRevealing` in the part that appears with the outcome.
+ */
+export function useSawUndecided(decided: boolean) {
+  const saw = useRef(false)
+  if (!decided) saw.current = true
+  return saw.current
+}
+
+/**
  * Whether the reveal of a draw made at `drawnAt` is still running on this phone, for `ms` from
  * the moment the phone hears of it. A draw is played out if this page saw the game undecided
- * before (whatever the phone's clock says), or if it is only seconds old (a reload right after);
- * an old one (a late arrival) and reduced motion show the outcome at once. Decided during the
- * render that first carries the draw, so the outcome never flashes before the reveal.
+ * before (`sawUndecided`, or `drawnAt` undefined earlier; whatever the phone's clock says), or if
+ * it is only seconds old (a reload right after); an old one (a late arrival) and reduced motion
+ * show the outcome at once. Decided during the render that first carries the draw, so the outcome
+ * never flashes before the reveal.
  */
-export function useRevealing(drawnAt: number | undefined, ms: number) {
+export function useRevealing(drawnAt: number | undefined, ms: number, sawUndecided = false) {
   const reduced = useReducedMotion()
-  const sawUndecided = useRef(drawnAt === undefined)
-  if (drawnAt === undefined) sawUndecided.current = true
-  const fresh = (at: number) => !reduced && (sawUndecided.current || Date.now() - at < FRESH_DRAW_MS)
+  const saw = useRef(drawnAt === undefined)
+  if (drawnAt === undefined || sawUndecided) saw.current = true
+  const fresh = (at: number) => !reduced && (saw.current || Date.now() - at < FRESH_DRAW_MS)
   const [state, setState] = useState(() => ({
     drawnAt,
     revealing: drawnAt !== undefined && fresh(drawnAt),
   }))
   let { revealing } = state
-  if (state.drawnAt !== drawnAt) {
-    // A new draw (or a reset): React re-renders at once with this, before painting.
-    revealing = drawnAt !== undefined && fresh(drawnAt)
+  if (state.drawnAt !== drawnAt || (revealing && reduced)) {
+    // A new draw (or a reset): React re-renders at once with this, before painting. Asking for
+    // less motion mid-reveal ends it for good.
+    revealing = state.drawnAt !== drawnAt && drawnAt !== undefined && fresh(drawnAt)
     setState({ drawnAt, revealing })
   }
+  // Each draw's timer ends that draw only: a new one while still revealing (a reset missed while
+  // offline) gets its full time.
+  const shownDraw = state.drawnAt
   useEffect(() => {
     if (!revealing) return
-    const timer = setTimeout(() => setState((current) => ({ ...current, revealing: false })), ms)
+    const end = () =>
+      setState((current) => (current.drawnAt === shownDraw ? { ...current, revealing: false } : current))
+    const timer = setTimeout(end, ms)
     return () => clearTimeout(timer)
-  }, [revealing, ms])
+  }, [revealing, ms, shownDraw])
   return revealing
 }
 

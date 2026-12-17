@@ -464,7 +464,7 @@
     transform: translateX(0) rotate(0);
   }
   50% {
-    transform: translateX(var(--dx)) rotate(calc(var(--dx) / 10 * 1deg));
+    transform: translateX(var(--dx)) rotate(var(--tilt));
   }
 }
 @keyframes deck-fan {
@@ -475,9 +475,10 @@
 }
 .magic-deck-card {
   transform-origin: 50% 100%;
+  /* The stagger goes into each delay: one inline delay would replace both, fanning at once. */
   animation:
-    deck-shuffle 0.8s ease-in-out 2 both,
-    deck-fan 0.6s 1.8s ease-out forwards;
+    deck-shuffle 0.8s ease-in-out var(--stagger, 0ms) 2 both,
+    deck-fan 0.6s ease-out calc(1.8s + var(--stagger, 0ms)) forwards;
 }
 @keyframes card-rise {
   from {

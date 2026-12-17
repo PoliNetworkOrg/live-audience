@@ -90,8 +90,9 @@ function Cards({ look, value }: { look: Look; value: string }) {
             {
               ...back,
               "--dx": `${index % 2 ? 70 : -70}px`,
+              "--tilt": `${index % 2 ? 7 : -7}deg`,
               "--fan": `${(index - 2) * 16}deg`,
-              animationDelay: `${index * 60}ms`,
+              "--stagger": `${index * 60}ms`,
               top: `${-index * 2}px`,
             } as CSSProperties
           }
