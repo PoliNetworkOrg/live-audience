@@ -1,0 +1,139 @@
+/* Winter: falling snow, twinkling ice, steam from the igloo, the snowman waving. */
+
+.winter-fall {
+  animation: winter-fall 16s linear infinite;
+}
+@keyframes winter-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 120deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 120deg));
+  }
+}
+
+/* Flakes inside the waiting picture's SVG: px are the drawing's own units. */
+.winter-flake {
+  animation: winter-flake 9s linear infinite;
+}
+@keyframes winter-flake {
+  from {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(calc(var(--drift, 0px) * -0.6), 105px);
+  }
+  to {
+    transform: translate(var(--drift, 0px), 210px);
+  }
+}
+
+.winter-twinkle {
+  animation: winter-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes winter-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+.winter-steam {
+  animation: winter-steam 4.8s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  opacity: 0;
+}
+@keyframes winter-steam {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(7px, -42px) scale(2.2);
+  }
+}
+
+.winter-glow {
+  animation: winter-glow 3.6s ease-in-out infinite alternate;
+}
+@keyframes winter-glow {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.winter-wave {
+  animation: winter-wave 5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+}
+@keyframes winter-wave {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0deg);
+  }
+  64% {
+    transform: rotate(-14deg);
+  }
+  73% {
+    transform: rotate(4deg);
+  }
+  82% {
+    transform: rotate(-12deg);
+  }
+  91% {
+    transform: rotate(2deg);
+  }
+}
+
+.winter-sway {
+  animation: winter-sway 5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes winter-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winter-fall,
+  .winter-flake,
+  .winter-steam {
+    display: none;
+  }
+  .winter-twinkle,
+  .winter-glow,
+  .winter-wave,
+  .winter-sway {
+    animation: none;
+  }
+  .winter-twinkle {
+    opacity: 0.8;
+  }
+}
