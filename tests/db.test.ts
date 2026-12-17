@@ -252,4 +252,20 @@ describe("the stages migration", () => {
     ).toEqual([{ id: "santa1", audience_activity_id: null, audience_emails: '["kept@x.it"]' }])
     db.close()
   })
+
+  it("leaves a Secret Santa off the stages and keeps stage names short", () => {
+    const long = "x".repeat(100)
+    const db = beforeStages((db) => {
+      activity(db, "santa1", { type: "secret-santa", emails: ["kept@x.it"] })
+      db.prepare("UPDATE activities SET title = ? WHERE id = 'santa1'").run(long)
+      activity(db, "a2", { source: "santa1" })
+      db.exec(
+        `INSERT INTO settings (key, value) VALUES ('stage', '{"activityId":"santa1","status":"closed","changedAt":5,"presentationId":null}')`,
+      )
+    })
+    const rows = stages(db)
+    expect(rows.map((row) => row.activity_id)).toEqual([null, null])
+    expect(String(rows[0]?.name)).toHaveLength(60)
+    db.close()
+  })
 })

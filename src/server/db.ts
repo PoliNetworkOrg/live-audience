@@ -158,7 +158,7 @@ function migrateToStages(db: Database) {
   }
   const rows = db
     .prepare(
-      "SELECT id, title, type, audience_activity_id, audience_emails, archived_at, board_status, board_since FROM activities",
+      "SELECT id, title, type, audience_activity_id, audience_emails, archived_at, board_status, board_since FROM activities ORDER BY created_at, id",
     )
     .all() as Row[]
   const byId = new Map(rows.map((row) => [row.id, row]))
@@ -188,9 +188,11 @@ function migrateToStages(db: Database) {
         : []),
       ...(emails.length ? [emails.length === 1 ? "1 email" : `${emails.length} email`] : []),
     ]
+    const name = parts.join(" + ")
     insert.run(
       id,
-      parts.join(" + "),
+      // Names are at most 60 characters, or editing the stage later would fail.
+      name.length > 60 ? `${name.slice(0, 59)}…` : name,
       -1 - stageOf.size,
       "people",
       row.audience_activity_id,
@@ -203,13 +205,15 @@ function migrateToStages(db: Database) {
   const place = db.prepare(
     "UPDATE stages SET activity_id = ?, status = ?, changed_at = ? WHERE id = ? AND activity_id IS NULL",
   )
+  // A Secret Santa never goes on a stage: its own audience would no longer apply.
   const onMain = old.activityId ? byId.get(old.activityId) : undefined
-  if (onMain) {
-    const target = restricted(onMain) ? (stageOf.get(keyOf(onMain)) as string) : "main"
-    place.run(onMain.id, old.status === "open" ? "open" : "closed", old.changedAt ?? now, target)
+  const staged = onMain?.type === "secret-santa" ? undefined : onMain
+  if (staged) {
+    const target = restricted(staged) ? (stageOf.get(keyOf(staged)) as string) : "main"
+    place.run(staged.id, old.status === "open" ? "open" : "closed", old.changedAt ?? now, target)
   }
   const board = rows
-    .filter((row) => row.board_status !== null && row.id !== onMain?.id)
+    .filter((row) => row.board_status !== null && row.id !== onMain?.id && row.type !== "secret-santa")
     .sort((a, b) => (b.board_since ?? 0) - (a.board_since ?? 0))
   for (const row of board) {
     let target = restricted(row) ? stageOf.get(keyOf(row)) : undefined

@@ -45,12 +45,15 @@ export function StagesPage() {
     (a) => !a.archived && !(a.presentationId !== null && archivedGroups.has(a.presentationId)),
   )
 
+  /** Runs `action`, showing what went wrong; tells whether it worked. */
   const act = async (action: () => Promise<unknown>) => {
     try {
       await action()
       setError(null)
+      return true
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      return false
     }
   }
   const move = (index: number, by: -1 | 1) => {
@@ -202,7 +205,7 @@ function OnStage({
 }: {
   stage: StageSummary
   activities: ActivitySummary[]
-  act: (action: () => Promise<unknown>) => Promise<void>
+  act: (action: () => Promise<unknown>) => Promise<boolean>
 }) {
   const t = useT()
   const [choice, setChoice] = useState("")
@@ -211,7 +214,10 @@ function OnStage({
   const picked = options.find((a) => a.id === choice)
   const put = (status: "open" | "closed") =>
     picked &&
-    void act(() => controlStage(stage.id, { activity: picked.id, status })).then(() => setChoice(""))
+    // The choice stays when the server refuses, to fix and retry.
+    void act(() => controlStage(stage.id, { activity: picked.id, status })).then(
+      (done) => done && setChoice(""),
+    )
   const { activity } = stage
   const open = stage.status === "open"
   return (
@@ -314,7 +320,7 @@ function StageForm({
 }: {
   stage?: StageSummary
   activities: ActivitySummary[]
-  onSave: (body: { name: string; audience?: unknown }) => Promise<void>
+  onSave: (body: { name?: string; audience?: unknown }) => Promise<void>
   onCancel: () => void
 }) {
   const t = useT()
@@ -346,7 +352,8 @@ function StageForm({
     setSaving(true)
     try {
       await onSave({
-        name,
+        // Only when changed: a long name from before stages had a limit still saves its audience.
+        ...(stage && name === stage.name ? {} : { name }),
         ...(fixed || (stage && JSON.stringify(draft) === initial)
           ? {}
           : {

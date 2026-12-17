@@ -269,6 +269,37 @@ describe("stages", () => {
     expect(santa.audienceEmails).toEqual(["x@example.test"])
   })
 
+  it("never puts a Secret Santa on a stage, not even closed", () => {
+    const { store } = setup()
+    const santa = store.createActivity({ type: "secret-santa", title: "Natale", slug: "santa" })
+    const other = store.createStage({ name: "Altro", audience: { kind: "everyone" } })
+    for (const stage of [MAIN_STAGE, other.id])
+      expect(() => store.putOnStage(stage, santa.id, "closed")).toThrow("Secret Santa runs off stage")
+    expect(store.stageShowing(santa.id)).toBeUndefined()
+  })
+
+  it("starts a presentation only from the main stage", () => {
+    const { store, poll } = setup()
+    const talk = store.createPresentation({ title: "Talk", slug: "talk" })
+    const a = store.updateActivity(poll("a").id, { presentationId: talk.id })
+    const other = store.createStage({ name: "Soci", audience: { kind: "members" } })
+    store.putOnStage(other.id, a.id, "open")
+    expect(store.getStage().presentationId).toBeNull()
+    store.putOnStage(MAIN_STAGE, a.id, "open")
+    expect(store.getStage().presentationId).toBe(talk.id)
+  })
+
+  it("tells phones when the answers of what is on a stage are reset", () => {
+    const { store, poll } = setup()
+    const a = poll("a")
+    const other = store.createStage({ name: "Altro", audience: { kind: "everyone" } })
+    store.putOnStage(other.id, a.id, "open")
+    const stages = vi.fn()
+    store.events.on("stages", stages)
+    store.resetResponses(a.id)
+    expect(stages).toHaveBeenCalled()
+  })
+
   it("is managed by admins: names, audiences, order; the main stage stays, for everybody", async () => {
     const { store, call } = setup()
     const created = await call("/api/admin/stages", "admin", "POST", {

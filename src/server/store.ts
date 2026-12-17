@@ -908,9 +908,8 @@ export class Store {
     if (this.acceptsAnswers(activity)) this.setSetting(`opened-at:${activity.id}`, Date.now())
     this.events.emit("results", activity.id)
     this.scoresChanged(activity)
-    // Phones drop the verdict of the round that was reset.
-    if ([numberLottery.type, numberEstimate.type, memoryQuiz.type].includes(activity.type))
-      this.announceStageOf(activity.id)
+    // Phones drop their answer and the verdict of the round that was reset.
+    this.announceStageOf(activity.id)
   }
 
   getResults(idOrSlug: string) {
@@ -2350,6 +2349,9 @@ export class Store {
     const stage = this.requireNamedStage(stageId)
     const activity = this.requireActivity(idOrSlug)
     this.assertNotArchived(activity)
+    // Not even closed: a stage's audience would see it, whoever its own audience is.
+    if (activity.type === secretSanta.type)
+      throw new StoreError(409, "Secret Santa runs off stage: make it visible on the home page instead")
     const group = activity.presentationId ? this.getPresentation(activity.presentationId) : undefined
     if (status === "open") {
       this.assertCanOpen(activity)
@@ -2362,7 +2364,8 @@ export class Store {
     try {
       if (before && before.id !== stage.id) this.writeStageRow(before.id, null, "closed", now)
       this.writeStageRow(stage.id, activity.id, status, now)
-      if (group?.mode === "presentation") this.setSetting("presentation", group.id)
+      // Only the main stage, the one slides drive, starts a presentation for every phone.
+      if (stage.id === MAIN_STAGE && group?.mode === "presentation") this.setSetting("presentation", group.id)
       this.db.exec("COMMIT")
     } catch (error) {
       this.db.exec("ROLLBACK")
