@@ -34,9 +34,10 @@ export function StagesPage() {
   const stages = useStages()
   const activities = useActivities()
   const groups = useGroups()
-  const [creating, setCreating] = useState(false)
+  // An open form carries the session it was opened in: a save that ends late closes only its own.
+  const [creating, setCreating] = useState<number | null>(null)
   // The stage being edited, with its emails: the live list leaves them out.
-  const [editing, setEditing] = useState<StageSummary | null>(null)
+  const [editing, setEditing] = useState<{ stage: StageSummary; session: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // Archived activities, by themselves or with their group, are left out of every choice: none is
@@ -47,7 +48,7 @@ export function StagesPage() {
         (a) => !a.archived && !(a.presentationId !== null && archivedGroups.has(a.presentationId)),
       )
     : []
-  // Each open form is a session: a save or a load that ends late must not close a newer one.
+  // Each form opened is a session: a save or a load that ends late must not touch a newer one.
   const session = useRef(0)
   const begin = () => ++session.current
   // The order the server last accepted, until the stream brings it: quick clicks build on it.
@@ -59,9 +60,10 @@ export function StagesPage() {
 
   /** Runs `action`, showing what went wrong; tells whether it worked. */
   const act = async (action: () => Promise<unknown>) => {
+    // A retry starts clean: the previous failure goes as soon as it is tried again.
+    setError(null)
     try {
       await action()
-      setError(null)
       return true
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -98,12 +100,11 @@ export function StagesPage() {
         kicker={t({ it: "Palchi", en: "Stages" })}
         title={t({ it: "Chi vede cosa", en: "Who sees what" })}
       >
-        {!creating && (
+        {creating === null && (
           <Button
             variant="primary"
             onClick={() => {
-              begin()
-              setCreating(true)
+              setCreating(begin())
             }}
           >
             <Icon name="plus" /> {t({ it: "Nuovo palco", en: "New stage" })}
@@ -116,7 +117,7 @@ export function StagesPage() {
           en: "Each stage shows one activity to its audience: everyone, Soci only or the people you choose. Whoever is in several sees the highest one first on their phone, and the others a tap away.",
         })}
       </p>
-      {creating && (
+      {creating !== null && (
         <Card className="space-y-5">
           <h2 className="font-headline text-lg text-slate-800">
             {t({ it: "Nuovo palco", en: "New stage" })}
@@ -124,13 +125,12 @@ export function StagesPage() {
           <StageForm
             activities={usable}
             onCancel={() => {
-              begin()
-              setCreating(false)
+              setCreating(null)
             }}
             onSave={async (body) => {
-              const mine = session.current
+              const mine = creating
               await api("/api/admin/stages", { body })
-              if (session.current === mine) setCreating(false)
+              setCreating((current) => (current === mine ? null : current))
             }}
           />
         </Card>
@@ -144,18 +144,18 @@ export function StagesPage() {
         {(stages ?? []).map((stage, index) => (
           <li key={stage.id}>
             <Card className="space-y-5">
-              {editing?.id === stage.id ? (
+              {editing?.stage.id === stage.id ? (
                 <StageForm
-                  stage={editing}
+                  stage={editing.stage}
                   activities={usable}
                   onCancel={() => {
                     begin()
                     setEditing(null)
                   }}
                   onSave={async (body) => {
-                    const mine = session.current
+                    const mine = editing.session
                     await api(`/api/admin/stages/${encodeURIComponent(stage.id)}`, { method: "PATCH", body })
-                    if (session.current === mine) setEditing(null)
+                    setEditing((current) => (current?.session === mine ? null : current))
                   }}
                 />
               ) : (
@@ -200,7 +200,10 @@ export function StagesPage() {
                         void act(async () => {
                           const mine = begin()
                           const all = await api<StageSummary[]>("/api/admin/stages")
-                          if (session.current === mine) setEditing(all.find((s) => s.id === stage.id) ?? null)
+                          const found = all.find((s) => s.id === stage.id)
+                          // Only if no other form was opened while it loaded.
+                          if (session.current === mine)
+                            setEditing(found ? { stage: found, session: mine } : null)
                         })
                       }
                     >
@@ -242,13 +245,20 @@ function OnStage({
 }) {
   const t = useT()
   const [choice, setChoice] = useState("")
+  const live = useStages()
   // A Secret Santa runs off stage; what is already here needs no picking.
   const options = activities.filter((a) => a.type !== SECRET_SANTA && a.id !== stage.activity?.id)
   const picked = options.find((a) => a.id === choice)
   const put = (status: "open" | "closed") =>
     picked &&
     // The choice stays when the server refuses, to fix and retry.
-    void act(() => controlStage(stage.id, { activity: picked.id, status })).then(
+    void act(() =>
+      controlStage(stage.id, {
+        activity: picked.id,
+        status,
+        from: live?.find((s) => s.activity?.id === picked.id)?.id ?? null,
+      }),
+    ).then(
       // Cleared only if it still holds what was sent: a newer choice stays.
       (done) => done && setChoice((current) => (current === picked.id ? "" : current)),
     )

@@ -75,7 +75,7 @@ export function useStageOf(activityId: string) {
  */
 export async function controlStage(
   stageId: string,
-  action: "open" | "close" | "clear" | { activity: string; status: "open" | "closed" },
+  action: "open" | "close" | "clear" | { activity: string; status: "open" | "closed"; from?: string | null },
   shown?: string,
 ) {
   const path = `/api/admin/stages/${encodeURIComponent(stageId)}`

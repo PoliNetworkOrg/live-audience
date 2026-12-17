@@ -197,7 +197,7 @@ Plain HTTP: `Authorization: Bearer <key>` (or `?key=`, which `EventSource` needs
 | `POST /api/v1/stage/open` · `/close` · `/clear` | |
 | `POST /api/v1/stage/leaderboard` | `{ "showLeaderboard": true \| false }`: show or hide rankings on audience phones; defaults to false |
 | `GET /api/v1/stages` | Every stage, highest first: `[{ id, name, main, audience: { kind: "everyone" \| "members" \| "people", activity?, activityDeleted?, emailCount? }, status, changedAt, activity, answered }]`. The emails never leave |
-| `POST /api/v1/stages/:id` | `{ "activity": "<slug>", "status": "open" \| "closed" }`: put it on that stage, taking it off any other. `main` is the main stage |
+| `POST /api/v1/stages/:id` | `{ "activity": "<slug>", "status": "open" \| "closed", "from"?: "<stage id>" \| null }`: put it on that stage, taking it off any other. `main` is the main stage. With `from` (the stage you saw it on, null for none) it is refused (409) if it moved meanwhile |
 | `POST /api/v1/stages/:id/open` · `/close` · `/clear` | Optional `{ "activity": "<slug>" }`: refused (409) if something else is on that stage now, so a stale button never acts on the wrong activity |
 | `POST /api/v1/stage/presentation` | `{ "presentation": "<slug>" \| null }`: start or end a presentation |
 | `GET /api/v1/activities` | Every activity with its config, `membersOnly`, `restricted`, `audienceActivity` (slug of the activity whose participants see it), `audienceEmailCount` (how many listed emails see it too; the emails never leave; these three are a Secret Santa's), `publicName`, `stage` (`{ id, name, status }` or null), `countsToLeaderboard` and how many answered it |

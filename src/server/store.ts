@@ -2229,7 +2229,7 @@ export class Store {
       id: randomUUID(),
       name: requireStageName(input.name),
       position: (top ?? 1) - 1,
-      audience: this.checkAudience(input.audience),
+      audience: this.checkAudience(input.audience, null),
       activityId: null,
       status: "closed",
       changedAt: Date.now(),
@@ -2259,7 +2259,7 @@ export class Store {
     const updated: NamedStage = {
       ...stage,
       name: patch.name === undefined ? stage.name : requireStageName(patch.name),
-      audience: patch.audience ? this.checkAudience(patch.audience) : stage.audience,
+      audience: patch.audience ? this.checkAudience(patch.audience, stage.audience) : stage.audience,
     }
     this.db
       .prepare(
@@ -2300,9 +2300,13 @@ export class Store {
     this.events.emit("stages")
   }
 
-  private checkAudience(audience: StageAudience): StageAudience {
+  private checkAudience(audience: StageAudience, before: StageAudience | null): StageAudience {
     if (audience.kind !== "people") return { kind: audience.kind }
-    const activityId = audience.activityId ? this.requireActivity(audience.activityId).id : null
+    const source = audience.activityId ? this.requireActivity(audience.activityId) : null
+    // A new source must be in use; one the stage already had may stay, archived or not.
+    const kept = before?.kind === "people" && before.activityId === source?.id
+    if (source && !kept) this.assertNotArchived(source)
+    const activityId = source?.id ?? null
     const emails = normalizeEmails(audience.emails)
     if (!activityId && emails.length === 0)
       throw new StoreError(400, "Choose whose participants see this stage, or list some emails")
@@ -2361,9 +2365,12 @@ export class Store {
    * the stage it was on: one place at a time. On the main stage, a presentation group's activity
    * makes it the running presentation; a live group's, or any on another stage, leaves that be.
    */
-  putOnStage(stageId: string, idOrSlug: string, status: StageStatus): NamedStage {
+  putOnStage(stageId: string, idOrSlug: string, status: StageStatus, from?: string | null): NamedStage {
     const stage = this.requireNamedStage(stageId)
     const activity = this.requireActivity(idOrSlug)
+    // `from`: the stage the caller saw it on (null: none). Refused if it moved meanwhile.
+    if (from !== undefined && (this.stageShowing(activity.id)?.id ?? null) !== from)
+      throw new StoreError(409, "This activity moved to another stage meanwhile: look again before acting")
     this.assertNotArchived(activity)
     // Not even closed: a stage's audience would see it, whoever its own audience is.
     if (activity.type === secretSanta.type)

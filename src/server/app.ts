@@ -22,6 +22,8 @@ type AppEnv = { Variables: AuthVariables }
 const stageBody = z.object({
   activity: z.string().min(1),
   status: z.enum(["open", "closed"]).default("open"),
+  /** Optional: the stage the caller saw the activity on (null: none), refused if it moved since. */
+  from: z.string().min(1).nullable().optional(),
 })
 const stagePresentationBody = z.object({ presentation: z.string().min(1).nullable() })
 const stageAudienceBody = z.discriminatedUnion("kind", [
@@ -37,7 +39,8 @@ const stageAudienceBody = z.discriminatedUnion("kind", [
 const stageNameBody = z.string().trim().min(1, "Give the stage a name").max(60)
 const createStageBody = z.object({ name: stageNameBody, audience: stageAudienceBody })
 const updateStageBody = z.object({ name: stageNameBody.optional(), audience: stageAudienceBody.optional() })
-const orderStagesBody = z.object({ order: z.array(z.string().min(1)).min(1).max(10_000) })
+// No count limit: every stage must be listed, however many were created or migrated.
+const orderStagesBody = z.object({ order: z.array(z.string().min(1)).min(1) })
 /** Optional: the activity the caller sees on the stage, so a stale button does not hit another. */
 const occupantBody = z.object({ activity: z.string().min(1).optional() })
 const createActivityBody = z.object({
@@ -172,7 +175,7 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .post("/stages/:id", async (c) => {
       const body = await parseBody(c, stageBody)
       return c.json(
-        describeOne(store, store.putOnStage(c.req.param("id"), body.activity, body.status), false),
+        describeOne(store, store.putOnStage(c.req.param("id"), body.activity, body.status, body.from), false),
       )
     })
     .post("/stages/:id/open", async (c) => {

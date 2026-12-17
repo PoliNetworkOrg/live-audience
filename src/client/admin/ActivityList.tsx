@@ -226,7 +226,12 @@ export function ActivityRows({
                     disabled={stage?.status === "open"}
                     onClick={() =>
                       void act(() =>
-                        controlStage(stage?.id ?? MAIN_STAGE, { activity: a.id, status: "open" }),
+                        controlStage(stage?.id ?? MAIN_STAGE, {
+                          activity: a.id,
+                          status: "open",
+                          // Refused if another admin moved it since this row was drawn.
+                          from: stage?.id ?? null,
+                        }),
                       )
                     }
                     title={

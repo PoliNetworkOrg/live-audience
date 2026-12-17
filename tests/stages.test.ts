@@ -308,6 +308,41 @@ describe("stages", () => {
     expect(store.getStage().activityId).toBeNull()
   })
 
+  it("refuses a move when the activity left the stage the caller saw it on", async () => {
+    const { store, poll, call } = setup()
+    const a = poll("a")
+    const other = store.createStage({ name: "Soci", audience: { kind: "members" } })
+    store.putOnStage(other.id, a.id, "closed")
+    const res = await call("/api/admin/stages/main", "admin", "POST", {
+      activity: "a",
+      status: "open",
+      from: null,
+    })
+    expect(res.status).toBe(409)
+    expect(store.stageShowing(a.id)?.id).toBe(other.id)
+    const ok = await call("/api/admin/stages/main", "admin", "POST", {
+      activity: "a",
+      status: "open",
+      from: other.id,
+    })
+    expect(ok.status).toBe(200)
+  })
+
+  it("takes no archived activity as a new audience source, but keeps one already chosen", () => {
+    const { store, poll } = setup()
+    const source = poll("source")
+    const stage = store.createStage({
+      name: "Partecipanti",
+      audience: { kind: "people", activityId: source.id, emails: [] },
+    })
+    store.setActivityArchived(source.id, true)
+    const people = { kind: "people" as const, activityId: source.id, emails: ["x@example.test"] }
+    expect(store.updateStage(stage.id, { audience: people }).audience).toMatchObject({
+      emails: ["x@example.test"],
+    })
+    expect(() => store.createStage({ name: "Altro", audience: people })).toThrow("is archived")
+  })
+
   it("shows people who are not Soci only that a Soci-only activity is there, not what it asks", async () => {
     const { store, poll, view, call } = setup()
     const a = poll("secret", { membersOnly: true, publicName: "Cena segreta" })

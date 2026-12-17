@@ -548,7 +548,7 @@ function StageControls({ activityId }: { activityId: string }) {
       )}
       <Button
         disabled={!chosen}
-        onClick={() => chosen && void act(chosen.id, { activity: activityId, status: "closed" })}
+        onClick={() => chosen && void act(chosen.id, { activity: activityId, status: "closed", from: null })}
         title={chosen && replaces(chosen)}
       >
         {t({ it: "Mostra (chiusa)", en: "Show (closed)" })}
@@ -556,7 +556,7 @@ function StageControls({ activityId }: { activityId: string }) {
       <Button
         variant="success"
         disabled={!chosen}
-        onClick={() => chosen && void act(chosen.id, { activity: activityId, status: "open" })}
+        onClick={() => chosen && void act(chosen.id, { activity: activityId, status: "open", from: null })}
         title={chosen && replaces(chosen)}
       >
         <Icon name="play" /> {t({ it: "Mostra e apri", en: "Show & open" })}
