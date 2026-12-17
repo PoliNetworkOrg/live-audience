@@ -381,7 +381,7 @@ export function WinterBackdrop({ children }: { children?: ReactNode }) {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white">
       <div
-        className="absolute inset-x-0 top-0 h-svh overflow-hidden"
+        className="absolute inset-x-0 top-0 h-[min(100%,100svh)] overflow-hidden"
         style={{
           background: `radial-gradient(70rem 32rem at 50% -8rem, oklch(62% 0.17 255 / 0.16), transparent 70%), linear-gradient(to bottom, ${XMAS.ice} 0%, oklch(95% 0.025 240) 55%, oklch(92% 0.035 240) 100%)`,
         }}

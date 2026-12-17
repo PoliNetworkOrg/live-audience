@@ -624,7 +624,7 @@ function Scene() {
       style={{ background: V.blush }}
     >
       <div
-        className="absolute inset-x-0 top-0 h-svh overflow-hidden"
+        className="absolute inset-x-0 top-0 h-[min(100%,100svh)] overflow-hidden"
         style={{
           background: `radial-gradient(40rem 24rem at 20% 28%, oklch(100% 0 0 / 0.7), transparent 70%), radial-gradient(60rem 30rem at 50% 115%, ${mix(V.rose, "transparent", 70)}, transparent 70%), linear-gradient(to bottom, ${V.blush} 0%, oklch(92% 0.04 6) 35%, oklch(86% 0.075 5) 75%, oklch(80% 0.1 5) 100%)`,
         }}

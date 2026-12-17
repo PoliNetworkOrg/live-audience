@@ -743,7 +743,7 @@ function Scene() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white">
       <div
-        className="absolute inset-x-0 top-0 h-svh overflow-hidden"
+        className="absolute inset-x-0 top-0 h-[min(100%,100svh)] overflow-hidden"
         style={{
           background: `radial-gradient(38rem 22rem at 18% 30%, oklch(100% 0 0 / 0.75), transparent 70%), linear-gradient(to bottom, ${ICE.sky} 0%, oklch(93% 0.03 230) 40%, ${ICE.snow} 75%)`,
         }}

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import { THEMES, type ThemeId } from "../../shared/themes.ts"
-import { SociOnly, Waiting } from "../audience/AudiencePage.tsx"
+import { cardBackground, SociOnly, Waiting } from "../audience/AudiencePage.tsx"
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, useReducedMotion } from "../audience-ui.tsx"
 import { Backdrop } from "../brand.tsx"
 import { type Text, useLang, useT } from "../i18n.tsx"
@@ -118,12 +118,14 @@ function Phone({
   children: ReactNode
 }) {
   const t = useT()
-  const { Scene, cards } = lookOf(theme)
+  const look = lookOf(theme)
+  const { Scene, cards } = look
   return (
     <figure className="flex w-full max-w-[22rem] flex-col gap-3">
       <div
         // The transform makes the frame the box of fixed children too: confetti and snow stay inside.
         className="relative h-[40rem] overflow-hidden rounded-[2.75rem] border-[10px] border-slate-800 bg-white shadow-[0_30px_60px_-30px_rgb(15_23_42/0.6)] [transform:translateZ(0)]"
+        style={cardBackground(look)}
       >
         {Scene ? <Scene /> : <Backdrop />}
         <div className="relative z-10 h-full overflow-y-auto px-4 pt-8 pb-6 text-left text-slate-950">
@@ -131,7 +133,7 @@ function Phone({
             className={cx(
               "space-y-4",
               cards &&
-                "rounded-[24px] border-[1.5px] border-white bg-white/90 p-4 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
+                "rounded-[24px] border-[1.5px] border-white bg-(--card-bg) p-4 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
             )}
           >
             {children}
