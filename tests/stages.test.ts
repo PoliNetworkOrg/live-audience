@@ -314,17 +314,20 @@ describe("stages", () => {
     const soci = store.createStage({ name: "Soci", audience: { kind: "members" } })
     store.putOnStage(soci.id, a.id, "open")
     const key = store.getApiKey()
-    const post = (path: string, body: unknown) =>
+    const post = (path: string, body?: unknown) =>
       app.request(path, {
         method: "POST",
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(body ?? {}),
       })
     expect((await post("/api/v1/stage", { activity: "a" })).status).toBe(409)
     expect((await post("/api/v1/stages/main", { activity: "a" })).status).toBe(409)
+    // Nor release it by clearing that stage or putting something else there.
+    poll("b")
+    expect((await post(`/api/v1/stages/${soci.id}/clear`)).status).toBe(409)
+    expect((await post(`/api/v1/stages/${soci.id}`, { activity: "b" })).status).toBe(409)
     expect(store.stageShowing(a.id)?.id).toBe(soci.id)
-    // On its own stage it still works, and once cleared it may go anywhere.
-    expect((await post(`/api/v1/stages/${soci.id}`, { activity: "a", status: "closed" })).status).toBe(200)
+    // Once an admin clears it, it may go on the main stage.
     store.clearStageOn(soci.id)
     expect((await post("/api/v1/stage", { activity: "a" })).status).toBe(200)
   })
@@ -468,38 +471,45 @@ describe("stages", () => {
 
   it("is driven through the API key too, never showing the emails", async () => {
     const { store, call, poll } = setup()
-    const stage = store.createStage({
+    const lista = store.createStage({
       name: "Lista",
       audience: { kind: "people", activityId: null, emails: ["x@example.test"] },
     })
+    const bacheca = store.createStage({ name: "Bacheca", audience: { kind: "everyone" } })
     poll("a")
     const key = store.getApiKey()
-    const put = await call(`/api/v1/stages/${stage.id}?key=${key}`, undefined, "POST", {
+    const put = await call(`/api/v1/stages/${bacheca.id}?key=${key}`, undefined, "POST", {
       activity: "a",
       status: "closed",
     })
-    expect(put.json).toMatchObject({ id: stage.id, status: "closed", activity: { slug: "a" } })
-    expect((await call(`/api/v1/stages/${stage.id}/open?key=${key}`, undefined, "POST")).json).toMatchObject({
+    expect(put.json).toMatchObject({ id: bacheca.id, status: "closed", activity: { slug: "a" } })
+    expect(
+      (await call(`/api/v1/stages/${bacheca.id}/open?key=${key}`, undefined, "POST")).json,
+    ).toMatchObject({
       status: "open",
       answered: 0,
     })
     const listed = (await call(`/api/v1/stages?key=${key}`)).json
-    expect(listed[0]).toMatchObject({ name: "Lista", audience: { kind: "people", emailCount: 1 } })
+    expect(listed[1]).toMatchObject({ name: "Lista", audience: { kind: "people", emailCount: 1 } })
     expect(JSON.stringify(listed)).not.toContain("example.test")
     expect((await call(`/api/v1/activities?key=${key}`)).json[0]).toMatchObject({
       slug: "a",
-      stage: { id: stage.id, name: "Lista", status: "open" },
+      stage: { id: bacheca.id, name: "Bacheca", status: "open" },
     })
-    expect(
-      (await call(`/api/v1/stages/${stage.id}/clear?key=${key}`, undefined, "POST")).json.activity,
-    ).toBeNull()
-    // The main stage keeps its old routes.
+    // From one stage for everybody to another: the old main-stage routes take it over.
     expect((await call(`/api/v1/stage?key=${key}`, undefined, "POST", { activity: "a" })).json).toMatchObject(
       {
         status: "open",
         activity: { slug: "a" },
       },
     )
+    // Stages for a narrower audience are the admins': no showing, opening or clearing there.
+    for (const path of ["", "/open", "/close", "/clear"]) {
+      const res = await call(`/api/v1/stages/${lista.id}${path}?key=${key}`, undefined, "POST", {
+        activity: "a",
+      })
+      expect(res.status).toBe(409)
+    }
   })
 
   it("sends the stages as soon as an admin or presentation stream connects", async () => {

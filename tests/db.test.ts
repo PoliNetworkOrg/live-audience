@@ -239,6 +239,14 @@ describe("the stages migration", () => {
         activity_id: "a7",
         status: "closed",
       }),
+      // Older board items whose stage was taken get one of their own, with the same audience.
+      expect.objectContaining({ name: "Bacheca 2", audience: "everyone", activity_id: "a6", status: "open" }),
+      expect.objectContaining({
+        name: "2 email 2",
+        audience_emails: '["a@x.it","b@x.it"]',
+        activity_id: "a4",
+        status: "closed",
+      }),
     ])
     expect(db.prepare("SELECT COUNT(*) AS n FROM activities WHERE board_status IS NOT NULL").get()).toEqual({
       n: 0,

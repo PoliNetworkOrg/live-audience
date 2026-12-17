@@ -113,7 +113,8 @@ const migrations: (string | ((db: Database) => void))[] = [
  * the main stage) only those people see it. What was on the stage stays on the main one, which
  * slides keep driving (its own audience still applies), and what was on the home board goes on
  * its audience's stage, or on a "Bacheca" stage for everybody ("Bacheca Soci" for Soci-only ones),
- * newest first and one per stage; the rest leave the board. A Secret Santa goes on no stage.
+ * newest first; when that stage is taken, on another with the same audience ("Bacheca 2"), so
+ * nothing open leaves the screen. A Secret Santa goes on no stage.
  */
 function migrateToStages(db: Database) {
   db.exec(`CREATE TABLE stages (
@@ -236,6 +237,29 @@ function migrateToStages(db: Database) {
           "[]",
           now,
         )
+    }
+    // Taken by a newer one: another stage with the same audience, so nothing open leaves the screen.
+    const taken = db.prepare("SELECT * FROM stages WHERE id = ? AND activity_id IS NOT NULL").get(target) as
+      | { name: string; audience: string; audience_activity_id: string | null; audience_emails: string }
+      | undefined
+    if (taken) {
+      const { n } = db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM stages WHERE id <> 'main' AND audience = ? AND audience_activity_id IS ? AND audience_emails = ?",
+        )
+        .get(taken.audience, taken.audience_activity_id, taken.audience_emails) as { n: number }
+      const { last } = db.prepare("SELECT MAX(position) AS last FROM stages").get() as { last: number }
+      const suffix = ` ${n + 1}`
+      target = randomUUID()
+      insert.run(
+        target,
+        taken.name.slice(0, 60 - suffix.length) + suffix,
+        last + 1,
+        taken.audience,
+        taken.audience_activity_id,
+        taken.audience_emails,
+        now,
+      )
     }
     place.run(row.id, row.board_status === "open" ? "open" : "closed", row.board_since ?? now, target)
   }

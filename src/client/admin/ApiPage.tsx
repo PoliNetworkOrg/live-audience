@@ -111,7 +111,8 @@ export function ApiPage() {
             <tr>
               <td>POST /api/v1/stages/:id</td>
               <td>
-                <code>{'{ "activity": "<slug>", "status": "open" | "closed" }'}</code> on that stage
+                <code>{'{ "activity": "<slug>", "status": "open" | "closed" }'}</code> on that stage. With the
+                key, only stages for everyone
               </td>
             </tr>
             <tr>

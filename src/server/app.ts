@@ -150,17 +150,24 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
   // ---- stage control: the same routes for the admin page and for presentations ------------
 
   /**
-   * Presentations put activities on stages, but never take one off a stage an admin put it on:
-   * moving it would hand it to that stage's audience, which only admins choose. Admins may.
+   * Presentations run only the stages for everybody: those for a narrower audience are the
+   * admins', so a slide can neither show something there nor release what an admin put there and
+   * hand it to everybody. From one stage for everybody to another, moving widens nothing.
    */
+  const viaKey = (c: { req: { path: string } }) => c.req.path.startsWith("/api/v1/")
+  const assertKeyMayRun = (c: { req: { path: string } }, stageId: string) => {
+    if (viaKey(c) && store.requireNamedStage(stageId).audience.kind !== "everyone")
+      throw new StoreError(409, "Only admins run a stage for a narrower audience than everybody")
+  }
   const assertKeyMayMove = (c: { req: { path: string } }, idOrSlug: string, stageId: string) => {
-    if (!c.req.path.startsWith("/api/v1/")) return
+    assertKeyMayRun(c, stageId)
+    if (!viaKey(c)) return
     const activity = store.getActivity(idOrSlug)
     const current = activity ? store.stageShowing(activity.id) : undefined
-    if (current && current.id !== stageId)
+    if (current && current.id !== stageId && current.audience.kind !== "everyone")
       throw new StoreError(
         409,
-        `It is on the stage "${current.name}": clear it there first, or move it from the admin page`,
+        `It is on the stage "${current.name}", for a narrower audience: an admin moves it from there`,
       )
   }
 
@@ -197,14 +204,17 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     })
     .post("/stages/:id/open", async (c) => {
       const { activity } = await parseBody(c, occupantBody)
+      assertKeyMayRun(c, c.req.param("id"))
       return c.json(describeOne(store, store.setStatusOn(c.req.param("id"), "open", activity), false))
     })
     .post("/stages/:id/close", async (c) => {
       const { activity } = await parseBody(c, occupantBody)
+      assertKeyMayRun(c, c.req.param("id"))
       return c.json(describeOne(store, store.setStatusOn(c.req.param("id"), "closed", activity), false))
     })
     .post("/stages/:id/clear", async (c) => {
       const { activity } = await parseBody(c, occupantBody)
+      assertKeyMayRun(c, c.req.param("id"))
       return c.json(describeOne(store, store.clearStageOn(c.req.param("id"), activity), false))
     })
     .get("/activities", (c) => {
