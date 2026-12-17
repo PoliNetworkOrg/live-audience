@@ -153,6 +153,7 @@ function Audience({
     JSON.stringify(parsed.success ? parsed.data.words : entries.map(normalizeWord)) !==
     JSON.stringify(response?.words ?? [])
   const mine = new Set((response?.words ?? []).map(normalizeWord))
+  const shownWords = new Set(live?.words.map((word) => word.text))
 
   const send = async () => {
     if (!open || saving || !parsed.success) return
@@ -202,7 +203,16 @@ function Audience({
       {!open ? (
         response ? (
           <Verdict tone="info" icon="cloud" title="Le tue parole sono nella nuvola">
-            {live ? "Sono quelle in blu." : "Riesci a trovarle sullo schermo?"}
+            {!live ? (
+              "Riesci a trovarle sullo schermo?"
+            ) : response.words.every((word) => shownWords.has(normalizeWord(word))) ? (
+              "Sono quelle in blu."
+            ) : (
+              // The phone shows only the most repeated words: theirs may not be among them.
+              <>
+                Le tue: <b>{response.words.join(", ")}</b>. Cercale sullo schermo grande!
+              </>
+            )}
           </Verdict>
         ) : (
           <Verdict tone="info" icon="lock" title="Risposte chiuse">

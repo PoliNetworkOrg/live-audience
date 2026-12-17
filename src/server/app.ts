@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto"
+import { EventEmitter } from "node:events"
 import { Hono, type MiddlewareHandler } from "hono"
 import { cors } from "hono/cors"
 import { HTTPException } from "hono/http-exception"
@@ -371,6 +372,15 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
   // Public: the sign-in screen is themed too.
   app.get("/api/theme", (c) => c.json(describeTheme(store.getTheme())))
 
+  // Live results for phones (words arriving, people joining the wheel): worked out at most once a
+  // second per activity, however many phones show it, then forwarded to each of them.
+  const phoneResults = new EventEmitter<{ changed: [activityId: string] }>()
+  phoneResults.setMaxListeners(0)
+  const phoneResultsTick = throttleByKey(1000, (activityId) => phoneResults.emit("changed", activityId))
+  store.events.on("results", (activityId) => {
+    if (phoneResults.listenerCount("changed") > 0) phoneResultsTick.call(activityId)
+  })
+
   // Anyone with a PoliNetwork account may play; activities marked members only take Soci alone.
   const audience = new Hono<AppEnv>()
     .use(requireUser(() => true))
@@ -410,10 +420,16 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         // now see it, or no longer. Answers arrive in bursts: coalesced.
         const visibilityChanged = throttleByKey(250, update)
         const onVisibility = () => visibilityChanged.call("")
-        // Live results (words arriving, people joining the wheel): at most about once a second.
-        const resultsChanged = throttleByKey(1000, update)
-        const onResults = (id: string) => {
-          if (shownIds.has(id)) resultsChanged.call("")
+        // Only the results, not the whole view: the phone merges them into what it shows.
+        const onResults = (activityId: string) => {
+          if (!shownIds.has(activityId)) return
+          const activity = store.getActivity(activityId)
+          const stage = store.stageShowing(activityId)
+          if (!activity || !stage) return
+          send("results", {
+            activityId,
+            results: store.getAudienceResults(activity, stage.status === "open"),
+          })
         }
         update()
         const leave = store.join(user.id)
@@ -421,13 +437,12 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         store.events.on("stages", onStage)
         store.events.on("leaderboard", onLeaderboard)
         store.events.on("visibility", onVisibility)
-        store.events.on("results", onResults)
+        phoneResults.on("changed", onResults)
         return () => {
           leave()
           changed.cancel()
           visibilityChanged.cancel()
-          resultsChanged.cancel()
-          store.events.off("results", onResults)
+          phoneResults.off("changed", onResults)
           store.events.off("stage", onStage)
           store.events.off("stages", onStage)
           store.events.off("leaderboard", onLeaderboard)

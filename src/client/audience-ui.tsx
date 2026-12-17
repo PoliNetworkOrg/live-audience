@@ -518,30 +518,30 @@ export function useReducedMotion() {
 const FRESH_DRAW_MS = 15_000
 
 /**
- * Whether the reveal of a draw made at `drawnAt` is still running on this phone: true for `ms`
- * from the moment the phone hears of a fresh draw, false at once for an old one (a reload, a
- * late arrival) or under reduced motion. Decided once per draw, so later updates do not replay it.
+ * Whether the reveal of a draw made at `drawnAt` is still running on this phone, for `ms` from
+ * the moment the phone hears of it. A draw is played out if this page saw the game undecided
+ * before (whatever the phone's clock says), or if it is only seconds old (a reload right after);
+ * an old one (a late arrival) and reduced motion show the outcome at once. Decided during the
+ * render that first carries the draw, so the outcome never flashes before the reveal.
  */
 export function useRevealing(drawnAt: number | undefined, ms: number) {
   const reduced = useReducedMotion()
-  const [revealing, setRevealing] = useState(
-    () => drawnAt !== undefined && !reduced && Date.now() - drawnAt < FRESH_DRAW_MS,
-  )
-  const seen = useRef(drawnAt)
-  useEffect(() => {
-    if (drawnAt === undefined) {
-      seen.current = undefined
-      setRevealing(false)
-      return
-    }
-    if (seen.current !== drawnAt) {
-      seen.current = drawnAt
-      setRevealing(!reduced && Date.now() - drawnAt < FRESH_DRAW_MS)
-    }
-  }, [drawnAt, reduced])
+  const sawUndecided = useRef(drawnAt === undefined)
+  if (drawnAt === undefined) sawUndecided.current = true
+  const fresh = (at: number) => !reduced && (sawUndecided.current || Date.now() - at < FRESH_DRAW_MS)
+  const [state, setState] = useState(() => ({
+    drawnAt,
+    revealing: drawnAt !== undefined && fresh(drawnAt),
+  }))
+  let { revealing } = state
+  if (state.drawnAt !== drawnAt) {
+    // A new draw (or a reset): React re-renders at once with this, before painting.
+    revealing = drawnAt !== undefined && fresh(drawnAt)
+    setState({ drawnAt, revealing })
+  }
   useEffect(() => {
     if (!revealing) return
-    const timer = setTimeout(() => setRevealing(false), ms)
+    const timer = setTimeout(() => setState((current) => ({ ...current, revealing: false })), ms)
     return () => clearTimeout(timer)
   }, [revealing, ms])
   return revealing

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   Hint,
   Question,
   Saved,
   ShownAs,
   SubmitButton,
+  useReducedMotion,
   useRevealing,
   Verdict,
 } from "../../client/audience-ui.tsx"
@@ -43,6 +44,8 @@ function Editor({ config, onChange }: { config: WheelConfig; onChange: (config: 
 
 /** How long the phone's wheel spins before it stops on the winner. */
 const SPIN_MS = 6500
+/** One slow turn of the waiting wheel. */
+const IDLE_TURN_MS = 40_000
 const SEGMENT_COLORS = ["#1156ae", "#51a2ff", "#0069a8", "#74d4ff", "#155dfc", "#00a6f4"]
 /** Light segments take dark text. */
 const LIGHT = new Set(["#51a2ff", "#74d4ff", "#00a6f4"])
@@ -79,23 +82,36 @@ function PhoneWheel({
   // Six turns, then the winner's segment under the pointer; a touch off its centre, as wheels do.
   const jitter = drawnAt === undefined ? 0 : ((drawnAt % 1000) / 1000 - 0.5) * 0.6 * size
   const target = winnerIndex === null ? 0 : 360 * 6 - (winnerIndex + 0.5) * size + jitter
-  const [turned, setTurned] = useState(!spinning)
+  const reduced = useReducedMotion()
+  const wheelRef = useRef<SVGSVGElement>(null)
+  // While people join it turns slowly, written straight to the element: when the draw comes, the
+  // spin carries on from wherever it is, without a jump.
+  const idle = winnerIndex === null && names.length > 0 && !reduced
   useEffect(() => {
-    if (!spinning) {
-      setTurned(true)
-      return
-    }
-    // Paint it still first, then let the transition carry it round.
-    setTurned(false)
+    if (!idle) return
+    let angle = 0
+    let last = performance.now()
+    let frame = requestAnimationFrame(function turn(now) {
+      angle = (angle + ((now - last) * 360) / IDLE_TURN_MS) % 360
+      last = now
+      if (wheelRef.current) wheelRef.current.style.transform = `rotate(${angle}deg)`
+      frame = requestAnimationFrame(turn)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [idle])
+  // A page opened mid-spin has nothing to turn from: one still frame first, then the spin.
+  const [still, setStill] = useState(spinning)
+  useEffect(() => {
+    if (!still) return
     let second = 0
     const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setTurned(true))
+      second = requestAnimationFrame(() => setStill(false))
     })
     return () => {
       cancelAnimationFrame(first)
       cancelAnimationFrame(second)
     }
-  }, [spinning])
+  }, [still])
   const fontSize = segments.length <= 6 ? 11 : segments.length <= 10 ? 9 : 7.5
   const maxChars = segments.length <= 6 ? 14 : 12
   return (
@@ -108,16 +124,22 @@ function PhoneWheel({
       >
         <path d="M2 1h20L12 19z" fill="#ffb900" stroke="white" strokeWidth="2" strokeLinejoin="round" />
       </svg>
-      <div className={cx("rounded-full", winnerIndex === null && names.length > 0 && "animate-wheel-idle")}>
+      <div className="rounded-full">
         <svg
+          ref={wheelRef}
           aria-hidden
           viewBox="-104 -104 208 208"
           className="block w-full drop-shadow-[0_18px_30px_rgb(17_86_174/0.35)]"
-          style={{
-            transform: `rotate(${turned ? target : 0}deg)`,
-            transition:
-              spinning && turned ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.6, 0.08, 1)` : "none",
-          }}
+          // No transform while idle: the loop above owns it then.
+          style={
+            winnerIndex === null
+              ? undefined
+              : {
+                  transform: `rotate(${still ? 0 : target}deg)`,
+                  transition:
+                    spinning && !still ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.6, 0.08, 1)` : "none",
+                }
+          }
         >
           <circle r="103" fill="white" />
           {segments.map((name, index) => {
@@ -251,7 +273,7 @@ function Audience({
       ) : !open ? (
         response ? (
           <Verdict tone="info" icon="eye" title="Sei sulla ruota">
-            Dita incrociate 🤞 Tra poco gira.
+            Dita incrociate 🤞 Guarda lo schermo: tra poco gira.
           </Verdict>
         ) : (
           <Verdict tone="info" icon="hourglass" title="Troppo tardi!">

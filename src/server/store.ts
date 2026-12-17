@@ -638,6 +638,8 @@ export class Store {
     this.takeOffStages([activity.id])
     this.db.prepare("DELETE FROM activities WHERE id = ?").run(activity.id)
     this.clearRound(activity.id)
+    this.audienceResultsCache.delete(`${activity.id}:open`)
+    this.audienceResultsCache.delete(`${activity.id}:closed`)
     this.deleteSecretSantaDraws(activity.id)
     if (activity.presentationId) this.events.emit("leaderboard", activity.presentationId)
     if (wasSource) this.events.emit("stages")
@@ -972,10 +974,15 @@ export class Store {
   }
 
   /** The saved outcome of a lottery, estimate or quiz, if it has been decided. */
-  private getDraw(activity: Activity) {
+  private getDraw(activity: Activity): AnySavedDraw | undefined {
     const prefix =
       activity.type === memoryQuiz.type ? "quiz" : activity.type === wheel.type ? "wheel" : "number"
-    return this.getSetting<AnySavedDraw>(`${prefix}-draw:${activity.id}`)
+    const draw = this.getSetting<AnySavedDraw>(`${prefix}-draw:${activity.id}`)
+    if (activity.type !== wheel.type || !draw?.winnerUserId) return draw
+    // The winner's place in today's list of names: the account is what was drawn, the place
+    // follows it should the list ever change.
+    const index = this.listResponses(activity.id).findIndex(({ userId }) => userId === draw.winnerUserId)
+    return index < 0 ? draw : { ...(draw as SavedDraw<WheelDraw>), index }
   }
 
   /**

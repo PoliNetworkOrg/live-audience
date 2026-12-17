@@ -129,6 +129,18 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
   const [selected, setSelected] = useState<string | null>(null)
   const connected = useEventStream("/api/audience/events", {
     stage: (data: AudienceView) => setView(data),
+    // Live results between stage updates: the word cloud filling up, people joining the wheel.
+    results: ({ activityId, results }: { activityId: string; results: unknown }) =>
+      setView((current) =>
+        current
+          ? {
+              ...current,
+              stages: current.stages.map((item) =>
+                item.activity.id === activityId && !item.locked ? { ...item, results } : item,
+              ),
+            }
+          : current,
+      ),
   })
 
   const items = (view?.stages ?? []).filter((item) => activityUIs[item.activity.type])

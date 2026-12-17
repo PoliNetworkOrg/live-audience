@@ -295,7 +295,7 @@ retries and reloads cannot reroll it; results then carry
 `draw: { winner: { name }, index, drawnAt }`, where `names[index]` is the winner. Slides should
 call the draw and land their own wheel on `index`: every phone spins at the same moment and stops
 on the same name, and the winner's phone says they won. Reopening entries after a draw needs a
-reset, which also forgets the winner. Luck scores no points.
+reset, which also forgets the winner. Luck scores no points. Decks that still pick their own winner keep working, but phones then only show the closed wheel and point to the screen: switch them to the draw so everyone spins together (and never press **Gira la ruota** while such a deck runs, or the two winners differ).
 
 Each type lives in `src/activities/<type>/` and has two halves:
 

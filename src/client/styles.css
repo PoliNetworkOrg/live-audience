@@ -405,11 +405,6 @@
   animation: bubble-rise 1.8s cubic-bezier(0.3, 0.5, 0.5, 1) both;
 }
 
-/* The wheel turning slowly while people join. */
-.animate-wheel-idle {
-  animation: spin 40s linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-confetti,
   .animate-bubble-rise {
@@ -420,7 +415,6 @@
   .animate-float,
   .animate-menu-in,
   .animate-bubble-in,
-  .animate-wheel-idle,
   .pn-bg > *,
   .orbit > .ring {
     animation: none;
