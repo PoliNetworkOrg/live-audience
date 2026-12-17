@@ -507,6 +507,34 @@ describe("archiving", () => {
     store.setPresentationArchived(talk.id, false)
     expect(store.isArchived(store.requireActivity(onStage.id))).toBe(false)
   })
+
+  it("takes no new activities into an archived group, but keeps editing the ones inside", async () => {
+    const old = store.createPresentation({ title: "Old", slug: "old" })
+    const inside = store.createActivity({ type: "poll", title: "In", slug: "in", presentationId: old.id })
+    const outside = store.createActivity({
+      type: "poll",
+      title: "Out",
+      slug: "out",
+      presentationId: groupId(),
+    })
+    store.setPresentationArchived(old.id, true)
+    const created = await admin("/api/admin/activities", {
+      type: "poll",
+      title: "New",
+      slug: "new",
+      presentationId: old.id,
+    })
+    expect(created.status).toBe(409)
+    expect(
+      (await admin(`/api/admin/activities/${outside.id}`, { presentationId: old.id }, "PATCH")).status,
+    ).toBe(409)
+    const renamed = await admin(
+      `/api/admin/activities/${inside.id}`,
+      { title: "Renamed", presentationId: old.id },
+      "PATCH",
+    )
+    expect(renamed.status).toBe(200)
+  })
 })
 
 describe("audience leaderboard visibility", () => {

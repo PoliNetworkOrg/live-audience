@@ -2,11 +2,12 @@ import { useEffect, useState } from "react"
 import { useLocation } from "wouter"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import { ApiError, api, useApi, useEventStream } from "../api.ts"
-import { useT } from "../i18n.tsx"
+import { useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, Card, Field, Input, Select, Tag, Textarea, Toggle } from "../ui.tsx"
 import { type ActivitySummary, GroupSelect, setActivityArchived, useGroups } from "./ActivityList.tsx"
 import { activitiesResetEvent, controlStage, PageHeader, resetActivity, useStage } from "./AdminLayout.tsx"
+import { typeDescription, typeLabel } from "./activity-types.ts"
 
 const SECRET_SANTA = "secret-santa"
 
@@ -30,6 +31,7 @@ interface Activity {
 
 export function ActivityEditor({ id }: { id: string }) {
   const t = useT()
+  const { lang } = useLang()
   const loaded = useApi<Activity>(`/api/admin/activities/${id}`)
   const groups = useGroups()
   const activities = useApi<ActivitySummary[]>("/api/admin/activities")
@@ -38,8 +40,11 @@ export function ActivityEditor({ id }: { id: string }) {
   const [error, setError] = useState<ApiError | null>(null)
   const [, navigate] = useLocation()
 
+  // The draft starts from the saved activity once: reloads (archiving, others' changes) must not
+  // wipe unsaved edits. Saving and "Discard changes" set it explicitly.
   useEffect(() => {
-    if (loaded.data) setDraft(loaded.data)
+    const latest = loaded.data
+    if (latest) setDraft((current) => (current?.id === latest.id ? current : latest))
   }, [loaded.data])
 
   // The home board is not one of the edits: kept apart, so following it never touches the draft.
@@ -106,6 +111,7 @@ export function ActivityEditor({ id }: { id: string }) {
         },
       })
       loaded.setData(updated)
+      setDraft(updated)
       setError(null)
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError(0, String(e)))
@@ -130,7 +136,18 @@ export function ActivityEditor({ id }: { id: string }) {
   const archive = async (value: boolean) => {
     try {
       await setActivityArchived(saved, value)
-      loaded.setData(await api<Activity>(`/api/admin/activities/${id}`))
+      const latest = await api<Activity>(`/api/admin/activities/${id}`)
+      loaded.setData(latest)
+      // Keep the unsaved edits, with the fields archiving changed.
+      setDraft(
+        (current) =>
+          current && {
+            ...current,
+            archivedAt: latest.archivedAt,
+            updatedAt: latest.updatedAt,
+            board: latest.board,
+          },
+      )
       setError(null)
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError(0, String(e)))
@@ -146,7 +163,7 @@ export function ActivityEditor({ id }: { id: string }) {
           <span className="flex flex-wrap items-center gap-3">
             {saved.title}
             <Tag className="font-sans tracking-normal">
-              {activityUIs[saved.type]?.definition.label ?? saved.type}
+              {typeLabel(saved.type, lang, activityUIs[saved.type]?.definition.label)}
             </Tag>
           </span>
         }
@@ -179,7 +196,7 @@ export function ActivityEditor({ id }: { id: string }) {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="space-y-6">
           <div className="grid gap-x-4 gap-y-5 sm:grid-cols-[minmax(0,12rem)_1fr_1fr]">
-            <Field label="Type">
+            <Field label={t({ it: "Tipo", en: "Type" })}>
               <Select
                 value={draft.type}
                 onChange={(type) => {
@@ -199,23 +216,32 @@ export function ActivityEditor({ id }: { id: string }) {
                   ...(activityUIs[saved.type] ? [] : [{ value: saved.type, label: saved.type }]),
                   ...Object.values(activityUIs).map(({ definition }) => ({
                     value: definition.type,
-                    label: definition.label,
-                    description: definition.description,
+                    label: typeLabel(definition.type, lang, definition.label),
+                    description: typeDescription(definition.type, lang, definition.description),
                   })),
                 ]}
               />
             </Field>
-            <Field label="Title (admin only)">
+            <Field label={t({ it: "Titolo (solo per gli admin)", en: "Title (admin only)" })}>
               <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
             </Field>
-            <Field label="Slug" hint="Presentations refer to the activity by this. Changing it breaks them.">
+            <Field
+              label={t({ it: "Codice per le slide", en: "Code for the slides" })}
+              hint={t({
+                it: "Le slide richiamano l'attività con questo codice: se lo cambi, vanno aggiornate.",
+                en: "Slides refer to the activity by this code: change it and they need updating.",
+              })}
+            >
               <Input value={draft.slug} onChange={(e) => setDraft({ ...draft, slug: e.target.value })} />
             </Field>
           </div>
           {!offStage && (
             <Field
-              label="Name shown to the audience"
-              hint="On phones' cards when several activities are open at once. Empty: its question or prompt."
+              label={t({ it: "Nome mostrato al pubblico", en: "Name shown to the audience" })}
+              hint={t({
+                it: "Sui telefoni, quando sono aperte più attività insieme. Vuoto: si usa la domanda.",
+                en: "On phones, when several activities are open at once. Empty: its question is used.",
+              })}
             >
               <Input
                 value={draft.publicName ?? ""}
@@ -242,8 +268,11 @@ export function ActivityEditor({ id }: { id: string }) {
             />
           </Field>
           <Field
-            label="Visible to"
-            hint="Only who signed up to the chosen activity (e.g. a Secret Santa), or has one of the emails below, sees this one. Everybody else, admins included, sees nothing on stage."
+            label={t({ it: "Chi la vede", en: "Visible to" })}
+            hint={t({
+              it: "Solo chi è iscritto all'attività scelta (per esempio un Secret Santa), o ha una delle email qui sotto, la vede. Tutti gli altri, admin compresi, non vedono nulla sul palco.",
+              en: "Only who signed up to the chosen activity (e.g. a Secret Santa), or has one of the emails below, sees this one. Everybody else, admins included, sees nothing on stage.",
+            })}
           >
             <Select
               value={draft.audienceActivityId ?? ""}
@@ -253,25 +282,41 @@ export function ActivityEditor({ id }: { id: string }) {
               options={[
                 {
                   value: "",
-                  label: draft.audienceEmails.length ? "No activity: only the emails below" : "Everyone",
+                  label: draft.audienceEmails.length
+                    ? t({
+                        it: "Nessuna attività: solo le email qui sotto",
+                        en: "No activity: only the emails below",
+                      })
+                    : t({ it: "Tutti", en: "Everyone" }),
                 },
                 // Its source may have been deleted: then nobody sees it until another one is chosen.
                 ...(draft.audienceActivityId &&
                 !activities.data?.some((a) => a.id === draft.audienceActivityId)
-                  ? [{ value: draft.audienceActivityId, label: "A deleted activity: nobody" }]
+                  ? [
+                      {
+                        value: draft.audienceActivityId,
+                        label: t({ it: "Un'attività eliminata: nessuno", en: "A deleted activity: nobody" }),
+                      },
+                    ]
                   : []),
                 ...(activities.data ?? [])
                   // Archived ones stay out of the choice, except the one already chosen.
                   .filter((a) => a.id !== id && (!archivedIds.has(a.id) || a.id === draft.audienceActivityId))
                   // Secret Santas first: their sign-ups are the usual list of people.
                   .sort((a, b) => Number(b.type === SECRET_SANTA) - Number(a.type === SECRET_SANTA))
-                  .map((a) => ({ value: a.id, label: `Participants of "${a.title}"` })),
+                  .map((a) => ({
+                    value: a.id,
+                    label: t({ it: `Iscritti a "${a.title}"`, en: `Participants of "${a.title}"` }),
+                  })),
               ]}
             />
           </Field>
           <Field
-            label="Also visible to these emails"
-            hint="One per line. The email of their PoliNetwork account; capitals and spaces do not matter."
+            label={t({ it: "La vedono anche queste email", en: "Also visible to these emails" })}
+            hint={t({
+              it: "Una per riga. L'email del loro account PoliNetwork; maiuscole e spazi non contano.",
+              en: "One per line. The email of their PoliNetwork account; capitals and spaces do not matter.",
+            })}
           >
             <EmailList
               value={draft.audienceEmails}
@@ -280,15 +325,21 @@ export function ActivityEditor({ id }: { id: string }) {
           </Field>
           <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
             <Toggle
-              label="Soci only"
-              hint="Off: anyone signed in with a PoliNetwork account can answer. On: only Soci."
+              label={t({ it: "Solo Soci", en: "Soci only" })}
+              hint={t({
+                it: "Spento: risponde chiunque abbia un account PoliNetwork. Acceso: solo i Soci.",
+                en: "Off: anyone signed in with a PoliNetwork account can answer. On: only Soci.",
+              })}
               checked={draft.membersOnly}
               onChange={(membersOnly) => setDraft({ ...draft, membersOnly })}
             />
             {!neverScores && (
               <Toggle
-                label="Counts towards the leaderboard"
-                hint="Off: the game still scores and shows points on phones, but they stay off the leaderboard."
+                label={t({ it: "Conta per la classifica", en: "Counts towards the leaderboard" })}
+                hint={t({
+                  it: "Spento: il gioco dà comunque punti sui telefoni, ma restano fuori dalla classifica.",
+                  en: "Off: the game still scores and shows points on phones, but they stay off the leaderboard.",
+                })}
                 checked={draft.countsToLeaderboard}
                 onChange={(countsToLeaderboard) => setDraft({ ...draft, countsToLeaderboard })}
               />
@@ -296,24 +347,31 @@ export function ActivityEditor({ id }: { id: string }) {
           </div>
           {draft.type !== saved.type && (
             <p className="rounded-xl bg-amber-400/15 px-3 py-2 text-sm text-amber-800">
-              Changing the type starts from fresh settings. It needs the activity off stage and without
-              answers.
+              {t({
+                it: "Cambiando tipo si riparte da impostazioni nuove. Serve l'attività fuori dal palco e senza risposte.",
+                en: "Changing the type starts from fresh settings. It needs the activity off stage and without answers.",
+              })}
             </p>
           )}
           <hr className="border-t border-slate-200/80" />
           {ui ? (
             <ui.Editor config={draft.config} onChange={(config) => setDraft({ ...draft, config })} />
           ) : (
-            <p className="text-sm text-rose-600">Unknown activity type "{draft.type}".</p>
+            <p className="text-sm text-rose-600">
+              {t({
+                it: `Tipo di attività sconosciuto: "${draft.type}".`,
+                en: `Unknown activity type "${draft.type}".`,
+              })}
+            </p>
           )}
           {error && <ErrorBox error={error} />}
           <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200/80 pt-5">
             <Button variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
-              {saving ? "Saving…" : "Save"}
+              {saving ? t({ it: "Salvataggio…", en: "Saving…" }) : t({ it: "Salva", en: "Save" })}
             </Button>
             {dirty && (
               <Button variant="ghost" onClick={() => setDraft(loaded.data ?? null)}>
-                Discard changes
+                {t({ it: "Annulla modifiche", en: "Discard changes" })}
               </Button>
             )}
             {saved.archivedAt === null && (
@@ -333,7 +391,7 @@ export function ActivityEditor({ id }: { id: string }) {
               className={saved.archivedAt === null ? "" : "ml-auto"}
               onClick={() => void remove()}
             >
-              <Icon name="trash" /> Delete
+              <Icon name="trash" /> {t({ it: "Elimina", en: "Delete" })}
             </Button>
           </div>
         </Card>
@@ -368,11 +426,7 @@ function EmailList({ value, onChange }: { value: string[]; onChange: (emails: st
           onChange(parseEmails(event.target.value))
         }}
       />
-      {count > 0 && (
-        <p className="text-xs text-slate-500">
-          {count} {count === 1 ? "email" : "emails"}
-        </p>
-      )}
+      {count > 0 && <p className="text-xs text-slate-500">{count} email</p>}
     </div>
   )
 }
@@ -419,6 +473,7 @@ function HomeButtons({
   board: Activity["board"]
   onChange: (board: Activity["board"]) => void
 }) {
+  const t = useT()
   const stage = useStage()
   const [error, setError] = useState<string | null>(null)
   const onStage = stage?.activity?.id === activityId
@@ -443,26 +498,33 @@ function HomeButtons({
       {error && <span className="text-sm text-rose-600">{error}</span>}
       {board ? (
         <>
-          <Tag tone={board.status === "open" ? "live" : "warn"}>on home · {board.status}</Tag>
+          <Tag tone={board.status === "open" ? "live" : "warn"}>
+            {board.status === "open"
+              ? t({ it: "in home · aperta", en: "on home · open" })
+              : t({ it: "in home · chiusa", en: "on home · closed" })}
+          </Tag>
           {board.status === "open" ? (
             <Button onClick={() => void set("closed")}>
-              <Icon name="lock" /> Close on home
+              <Icon name="lock" /> {t({ it: "Chiudi in home", en: "Close on home" })}
             </Button>
           ) : (
             <Button variant="success" onClick={() => void set("open")}>
-              <Icon name="play" /> Open on home
+              <Icon name="play" /> {t({ it: "Apri in home", en: "Open on home" })}
             </Button>
           )}
           <Button variant="ghost" onClick={() => void set(null)}>
-            Take off home
+            {t({ it: "Togli dalla home", en: "Take off home" })}
           </Button>
         </>
       ) : (
         <Button
           onClick={() => void set("open")}
-          title="Open it on phones alongside the stage, until you take it off"
+          title={t({
+            it: "La apre sui telefoni accanto al palco, finché non la togli",
+            en: "Open it on phones alongside the stage, until you take it off",
+          })}
         >
-          <Icon name="layers" /> Open on home
+          <Icon name="layers" /> {t({ it: "Apri in home", en: "Open on home" })}
         </Button>
       )}
     </>
@@ -470,23 +532,28 @@ function HomeButtons({
 }
 
 function StageButtons({ activityId }: { activityId: string }) {
+  const t = useT()
   const stage = useStage()
   const onStage = stage?.activity?.id === activityId
   if (onStage) {
     return (
       <>
-        <Tag tone={stage?.status === "open" ? "live" : "warn"}>on stage · {stage?.status}</Tag>
+        <Tag tone={stage?.status === "open" ? "live" : "warn"}>
+          {stage?.status === "open"
+            ? t({ it: "sul palco · aperta", en: "on stage · open" })
+            : t({ it: "sul palco · chiusa", en: "on stage · closed" })}
+        </Tag>
         {stage?.status === "open" ? (
           <Button onClick={() => void controlStage("close")}>
-            <Icon name="lock" /> Close answers
+            <Icon name="lock" /> {t({ it: "Chiudi risposte", en: "Close answers" })}
           </Button>
         ) : (
           <Button variant="success" onClick={() => void controlStage("open")}>
-            <Icon name="play" /> Open answers
+            <Icon name="play" /> {t({ it: "Apri risposte", en: "Open answers" })}
           </Button>
         )}
         <Button variant="ghost" onClick={() => void controlStage("clear")}>
-          Take off stage
+          {t({ it: "Togli dal palco", en: "Take off stage" })}
         </Button>
       </>
     )
@@ -494,10 +561,10 @@ function StageButtons({ activityId }: { activityId: string }) {
   return (
     <>
       <Button onClick={() => void controlStage({ activity: activityId, status: "closed" })}>
-        Show (closed)
+        {t({ it: "Mostra (chiusa)", en: "Show (closed)" })}
       </Button>
       <Button variant="success" onClick={() => void controlStage({ activity: activityId, status: "open" })}>
-        <Icon name="play" /> Put on stage & open
+        <Icon name="play" /> {t({ it: "Sul palco e apri", en: "Put on stage & open" })}
       </Button>
     </>
   )
@@ -508,6 +575,7 @@ function ResultsPanel({ activity }: { activity: Activity }) {
   useEventStream(`/api/admin/events?activity=${encodeURIComponent(activity.id)}`, {
     results: (data: { results: unknown }) => setResults(data),
   })
+  const t = useT()
   const ui = activityUIs[activity.type]
 
   const [drawError, setDrawError] = useState<string | null>(null)
@@ -528,9 +596,9 @@ function ResultsPanel({ activity }: { activity: Activity }) {
   return (
     <Card className="space-y-5 self-start">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="kicker">Live results</h2>
+        <h2 className="kicker">{t({ it: "Risultati in diretta", en: "Live results" })}</h2>
         <Button variant="ghost" onClick={() => void reset()}>
-          <Icon name="rotate-ccw" /> Reset answers
+          <Icon name="rotate-ccw" /> {t({ it: "Azzera risposte", en: "Reset answers" })}
         </Button>
       </div>
       {drawLabel && !decided && (

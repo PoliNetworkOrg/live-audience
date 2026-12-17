@@ -111,6 +111,7 @@ export function ActivityRows({
   types,
   onReset,
   empty,
+  readOnly = false,
 }: {
   activities: ActivitySummary[]
   types: ActivityType[]
@@ -118,6 +119,8 @@ export function ActivityRows({
   onReset: () => void
   /** What to say when there is nothing to list. */
   empty?: string
+  /** No buttons: the activities of an archived group cannot be used until it is restored. */
+  readOnly?: boolean
 }) {
   const t = useT()
   const { lang } = useLang()
@@ -177,53 +180,55 @@ export function ActivityRows({
                 {answerCount(a.answers) && <span>· {answerCount(a.answers)}</span>}
               </div>
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-1.5">
-              {onStage && (
-                <Tag tone={stage?.status === "open" ? "live" : "warn"} className="mr-auto sm:mr-0">
-                  {t({ it: "sul palco", en: "on stage" })} ·{" "}
-                  {stage?.status === "open"
-                    ? t({ it: "aperta", en: "open" })
-                    : t({ it: "chiusa", en: "closed" })}
-                </Tag>
-              )}
-              <Button
-                variant="ghost"
-                className="px-2.5"
-                title={t({ it: "Azzera risposte", en: "Reset answers" })}
-                aria-label={t({
-                  it: `Azzera le risposte di ${a.title}`,
-                  en: `Reset the answers of ${a.title}`,
-                })}
-                onClick={async () => {
-                  if (await resetActivity(a)) onReset()
-                }}
-              >
-                <Icon name="rotate-ccw" />
-              </Button>
-              <Button
-                variant="ghost"
-                className="px-2.5"
-                title={t({ it: "Archivia: la nasconde dalle liste", en: "Archive: hides it from lists" })}
-                aria-label={t({ it: `Archivia ${a.title}`, en: `Archive ${a.title}` })}
-                onClick={() => void act(() => setActivityArchived(a, true))}
-              >
-                <Icon name="archive" />
-              </Button>
-              {/* Secret Santa runs off stage, from the home page. */}
-              {a.type !== "secret-santa" && (
+            {!readOnly && (
+              <div className="flex shrink-0 items-center justify-end gap-1.5">
+                {onStage && (
+                  <Tag tone={stage?.status === "open" ? "live" : "warn"} className="mr-auto sm:mr-0">
+                    {t({ it: "sul palco", en: "on stage" })} ·{" "}
+                    {stage?.status === "open"
+                      ? t({ it: "aperta", en: "open" })
+                      : t({ it: "chiusa", en: "closed" })}
+                  </Tag>
+                )}
                 <Button
-                  variant={onStage ? "secondary" : "success"}
-                  disabled={onStage && stage?.status === "open"}
-                  onClick={() => void act(() => controlStage({ activity: a.id, status: "open" }))}
-                  title={t({
-                    it: "Mette l'attività sul palco con le risposte aperte",
-                    en: "Puts the activity on stage with answers open",
+                  variant="ghost"
+                  className="px-2.5"
+                  title={t({ it: "Azzera risposte", en: "Reset answers" })}
+                  aria-label={t({
+                    it: `Azzera le risposte di ${a.title}`,
+                    en: `Reset the answers of ${a.title}`,
                   })}
+                  onClick={async () => {
+                    if (await resetActivity(a)) onReset()
+                  }}
                 >
-                  <Icon name="play" /> {t({ it: "Apri", en: "Open" })}
+                  <Icon name="rotate-ccw" />
                 </Button>
-              )}
-            </div>
+                <Button
+                  variant="ghost"
+                  className="px-2.5"
+                  title={t({ it: "Archivia: la nasconde dalle liste", en: "Archive: hides it from lists" })}
+                  aria-label={t({ it: `Archivia ${a.title}`, en: `Archive ${a.title}` })}
+                  onClick={() => void act(() => setActivityArchived(a, true))}
+                >
+                  <Icon name="archive" />
+                </Button>
+                {/* Secret Santa runs off stage, from the home page. */}
+                {a.type !== "secret-santa" && (
+                  <Button
+                    variant={onStage ? "secondary" : "success"}
+                    disabled={onStage && stage?.status === "open"}
+                    onClick={() => void act(() => controlStage({ activity: a.id, status: "open" }))}
+                    title={t({
+                      it: "Mette l'attività sul palco con le risposte aperte",
+                      en: "Puts the activity on stage with answers open",
+                    })}
+                  >
+                    <Icon name="play" /> {t({ it: "Apri", en: "Open" })}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         )
       })}

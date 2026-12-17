@@ -22,14 +22,13 @@ group named "Generale". A group with activities cannot be deleted: archive it in
 **Archiving** a group or an activity (Admin; `POST /api/admin/presentations/:id/archive` or
 `/api/admin/activities/:id/archive` with `{ archived }`) hides it from lists and pickers and takes
 it off the stage and the home board; it cannot go back there until restored from Admin → Archivio.
-Answers and points are kept.
+Answers and points are kept. An archived Secret Santa is paused: off the home page, no sign-ups,
+and its draws, deadlines and emails wait until it is restored.
 
-
-A **presentation** groups the activities of one talk (Admin → Presentations). Games score
-points, and the points of a presentation's activities add up to its leaderboard. Putting one
-of its activities on stage makes it the running presentation; it stays running when the stage
+Games score points, and the points of a group's activities add up to its leaderboard. Putting
+an activity of a presentation group on stage makes it the running presentation; it stays running when the stage
 is cleared, until another one starts or it is ended (Admin, or `POST /api/v1/stage/presentation`).
-While one runs, enable **Mostra leaderboard** in the admin stage bar to show its top 3 and each person’s place between activities. This switch starts off, persists across restarts and updates connected phones immediately; it only controls visibility, so scores and presentation results keep working while hidden.
+While one runs, enable **Mostra classifica** in the admin stage bar to show its top 3 and each person’s place between activities. This switch starts off, persists across restarts and updates connected phones immediately; it only controls visibility, so scores and presentation results keep working while hidden.
 
 Points are decided when a game is (its draw or reveal), saved, and deleted with its answers:
 up to 1000 per activity, times the answer's accuracy, losing up to half of that over the first

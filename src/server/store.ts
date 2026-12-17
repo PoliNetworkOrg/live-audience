@@ -393,7 +393,7 @@ export class Store {
       type: input.type,
       title: input.title,
       config: definition.defaultConfig(),
-      presentationId: input.presentationId ? this.requirePresentation(input.presentationId).id : null,
+      presentationId: input.presentationId ? this.requireOpenGroup(input.presentationId).id : null,
       membersOnly: input.membersOnly ?? false,
       audienceActivityId: this.audienceSource(id, input.audienceActivityId),
       audienceEmails: normalizeEmails(input.audienceEmails ?? []),
@@ -483,7 +483,9 @@ export class Store {
     const presentationId =
       patch.presentationId === undefined
         ? activity.presentationId
-        : patch.presentationId && this.requirePresentation(patch.presentationId).id
+        : patch.presentationId === activity.presentationId
+          ? activity.presentationId
+          : patch.presentationId && this.requireOpenGroup(patch.presentationId).id
     const updated: Activity = {
       ...activity,
       type,
@@ -543,6 +545,14 @@ export class Store {
     if (activity.archivedAt !== null) return true
     const group = activity.presentationId ? this.getPresentation(activity.presentationId) : undefined
     return Boolean(group?.archivedAt)
+  }
+
+  /** A group activities may join: an archived one would hide them while on stage or on the board. */
+  private requireOpenGroup(idOrSlug: string): Presentation {
+    const group = this.requirePresentation(idOrSlug)
+    if (group.archivedAt !== null)
+      throw new StoreError(409, `"${group.title}" is archived: restore it before adding activities to it`)
+    return group
   }
 
   private assertNotArchived(activity: Activity) {
@@ -1113,14 +1123,22 @@ export class Store {
 
   // ---- secret santa ----------------------------------------------------------------------
 
+  /**
+   * Secret Santas that are not archived. Archiving one pauses it: it leaves the home page, takes no
+   * sign-ups, and its draws, deadlines and emails wait until it is restored.
+   */
+  private runningSecretSantas(): Activity[] {
+    return this.listActivities().filter(
+      (activity) => activity.type === secretSanta.type && !this.isArchived(activity),
+    )
+  }
+
   /** Every visible Secret Santa, as `userId` sees it. */
   listSecretSantas(userId: string): SecretSantaView[] {
-    return this.listActivities()
-      .filter((activity) => activity.type === secretSanta.type)
-      .flatMap((activity) => {
-        const config = secretSanta.configSchema.parse(activity.config)
-        return config.visible ? [this.secretSantaView(activity, config, userId)] : []
-      })
+    return this.runningSecretSantas().flatMap((activity) => {
+      const config = secretSanta.configSchema.parse(activity.config)
+      return config.visible ? [this.secretSantaView(activity, config, userId)] : []
+    })
   }
 
   /** Signs `user` up, or updates what they wrote. New people only until the draw. */
@@ -1791,7 +1809,8 @@ export class Store {
 
   private requireVisibleSecretSanta(idOrSlug: string) {
     const found = this.requireSecretSanta(idOrSlug)
-    if (!found.config.visible) throw new StoreError(404, `No activity "${idOrSlug}"`)
+    if (!found.config.visible || this.isArchived(found.activity))
+      throw new StoreError(404, `No activity "${idOrSlug}"`)
     return found
   }
 
@@ -1950,8 +1969,8 @@ export class Store {
   /** Runs the gift draws whose time has come. Returns the ids of the activities it drew. */
   runSecretSantaSchedule(now = Date.now()): string[] {
     const drawn: string[] = []
-    for (const activity of this.listActivities()) {
-      if (activity.type !== secretSanta.type || this.getSetting(`santa-draw:${activity.id}`)) continue
+    for (const activity of this.runningSecretSantas()) {
+      if (this.getSetting(`santa-draw:${activity.id}`)) continue
       const config = secretSanta.configSchema.safeParse(activity.config)
       if (!config.success || !drawDueAt(config.data, now)) continue
       if (this.listResponses(activity.id).length < 2) continue
@@ -1964,8 +1983,7 @@ export class Store {
   /** Releases due drafts that still have time before the confirmation reminder. */
   releaseDueSecretSantaDraws(now = Date.now()): string[] {
     const released: string[] = []
-    for (const activity of this.listActivities()) {
-      if (activity.type !== secretSanta.type) continue
+    for (const activity of this.runningSecretSantas()) {
       const draw = this.getSetting<SecretSantaDraw>(`santa-draw:${activity.id}`)
       const config = secretSanta.configSchema.safeParse(activity.config)
       if (!draw?.held || !config.success || !revealDueAt(config.data, now)) continue
@@ -1979,8 +1997,7 @@ export class Store {
 
   /** Queues the final reminder, then atomically removes non-confirmed participants at midnight. */
   runSecretSantaConfirmationSchedule(now = Date.now()) {
-    for (const activity of this.listActivities()) {
-      if (activity.type !== secretSanta.type) continue
+    for (const activity of this.runningSecretSantas()) {
       const config = secretSanta.configSchema.parse(activity.config)
       const draw = this.getSetting<SecretSantaDraw>(`santa-draw:${activity.id}`)
       const closesAt = confirmationClosesAt(config.confirmationDueAt)
@@ -2010,8 +2027,7 @@ export class Store {
 
   pendingSecretSantaStatusMails(now = Date.now()): SecretSantaStatusMail[] {
     const mails: SecretSantaStatusMail[] = []
-    for (const activity of this.listActivities()) {
-      if (activity.type !== secretSanta.type) continue
+    for (const activity of this.runningSecretSantas()) {
       const config = secretSanta.configSchema.parse(activity.config)
       const confirmed = this.getSetting<Record<string, number>>(`santa-confirmed:${activity.id}`) ?? {}
       const warnings = this.getSetting<Record<string, SantaWarning>>(`santa-warnings:${activity.id}`) ?? {}
@@ -2077,8 +2093,7 @@ export class Store {
   /** Draw emails still to send: one per participant with an address and a match, once each. */
   pendingSecretSantaMails(): SecretSantaMail[] {
     const mails: SecretSantaMail[] = []
-    for (const activity of this.listActivities()) {
-      if (activity.type !== secretSanta.type) continue
+    for (const activity of this.runningSecretSantas()) {
       const draw = this.getSetting<SecretSantaDraw>(`santa-draw:${activity.id}`)
       if (!draw || draw.held) continue
       const config = secretSanta.configSchema.parse(activity.config)
@@ -2104,8 +2119,7 @@ export class Store {
   /** "Your person withdrew, you have a new one" emails still to send. */
   pendingSecretSantaReassignMails(): SecretSantaReassignMail[] {
     const mails: SecretSantaReassignMail[] = []
-    for (const activity of this.listActivities()) {
-      if (activity.type !== secretSanta.type) continue
+    for (const activity of this.runningSecretSantas()) {
       const draw = this.getSetting<SecretSantaDraw>(`santa-draw:${activity.id}`)
       const notices = this.getSetting<SecretSantaReassignNotice[]>(`santa-reassign:${activity.id}`) ?? []
       if (!draw || !notices.length) continue

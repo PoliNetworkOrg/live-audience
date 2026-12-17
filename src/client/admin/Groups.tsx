@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useLocation } from "wouter"
 import { api, useApi } from "../api.ts"
 import { Rank } from "../audience-ui.tsx"
@@ -257,8 +257,12 @@ export function GroupPage({ id }: { id: string }) {
   const [resets, setResets] = useState(0)
   const { reload } = loaded
 
+  // Filled once: later reloads (archiving, resets from the list below) must not wipe unsaved edits.
+  const filled = useRef(false)
   useEffect(() => {
-    if (loaded.data) setDraft({ title: loaded.data.title, slug: loaded.data.slug, mode: loaded.data.mode })
+    if (!loaded.data || filled.current) return
+    filled.current = true
+    setDraft({ title: loaded.data.title, slug: loaded.data.slug, mode: loaded.data.mode })
   }, [loaded.data])
   // Archived or restored from elsewhere (another tab, the archive page).
   useEffect(() => {
@@ -285,9 +289,17 @@ export function GroupPage({ id }: { id: string }) {
     }
   }
   const save = () =>
-    run(async () =>
-      loaded.setData(await api(`/api/admin/presentations/${id}`, { method: "PATCH", body: draft })),
-    )
+    run(async () => {
+      const updated = await api<GroupSummary & { archivedAt: number | null }>(
+        `/api/admin/presentations/${id}`,
+        {
+          method: "PATCH",
+          body: draft,
+        },
+      )
+      loaded.setData(updated)
+      setDraft({ title: updated.title, slug: updated.slug, mode: updated.mode })
+    })
   const remove = () =>
     run(async () => {
       if (!confirm(t({ it: `Eliminare "${group.title}"?`, en: `Delete "${group.title}"?` }))) return
@@ -373,6 +385,7 @@ export function GroupPage({ id }: { id: string }) {
             <ActivityRows
               activities={inUse}
               types={types.data ?? []}
+              readOnly={archived}
               empty={t({
                 it: "Nessuna attività: creane una qui sotto.",
                 en: "No activities: create one below.",
@@ -382,7 +395,7 @@ export function GroupPage({ id }: { id: string }) {
                 activities.reload()
               }}
             />
-            {archivedActivities > 0 && (
+            {archivedActivities > 0 && !archived && (
               <Link
                 href="/archive"
                 className="inline-flex items-center gap-1.5 px-1 text-sm text-pn hover:underline"
@@ -560,7 +573,9 @@ export function ArchivePage() {
                 </Link>
                 <span className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <GroupModeTag mode={group.mode} />
-                  {t({ it: `${count(group.id)} attività`, en: `${count(group.id)} activities` })}
+                  {count(group.id) === 1
+                    ? t({ it: "1 attività", en: "1 activity" })
+                    : t({ it: `${count(group.id)} attività`, en: `${count(group.id)} activities` })}
                 </span>
               </span>
               <Button onClick={() => void restore(`/api/admin/presentations/${group.id}/archive`)}>

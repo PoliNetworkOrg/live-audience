@@ -324,6 +324,12 @@ describe("secret santa", () => {
     store.resetPresentation(presentation.id)
     expect(store.listResponses(santa.id)).toHaveLength(2)
     expect(store.listSecretSantas("a")[0]).toMatchObject({ drawn: true, participants: 2 })
+    // Archiving the group pauses it: off the home page, no sign-ups, until it is restored.
+    store.setPresentationArchived(presentation.id, true)
+    expect(store.listSecretSantas("a")).toEqual([])
+    expect(() => store.joinSecretSanta(santa.id, people.c as SessionUser, entry("c"))).toThrow(/No activity/)
+    store.setPresentationArchived(presentation.id, false)
+    expect(store.listSecretSantas("a")).toHaveLength(1)
   })
 
   it("shows each person only their own match and keeps pairings out of the API key", async () => {
