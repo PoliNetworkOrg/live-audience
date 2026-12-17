@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation } from "wouter"
-import { api, useApi, useEventStream } from "../api.ts"
+import { api, useApi } from "../api.ts"
 import { Rank } from "../audience-ui.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, Card, Field, Input, Tag } from "../ui.tsx"
@@ -14,7 +14,13 @@ import {
   slugify,
   useActivities,
 } from "./ActivityList.tsx"
-import { controlPresentation, PageHeader, resetPresentation, useStage } from "./AdminLayout.tsx"
+import {
+  controlPresentation,
+  leaderboardEvent,
+  PageHeader,
+  resetPresentation,
+  useStage,
+} from "./AdminLayout.tsx"
 
 interface Leaderboard {
   leaderboard: { rank: number; name: string; points: number }[]
@@ -74,7 +80,7 @@ export function PresentationList() {
         </form>
         {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
       </Card>
-      <Card className="divide-y-[1.5px] divide-white p-0">
+      <Card flush className="divide-y divide-slate-200/80">
         {presentations.data?.length === 0 && (
           <p className="px-6 py-5 text-sm text-slate-500">No presentations yet.</p>
         )}
@@ -86,7 +92,7 @@ export function PresentationList() {
             // The whole row leads to the presentation (the link stretches over it), but for its buttons.
             <div
               key={p.id}
-              className="group relative flex items-center gap-4 px-6 py-4 transition first:rounded-t-[20px] last:rounded-b-[20px] hover:bg-white/60"
+              className="group relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 transition sm:px-6 first:rounded-t-[20px] last:rounded-b-[20px] hover:bg-white/60"
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <Link
@@ -186,8 +192,8 @@ export function PresentationPage({ id }: { id: string }) {
         )}
       </PageHeader>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
-        <div className="space-y-8">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-8">
           <section className="space-y-4">
             <h2 className="px-1 font-headline text-lg text-slate-800">Activities</h2>
             <ActivityRows
@@ -216,7 +222,7 @@ export function PresentationPage({ id }: { id: string }) {
               </Field>
             </div>
             {error && <p className="text-sm text-rose-600">{error}</p>}
-            <div className="flex flex-wrap gap-2.5 border-t-[1.5px] border-white pt-5">
+            <div className="flex flex-wrap gap-2.5 border-t border-slate-200/80 pt-5">
               <Button variant="primary" disabled={!dirty} onClick={() => void save()}>
                 Save
               </Button>
@@ -238,11 +244,15 @@ export function PresentationPage({ id }: { id: string }) {
 function LeaderboardPanel({ presentation }: { presentation: PresentationSummary }) {
   const board = useApi<Leaderboard>(`/api/admin/presentations/${presentation.id}/leaderboard`)
   // Live while it is the running presentation; otherwise points only change through this page.
-  useEventStream("/api/admin/events", {
-    leaderboard: (data: Leaderboard & { id: string }) => {
-      if (data.id === presentation.id) board.setData(data)
-    },
-  })
+  const { setData } = board
+  useEffect(() => {
+    const follow = (event: Event) => {
+      const data = (event as CustomEvent<Leaderboard & { id: string }>).detail
+      if (data.id === presentation.id) setData(data)
+    }
+    window.addEventListener(leaderboardEvent, follow)
+    return () => window.removeEventListener(leaderboardEvent, follow)
+  }, [presentation.id, setData])
   const entries = board.data?.leaderboard ?? []
   return (
     <Card className="space-y-5 self-start">
@@ -255,7 +265,7 @@ function LeaderboardPanel({ presentation }: { presentation: PresentationSummary 
       {entries.length === 0 ? (
         <p className="text-sm text-slate-500">No points yet.</p>
       ) : (
-        <ol className="max-h-[28rem] divide-y-[1.5px] divide-white overflow-auto text-sm">
+        <ol className="max-h-[28rem] divide-y divide-slate-200/80 overflow-auto text-sm">
           {entries.map((entry, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
             <li key={index} className="flex items-center gap-3.5 py-2.5 first:pt-0 last:pb-0">
@@ -268,7 +278,7 @@ function LeaderboardPanel({ presentation }: { presentation: PresentationSummary 
           ))}
         </ol>
       )}
-      <p className="border-t-[1.5px] border-white pt-4 text-xs text-slate-500">
+      <p className="border-t border-slate-200/80 pt-4 text-xs text-slate-500">
         API: <code className="break-all">GET /api/v1/presentations/{presentation.slug}/leaderboard</code>
       </p>
     </Card>

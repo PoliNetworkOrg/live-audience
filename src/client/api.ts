@@ -39,7 +39,8 @@ export function useApi<T>(path: string | null) {
     }
   }, [path, tick])
   const reload = useCallback(() => setTick((t) => t + 1), [])
-  return { ...state, reload, setData: (data: T) => setState({ data, loading: false }) }
+  const setData = useCallback((data: T) => setState({ data, loading: false }), [])
+  return { ...state, reload, setData }
 }
 
 /**

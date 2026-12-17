@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { ApiError, api, useApi, useEventStream } from "../../client/api.ts"
-import { Button, Card, Field, Input, Textarea } from "../../client/ui.tsx"
+import { Button, Card, cx, Field, fieldClass, Input, Textarea } from "../../client/ui.tsx"
 import { confirmationClosesAt, type SecretSantaConfig, type SecretSantaEntry } from "./definition.ts"
 
 interface Participant {
@@ -330,7 +330,7 @@ export function SecretSantaAdmin({ activityId, config }: { activityId: string; c
         <Field label="Mostra">
           <select
             aria-label="Filtra partecipanti"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-blue-500"
+            className={cx(fieldClass, "text-base sm:text-sm")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           >
@@ -1096,7 +1096,7 @@ function ReadmitEditor({
             <select
               required
               disabled={saving}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-blue-500"
+              className={cx(fieldClass, "text-base sm:text-sm")}
               value={giverId}
               onChange={(e) => setGiverId(e.target.value)}
             >

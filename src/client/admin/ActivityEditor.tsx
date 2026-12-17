@@ -125,7 +125,7 @@ export function ActivityEditor({ id }: { id: string }) {
         {!offStage && <StageButtons activityId={id} />}
       </PageHeader>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="space-y-6">
           <div className="grid gap-x-4 gap-y-5 sm:grid-cols-[minmax(0,12rem)_1fr_1fr]">
             <Field label="Type">
@@ -242,14 +242,14 @@ export function ActivityEditor({ id }: { id: string }) {
               answers.
             </p>
           )}
-          <hr className="border-t-[1.5px] border-white" />
+          <hr className="border-t border-slate-200/80" />
           {ui ? (
             <ui.Editor config={draft.config} onChange={(config) => setDraft({ ...draft, config })} />
           ) : (
             <p className="text-sm text-rose-600">Unknown activity type "{draft.type}".</p>
           )}
           {error && <ErrorBox error={error} />}
-          <div className="flex items-center gap-2.5 border-t-[1.5px] border-white pt-5">
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200/80 pt-5">
             <Button variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
               {saving ? "Saving…" : "Save"}
             </Button>
@@ -263,7 +263,7 @@ export function ActivityEditor({ id }: { id: string }) {
             </Button>
           </div>
         </Card>
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {/* Results of the old type do not fit the new one's preview. */}
           <ResultsPanel key={saved.type} activity={saved} />
           {SavedAdmin && saved.type !== SECRET_SANTA && <SavedAdmin activityId={id} config={saved.config} />}
@@ -453,7 +453,7 @@ function ResultsPanel({ activity }: { activity: Activity }) {
 
   return (
     <Card className="space-y-5 self-start">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="kicker">Live results</h2>
         <Button variant="ghost" onClick={() => void reset()}>
           <Icon name="rotate-ccw" /> Reset answers
@@ -473,7 +473,7 @@ function ResultsPanel({ activity }: { activity: Activity }) {
             {JSON.stringify(results.results, null, 2)}
           </pre>
         ))}
-      <p className="border-t-[1.5px] border-white pt-4 text-xs text-slate-500">
+      <p className="border-t border-slate-200/80 pt-4 text-xs text-slate-500">
         API: <code className="break-all">GET /api/v1/activities/{activity.slug}/results</code>
       </p>
     </Card>

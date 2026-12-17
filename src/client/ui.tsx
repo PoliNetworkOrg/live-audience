@@ -50,8 +50,9 @@ export function Button({
   )
 }
 
-const fieldClass =
-  "w-full rounded-xl border-[1.5px] border-white bg-white/75 px-3 py-2 text-sm text-slate-900 shadow-[inset_0_1px_2px_rgb(17_86_174/0.08)] outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-400/20"
+/** Inputs, textareas and selects: a white field with a visible border, also on the white cards. */
+export const fieldClass =
+  "w-full min-w-0 rounded-xl border-[1.5px] border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-[inset_0_1px_2px_rgb(17_86_174/0.06)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-400 focus:ring-4 focus:ring-blue-400/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cx(fieldClass, className)} {...props} />
@@ -301,8 +302,20 @@ export function Toggle({
   )
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx("glass-solid p-6", className)}>{children}</div>
+/**
+ * A frosted card. `flush` drops the padding, for lists whose rows bring their own: two padding
+ * classes on one element would fight, and the winner depends on the order of the generated CSS.
+ */
+export function Card({
+  className,
+  flush = false,
+  children,
+}: {
+  className?: string
+  flush?: boolean
+  children: ReactNode
+}) {
+  return <div className={cx("glass-solid min-w-0", !flush && "p-5 sm:p-6", className)}>{children}</div>
 }
 
 /** A small rounded tag: what an activity is, whether it is on stage… */
