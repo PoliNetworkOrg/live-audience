@@ -7,10 +7,14 @@ import {
   ShownAs,
   SubmitButton,
   useOneOf,
+  useRevealing,
+  useSawUndecided,
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
+import { MAGIC_MS, MagicReveal, RevealField } from "../../client/reveals.tsx"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
+import { type Reveal, revealFor } from "../reveal.ts"
 import { defineActivityUI } from "../ui-types.ts"
 import {
   type NumberEstimateConfig,
@@ -68,6 +72,7 @@ function Editor({
           en: "Closest guess wins. If several people are equally close, one winner is drawn at random among them.",
         })}
       </p>
+      <RevealField value={config.reveal} onChange={(reveal) => onChange({ ...config, reveal })} />
     </div>
   )
 }
@@ -87,6 +92,7 @@ function Audience({
   open: boolean
   submit: (response: NumberEstimateResponse) => Promise<void>
 }) {
+  const sawUndecided = useSawUndecided(outcome !== null)
   const [number, setNumber] = useState(response ? String(response.number) : "")
   const [saving, setSaving] = useState(false)
   useEffect(() => {
@@ -137,7 +143,12 @@ function Audience({
         </Hint>
       )}
       {outcome ? (
-        <EstimateVerdict {...outcome} mine={response?.number} />
+        <EstimateReveal
+          {...outcome}
+          mine={response?.number}
+          reveal={config.reveal}
+          sawUndecided={sawUndecided}
+        />
       ) : !open ? (
         response ? (
           <Verdict tone="info" icon="hourglass" title="Stime bloccate">
@@ -158,6 +169,24 @@ function Audience({
 }
 
 const format = (number: number) => number.toLocaleString("it")
+
+/** The drum roll first, if the reveal just happened; then the verdict. */
+function EstimateReveal({
+  reveal,
+  sawUndecided,
+  ...props
+}: Parameters<typeof EstimateVerdict>[0] & { reveal?: Reveal; sawUndecided: boolean }) {
+  const revealing = useRevealing(props.draw.drawnAt, MAGIC_MS, sawUndecided)
+  return revealing ? (
+    <MagicReveal
+      key={props.draw.drawnAt}
+      kind={revealFor(reveal, props.draw.drawnAt)}
+      value={format(props.draw.number)}
+    />
+  ) : (
+    <EstimateVerdict {...props} />
+  )
+}
 
 function EstimateVerdict({
   draw,

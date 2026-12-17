@@ -2,7 +2,7 @@
 
 Live audience interaction (polls, word clouds, a prize wheel, a number lottery and memory quizzes) for PoliNetwork presentations.
 
-- **Audience page** (`/`): people sign in with their PoliNetwork account and see whatever is on the stages they are in, usually nothing. When an admin or the slides put an activity on a stage it appears there, live. Everyone in the stage's audience can see it; only Soci see and answer activities marked **Soci only**. Someone in several audiences sees the highest stage's activity, and the others as chips under it ("Also for you"), named by their **Name shown to the audience** or else their question or prompt; something new on the highest stage comes back to the front. Every activity fits one phone screen: once answers close the verdict comes first, and the right answer and the person's own one wait behind "Show" buttons.
+- **Audience page** (`/`): people sign in with their PoliNetwork account and see whatever is on the stages they are in, usually nothing. When an admin or the slides put an activity on a stage it appears there, live. Everyone in the stage's audience can see it; only Soci see and answer activities marked **Soci only**. Someone in several audiences sees the highest stage's activity, and the others as chips under it ("Also for you"), named by their **Name shown to the audience** or else their question or prompt; something new on the highest stage comes back to the front. Every activity fits one phone screen: once answers close the verdict comes first, and the right answer and the person's own one wait behind "Show" buttons. Phones animate the results too: the word cloud fills up with everyone's words as bubbles, the wheel turns with the latest names and spins to the server's winner, drawn numbers and a quiz's answer come out of a bag (a marble), a deck (a magic card) or a potion (a cloud), as picked in the activity's form, the leaderboard between games rises as a podium with the points counting up, sending a vote drops a ballot into a box and a price a coin into a piggy bank, joining the wheel flies the name onto it, the waiting screen sends out signal waves and the members-only padlock clicks now and then, and the bars of a poll or a purchase interest grow once answers close (never before: they would sway the answers). What a phone gets of the results is chosen by each type's `audienceResults` and refreshed at most about once a second. Every animation follows the theme picked in Settings. Each theme is one file in `src/client/themes/` (see `types.ts`): its page scene, its colours, its symbol (on the wheel's pin and hub, the sparkles, the confetti, the card backs…), the picture of the waiting screen, the hat the piggy bank wears, and whether words hang as pills. The drawings themselves (bag, flask, cards, ballot box, piggy bank, locked present, crown) are shared, in `art.tsx`, and painted with the theme's colours. A theme without a file looks like the default. **Admin → menu → Animation preview** plays all of them with made-up data, in every theme, without putting anything on stage.
 - **Stages** (Admin → Palchi): each stage shows one activity at a time to its own audience: **everyone**, **Soci only**, or **chosen people** (the participants of an activity, typically a Secret Santa, and/or a list of emails). An email counts only when the IdP marks it verified (`email_verified`), case-insensitive; participants see the stage as soon as they sign up or answer, and deleting the activity leaves only the emails. Stages are in priority order (up/down arrows; new ones go on top). The **main stage** is for everyone, cannot be deleted and is the one the slides and `/api/v1/stage` drive. An activity is on one stage at a time: putting it on another moves it. Draws and reveals work on any stage and close it there. An activity that had a **Visible to** before stages keeps it: wherever it goes, only those people see it (Admin shows it, and can remove it); only a Secret Santa takes a new one. Soci-only activities show people who are not Soci only that something is there, never what it asks.
 - **Admin page** (`/admin`): groups first, then their activities; put them on stage by hand, preview results and leaderboards, archive what is finished, manage the API key. Reserved to an IdP permission.
 - **Settings** (Admin → Impostazioni): the audience **theme** for everyone (`GET /api/theme` gives `{ theme, christmas }`; admins `PUT /api/admin/theme` with `{ theme }`, or the older `{ christmas }`). Themes are listed in `src/shared/themes.ts`; those not drawn yet show as coming soon and cannot be picked. Also the admin's **language**: Italian by default, English on request, remembered per browser. The audience page has no switch and speaks Italian (activity types' names come from `src/client/admin/activity-types.ts`; the server's error messages stay in English for the API key, and phones show their own Italian wording by status).
@@ -203,7 +203,7 @@ Plain HTTP: `Authorization: Bearer <key>` (or `?key=`, which `EventSource` needs
 | `GET /api/v1/activities` | Every activity with its config, `membersOnly`, `restricted`, `audienceActivity` (slug of the activity whose participants see it), `audienceEmailCount` (how many listed emails see it too; the emails never leave; these three are a Secret Santa's), `publicName`, `stage` (`{ id, name, status }` or null), `countsToLeaderboard` and how many answered it |
 | `GET /api/v1/activities/:slug/results` | `{ id, slug, type, title, results }` |
 | `POST /api/v1/activities/:slug/reset` | Delete all answers |
-| `POST /api/v1/activities/:slug/draw` | Draw a lottery, reveal a real number or a quiz; outcome, winner and points persist |
+| `POST /api/v1/activities/:slug/draw` | Draw a lottery, spin the wheel, reveal a real number or a quiz; outcome, winner and points persist |
 | `GET /api/v1/audience` | `{ connected, answered, activity }`: people with the audience page open (several tabs count once), and answers to the activity on stage (`activity` is its slug, null with nothing on stage) |
 | `GET /api/v1/presentations` | Every presentation |
 | `GET /api/v1/presentations/:slug/leaderboard` | `{ id, slug, title, leaderboard: [{ rank, name, points }] }`, best first, ties share a rank |
@@ -289,9 +289,13 @@ is rejected until reset. `LiveAudience.draw(slug)` wraps the draw endpoint.
 Its config is `{ prompt }`, its response is `{}` (joining is the whole answer), and its results
 are `{ prompt, totalParticipants, names: string[] }` with the account names of everyone who
 joined; account ids are not exported. Two people with the same name retain two separate chances.
-Use the existing audience response, stage, reset and results/SSE endpoints. Close entries
-before reading the final names and spinning, so late entries cannot change the draw.
-The slide draws the winner; the API does not persist winners or remove them automatically.
+`names` are in the order people joined. **The server spins it**: `POST /api/v1/activities/:slug/draw`
+(or the admin's **Gira la ruota**) closes entries, picks the winner at random and saves it, so
+retries and reloads cannot reroll it; results then carry
+`draw: { winner: { name }, index, drawnAt }`, where `names[index]` is the winner. Slides should
+call the draw and land their own wheel on `index`: every phone spins at the same moment and stops
+on the same name, and the winner's phone says they won. Reopening entries after a draw needs a
+reset, which also forgets the winner. Luck scores no points. Decks that still pick their own winner keep working, but phones then only show the closed wheel and point to the screen: switch them to the draw so everyone spins together (and never press **Gira la ruota** while such a deck runs, or the two winners differ).
 
 Each type lives in `src/activities/<type>/` and has two halves:
 
@@ -307,6 +311,7 @@ Each type lives in `src/activities/<type>/` and has two halves:
      responseSchema: (config) => …, // zod: one person's answer, checked against the config
      aggregate: (config, responses) => …, // results for presentations; avoid personal data
      audienceConfig: (config) => …, // optional: hide parts of the config from the audience
+     audienceResults: (results, { open }) => …, // optional: the live results phones animate (small!)
      drawLabel: "Reveal the answer", // optional: types decided by the draw endpoint
    })
    ```
@@ -317,8 +322,9 @@ Each type lives in `src/activities/<type>/` and has two halves:
    export const wordCloudUI = defineActivityUI({
      definition: wordCloud,
      Editor,    // ({ config, onChange }) for the admin page
-     Audience,  // ({ config, me, outcome, response, open, submit }) for phones; me.name comes
-                // from the IdP, outcome says who won once a draw is decided
+     Audience,  // ({ config, me, outcome, response, open, submit, live }) for phones; me.name
+                // comes from the IdP, outcome says who won once a draw is decided, live is
+                // what audienceResults shares
      Results,   // optional preview on the admin page (JSON otherwise)
      Admin,     // optional extra admin controls (Secret Santa's operations panel)
    })

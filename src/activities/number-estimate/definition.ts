@@ -1,10 +1,12 @@
 import { z } from "zod"
 import type { NumberLotteryEntry, NumberLotteryResponse } from "../number-lottery/definition.ts"
+import { revealSchema } from "../reveal.ts"
 import { defineActivity } from "../types.ts"
 
 const configSchema = z.object({
   prompt: z.string().trim().min(1).max(300),
   target: z.number().int().min(0).max(1_000_000),
+  reveal: revealSchema,
 })
 export type NumberEstimateConfig = z.infer<typeof configSchema>
 export type NumberEstimateResponse = NumberLotteryResponse
@@ -40,7 +42,7 @@ export const numberEstimate = defineActivity<
     z.object({
       number: z.number().int().min(0).max(1_000_000),
     }),
-  audienceConfig: (config) => ({ prompt: config.prompt }),
+  audienceConfig: (config) => ({ prompt: config.prompt, reveal: config.reveal }),
   aggregate: (config, responses) => ({
     prompt: config.prompt,
     totalParticipants: responses.length,

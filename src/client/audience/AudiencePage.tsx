@@ -1,14 +1,16 @@
 import { type ReactNode, useEffect, useRef, useState } from "react"
-import { StringLights, WinterBackdrop } from "../../activities/secret-santa/decorations.tsx"
 import { SecretSantaTeasers, useSecretSantas } from "../../activities/secret-santa/ui.tsx"
 import { activityUIs } from "../../activities/ui-registry.ts"
+import type { ThemeId } from "../../shared/themes.ts"
 import { typeLabel } from "../admin/activity-types.ts"
 import { ApiError, api, loginUrl, logout, type Me, useEventStream, useMe } from "../api.ts"
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, MyPlace } from "../audience-ui.tsx"
 import { Backdrop, Orbit, Wordmark } from "../brand.tsx"
 import { Icon } from "../icons.tsx"
+import { AudienceTheme, lookOf } from "../themes/index.ts"
 import { cx } from "../ui.tsx"
 import { activityName, type ShownActivity } from "./shown.ts"
+import { LockedArt, WaitingArt } from "./waiting.tsx"
 
 /** What is on one of the stages this person sees. */
 interface StageItem extends ShownActivity {
@@ -30,17 +32,18 @@ interface AudienceView {
 const THEME_RECHECK_MS = 60_000
 
 /**
- * Whether the admins picked the Christmas theme (Admin → Impostazioni; see `src/shared/themes.ts`).
+ * The theme the admins picked (Admin → Impostazioni; see `src/shared/themes.ts`).
  * Asked on load and every minute, so phones that stay open follow the switch without a reload.
- * Christmas is the only theme drawn so far: others will read `theme` from the same answer.
+ * Each theme's scene, colours and pictures are in `src/client/themes/` (themes not drawn yet
+ * look like the default).
  */
-function useChristmas() {
-  const [christmas, setChristmas] = useState(false)
+function useTheme() {
+  const [theme, setTheme] = useState<ThemeId>("default")
   useEffect(() => {
     let cancelled = false
     const check = () => {
-      api<{ christmas: boolean }>("/api/theme")
-        .then((theme) => !cancelled && setChristmas(theme.christmas))
+      api<{ theme: ThemeId }>("/api/theme")
+        .then((answer) => !cancelled && setTheme(answer.theme))
         // Offline or restarting: keep the current look and ask again next time.
         .catch(() => {})
     }
@@ -51,84 +54,85 @@ function useChristmas() {
       clearInterval(timer)
     }
   }, [])
-  return christmas
-}
-
-/**
- * Christmas mode's backdrop, in place of the usual shapes: the winter sky of the Secret Santa page
- * with its garland, snow, hills and sleigh. Fixed behind everything, never scrolls nor takes taps;
- * under reduced motion the snow and sleigh are gone and the rest holds still (see styles.css).
- */
-function ChristmasScene() {
-  return (
-    <WinterBackdrop>
-      {/* Only where the screen is tall enough to give the garland its own strip above the header. */}
-      <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] hidden tall:block">
-        <StringLights />
-      </div>
-    </WinterBackdrop>
-  )
+  return theme
 }
 
 export function AudiencePage() {
   const me = useMe()
   const user = me.data?.user
-  const christmas = useChristmas()
+  const theme = useTheme()
+  const look = lookOf(theme)
+  const { Scene } = look
+  const carded = look.cards
 
   let content: ReactNode
   if (me.loading && !me.data) content = <Spinner />
   else if (!user) content = <SignIn />
-  else content = <SignedIn me={user} christmas={christmas} />
+  else content = <SignedIn me={user} carded={carded} />
 
   return (
-    <div className="relative flex min-h-dvh flex-col text-slate-950">
-      {christmas ? <ChristmasScene /> : <Backdrop />}
-      <header
-        className={cx(
-          "relative z-10 flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 tall:pb-3 sm:px-5",
-          christmas
-            ? "tall:pt-[calc(env(safe-area-inset-top)+2.5rem)]"
-            : "tall:pt-[max(1.25rem,env(safe-area-inset-top))]",
-        )}
-      >
-        {/* On the narrowest phones "Live" makes room for the menu. */}
-        <Wordmark suffix="Live" className="shrink-0 max-[22.5rem]:[&>.kicker]:hidden" />
-        {user && <UserMenu user={user} />}
-      </header>
-      <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {/* Signed-in content has separate cards; sign-in keeps its own frosted backdrop. */}
-        <div className="relative">
-          {christmas && !user && (
-            <div
-              aria-hidden
-              className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-white/80 shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-sm"
-            />
+    <AudienceTheme.Provider value={theme}>
+      <div className="relative flex min-h-dvh flex-col text-slate-950">
+        {Scene ? <Scene /> : <Backdrop />}
+        <header
+          className={cx(
+            "relative z-10 flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 tall:pb-3 sm:px-5",
+            look.strip
+              ? "tall:pt-[calc(env(safe-area-inset-top)+2.5rem)]"
+              : "tall:pt-[max(1.25rem,env(safe-area-inset-top))]",
           )}
-          {content}
-        </div>
-      </main>
-    </div>
+        >
+          {/* On the narrowest phones "Live" makes room for the menu. */}
+          <Wordmark suffix="Live" className="shrink-0 max-[22.5rem]:[&>.kicker]:hidden" />
+          {user && <UserMenu user={user} />}
+        </header>
+        <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          {/* Signed-in content has separate cards; sign-in keeps its own frosted backdrop. */}
+          <div className="relative">
+            {carded && !user && (
+              <div
+                aria-hidden
+                className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-white/80 shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-sm"
+              />
+            )}
+            {content}
+          </div>
+        </main>
+      </div>
+    </AudienceTheme.Provider>
   )
 }
 
 /** Secret Santa keeps its full invitation above the activities, including while answering. */
-function SignedIn({ me, christmas }: { me: Me; christmas: boolean }) {
+function SignedIn({ me, carded }: { me: Me; carded: boolean }) {
   const santas = useSecretSantas()
   const santa = Boolean(santas?.length)
   return (
     <div className="space-y-6 tall:space-y-8">
       {santas && santa && <SecretSantaTeasers santas={santas} />}
-      <Live me={me} santa={santa} christmas={christmas} />
+      <Live me={me} santa={santa} carded={carded} />
     </div>
   )
 }
 
-function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolean; christmas?: boolean }) {
+function Live({ me, santa = false, carded = false }: { me: Me; santa?: boolean; carded?: boolean }) {
   const [view, setView] = useState<AudienceView | null>(null)
   // The stage picked from the "Anche per te" row; the first one otherwise.
   const [selected, setSelected] = useState<string | null>(null)
   const connected = useEventStream("/api/audience/events", {
     stage: (data: AudienceView) => setView(data),
+    // Live results between stage updates: the word cloud filling up, people joining the wheel.
+    results: ({ activityId, results }: { activityId: string; results: unknown }) =>
+      setView((current) =>
+        current
+          ? {
+              ...current,
+              stages: current.stages.map((item) =>
+                item.activity.id === activityId && !item.locked ? { ...item, results } : item,
+              ),
+            }
+          : current,
+      ),
   })
 
   const items = (view?.stages ?? []).filter((item) => activityUIs[item.activity.type])
@@ -147,7 +151,7 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
   const leaderboard = view.leaderboard
   const others = items.filter((item) => item !== shown)
   const row = others.length > 0 && (
-    <AlsoForYou items={others} christmas={christmas} onPick={(item) => setSelected(item.stage)} />
+    <AlsoForYou items={others} carded={carded} onPick={(item) => setSelected(item.stage)} />
   )
 
   if (shown && !shown.locked) {
@@ -159,7 +163,7 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
           shown={shown}
           connected={connected}
           leaderboard={leaderboard}
-          christmas={christmas}
+          carded={carded}
           onSaved={setView}
         />
         {row}
@@ -174,7 +178,7 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
           key={shown.activity.id}
           className={cx(
             "space-y-10",
-            christmas &&
+            carded &&
               "rounded-[24px] border border-white bg-white/90 p-6 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
           )}
         >
@@ -197,17 +201,11 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
     <div
       className={cx(
         "space-y-10",
-        christmas &&
+        carded &&
           "rounded-[24px] border border-white bg-white/90 p-6 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
       )}
     >
-      <Centered
-        emblem
-        kicker={leaderboard ? "Tra un gioco e l'altro" : "Ci sei"}
-        title={leaderboard ? "Riprendi fiato" : "Per ora niente a cui rispondere"}
-        text="Tieni aperta questa pagina: le domande compaiono qui appena vengono poste."
-        footer={<ConnectionDot connected={connected} />}
-      />
+      <Waiting between={Boolean(leaderboard)} footer={<ConnectionDot connected={connected} />} />
       {leaderboard && <Leaderboard board={leaderboard} />}
     </div>
   )
@@ -216,11 +214,11 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
 /** The other stages this person sees, one tap away: small chips, never a wall of cards. */
 function AlsoForYou({
   items,
-  christmas,
+  carded,
   onPick,
 }: {
   items: StageItem[]
-  christmas: boolean
+  carded: boolean
   onPick: (item: StageItem) => void
 }) {
   return (
@@ -228,7 +226,7 @@ function AlsoForYou({
       aria-label="Anche per te"
       className={cx(
         "flex flex-wrap items-center gap-2",
-        christmas && "rounded-[20px] border border-white bg-white/85 px-4 py-3",
+        carded && "rounded-[20px] border border-white bg-white/85 px-4 py-3",
       )}
     >
       <span className="kicker mr-1">Anche per te</span>
@@ -260,14 +258,14 @@ export function ActivityView({
   shown,
   connected,
   leaderboard,
-  christmas,
+  carded,
   onSaved,
 }: {
   me: Me
   shown: ShownActivity
   connected: boolean
   leaderboard: LeaderboardView | null
-  christmas: boolean
+  carded: boolean
   onSaved: (view: AudienceView) => void
 }) {
   const [error, setError] = useState<string | null>(null)
@@ -292,14 +290,14 @@ export function ActivityView({
       aria-label={typeLabel(shown.activity.type, "it", "Attività")}
       className={cx(
         "animate-pop-in space-y-4",
-        christmas &&
+        carded &&
           "rounded-[24px] border-[1.5px] border-white bg-white/90 p-5 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)] backdrop-blur-sm sm:p-6",
       )}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          {christmas && <span className="kicker">{typeLabel(shown.activity.type, "it", "Attività")}</span>}
-          <StatusPill open={open} christmas={christmas} />
+          {carded && <span className="kicker">{typeLabel(shown.activity.type, "it", "Attività")}</span>}
+          <StatusPill open={open} carded={carded} />
         </div>
         <ConnectionDot connected={connected} />
       </div>
@@ -311,6 +309,7 @@ export function ActivityView({
           response={shown.myResponse}
           open={open}
           submit={submit}
+          live={shown.results ?? null}
         />
       </CountsToLeaderboard.Provider>
       {/* Once answers are locked the activity itself explains why (too slow, closed…). */}
@@ -362,11 +361,24 @@ function SignIn() {
   )
 }
 
-/** What people who are not Soci see while a members-only activity is on stage. */
-function SociOnly() {
+/** Nothing to answer: between games (when the leaderboard shows) or before the first. */
+export function Waiting({ between, footer }: { between: boolean; footer?: ReactNode }) {
   return (
     <Centered
-      icon="lock"
+      art={<WaitingArt />}
+      kicker={between ? "Tra un gioco e l'altro" : "Ci sei"}
+      title={between ? "Riprendi fiato" : "Per ora niente a cui rispondere"}
+      text="Tieni aperta questa pagina: le domande compaiono qui appena vengono poste."
+      footer={footer}
+    />
+  )
+}
+
+/** What people who are not Soci see while a members-only activity is on stage. */
+export function SociOnly() {
+  return (
+    <Centered
+      art={<LockedArt />}
       kicker="Solo Soci"
       title="Questa è per i Soci"
       text="A questa possono rispondere solo i Soci di PoliNetwork. Tieni aperta la pagina: il prossimo gioco potrebbe essere aperto a tutti. Se sei Socio, esci e rientra."
@@ -421,7 +433,7 @@ function UserMenu({ user }: { user: Me }) {
 
 function Centered({
   emblem,
-  icon,
+  art,
   kicker,
   title,
   text,
@@ -429,7 +441,8 @@ function Centered({
 }: {
   /** The logo in its glass rings, for the screens people look at the longest. */
   emblem?: boolean
-  icon?: "lock"
+  /** A picture in place of the emblem. */
+  art?: ReactNode
   kicker: string
   title: ReactNode
   text: string
@@ -438,11 +451,7 @@ function Centered({
   return (
     <div className="animate-pop-in text-center">
       {emblem && <Orbit className="mx-auto mb-10 w-52" />}
-      {icon && (
-        <div className="glass mx-auto mb-6 flex size-16 items-center justify-center rounded-full! text-3xl text-sky-700">
-          <Icon name={icon} />
-        </div>
-      )}
+      {art}
       <p className="kicker mb-3">{kicker}</p>
       <h1 className="font-display text-[2.375rem] leading-[1.08] font-medium tracking-tight text-balance text-slate-800">
         {title}
@@ -454,13 +463,13 @@ function Centered({
   )
 }
 
-function StatusPill({ open, christmas }: { open: boolean; christmas: boolean }) {
+function StatusPill({ open, carded }: { open: boolean; carded: boolean }) {
   return (
     <span
       className={cx(
         "inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold tracking-[0.12em] uppercase",
         open
-          ? christmas
+          ? carded
             ? "bg-sky-100 text-pn"
             : "bg-emerald-600 text-white"
           : "bg-white/70 text-slate-600 ring-[1.5px] ring-slate-300 ring-inset",
@@ -471,15 +480,15 @@ function StatusPill({ open, christmas }: { open: boolean; christmas: boolean }) 
           <span
             className={cx(
               "absolute inset-0 motion-safe:animate-ping rounded-full",
-              christmas ? "bg-pn/30" : "bg-white/80",
+              carded ? "bg-pn/30" : "bg-white/80",
             )}
           />
-          <span className={cx("relative size-2 rounded-full", christmas ? "bg-pn" : "bg-white")} />
+          <span className={cx("relative size-2 rounded-full", carded ? "bg-pn" : "bg-white")} />
         </span>
       ) : (
         <Icon name="lock" className="size-3.5" />
       )}
-      {open ? (christmas ? "Aperta" : "Live") : "Chiusa"}
+      {open ? (carded ? "Aperta" : "Live") : "Chiusa"}
     </span>
   )
 }

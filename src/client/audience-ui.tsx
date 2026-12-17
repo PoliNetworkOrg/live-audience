@@ -7,10 +7,13 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react"
 import { Icon, type IconName } from "./icons.tsx"
+import { Crown, Motif } from "./themes/art.tsx"
+import { useLook } from "./themes/index.ts"
 import { cx } from "./ui.tsx"
 
 /**
@@ -370,10 +373,10 @@ export function Verdict({
   )
 }
 
-// The palette of the slides: blues, sky, a touch of emerald and amber.
-const confettiColors = ["#1156ae", "#51a2ff", "#74d4ff", "#0069a8", "#00d492", "#ffb900", "#ffffff"]
-
+/** A burst of confetti in the theme's colours; some pieces are the theme's symbol. */
 function Confetti() {
+  const look = useLook()
+  const confettiColors = look.confetti
   const [pieces] = useState(() =>
     Array.from({ length: 80 }, (_, index) => ({
       id: index,
@@ -382,31 +385,40 @@ function Confetti() {
       duration: 2.4 + Math.random() * 1.8,
       drift: (Math.random() - 0.5) * 160,
       spin: (Math.random() - 0.5) * 1440,
-      color: confettiColors[index % confettiColors.length],
+      color: confettiColors[index % confettiColors.length] as string,
       round: index % 3 === 0,
+      motif: index % 4 === 1,
     })),
   )
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-      {pieces.map((piece) => (
-        <span
-          key={piece.id}
-          className={cx(
-            "animate-confetti absolute -top-4 block h-3 w-2 rounded-[2px] shadow-sm",
-            piece.round && "size-2.5 rounded-full",
-          )}
-          style={
-            {
-              left: `${piece.left}%`,
-              backgroundColor: piece.color,
-              animationDelay: `${piece.delay}s`,
-              animationDuration: `${piece.duration}s`,
-              "--drift": `${piece.drift}px`,
-              "--spin": `${piece.spin}deg`,
-            } as CSSProperties
-          }
-        />
-      ))}
+      {pieces.map((piece) => {
+        const motion = {
+          left: `${piece.left}%`,
+          animationDelay: `${piece.delay}s`,
+          animationDuration: `${piece.duration}s`,
+          "--drift": `${piece.drift}px`,
+          "--spin": `${piece.spin}deg`,
+        } as CSSProperties
+        return piece.motif ? (
+          <Motif
+            key={piece.id}
+            look={look}
+            color={piece.color}
+            className="animate-confetti absolute -top-4 block size-4 drop-shadow-sm"
+            style={motion}
+          />
+        ) : (
+          <span
+            key={piece.id}
+            className={cx(
+              "animate-confetti absolute -top-4 block h-3 w-2 rounded-[2px] shadow-sm",
+              piece.round && "size-2.5 rounded-full",
+            )}
+            style={{ ...motion, backgroundColor: piece.color }}
+          />
+        )
+      })}
     </div>
   )
 }
@@ -447,7 +459,7 @@ export function Rank({ rank }: { rank: number }) {
   )
 }
 
-/** The current presentation's top 3 and the viewer's own place. */
+/** The current presentation's top 3, on a podium, and the viewer's own place. */
 export function Leaderboard({ board }: { board: LeaderboardView }) {
   return (
     <div className="glass animate-pop-in space-y-5 p-6 text-left">
@@ -458,26 +470,117 @@ export function Leaderboard({ board }: { board: LeaderboardView }) {
       {board.top.length === 0 ? (
         <p className="text-sm text-slate-600">Ancora nessun punto: il primo gioco sta per iniziare.</p>
       ) : (
-        <ol className="divide-y-[1.5px] divide-white/85">
-          {board.top.map((entry, index) => (
-            <li
-              // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
-              key={index}
-              style={{ animationDelay: `${index * 80}ms` }}
-              className="animate-pop-in flex items-center gap-3.5 py-3 first:pt-0 last:pb-0"
-            >
-              <Rank rank={entry.rank} />
-              <span className="min-w-0 flex-1 truncate font-headline text-slate-800">{entry.name}</span>
-              <span className="font-display text-lg font-medium text-pn tabular-nums">
-                {entry.points.toLocaleString("it")}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <Podium top={board.top.slice(0, 3)} />
       )}
       <MyPlace board={board} className="border-t-[1.5px] border-white/85 pt-5" />
     </div>
   )
+}
+
+/** Step heights in px, first to third place, and when each one rises: third first, the winner last. */
+const STEPS = [
+  { height: 88, delay: 500 },
+  { height: 64, delay: 250 },
+  { height: 48, delay: 0 },
+] as const
+
+/**
+ * Second, first and third side by side. The steps rise one after the other, the points count up
+ * and the first place gets a crown. Points that change later count from
+ * their old value; nothing moves under reduced motion.
+ */
+function Podium({ top }: { top: LeaderboardView["top"] }) {
+  const look = useLook()
+  const places = [0, 1, 2].filter((place) => place < top.length)
+  return (
+    <ol className="flex items-end justify-center gap-2 pt-2">
+      {places.map((place) => {
+        const entry = top[place] as LeaderboardView["top"][number]
+        const step = STEPS[place] as (typeof STEPS)[number]
+        const colours = look.podium[place] as (typeof look.podium)[number]
+        return (
+          <li
+            key={place}
+            // The list stays in reading order (first place first); `order` puts first in the middle.
+            style={{ order: place === 0 ? 1 : place === 1 ? 0 : 2 }}
+            className="flex w-[30%] max-w-28 min-w-0 flex-col items-center"
+            value={entry.rank}
+          >
+            {place === 0 && (
+              <Crown
+                look={look}
+                className="animate-crown-drop mb-1 w-9 drop-shadow-[0_3px_3px_rgb(0_0_0/0.2)]"
+                style={{ animationDelay: `${step.delay + 450}ms` }}
+              />
+            )}
+            <span
+              key={entry.name}
+              style={{ animationDelay: `${step.delay + 300}ms` }}
+              className="animate-pop-in w-full truncate text-center font-headline text-sm text-slate-800"
+              title={entry.name}
+            >
+              {entry.name}
+            </span>
+            <span
+              style={{ animationDelay: `${step.delay + 300}ms`, color: look.colors.ink }}
+              className="animate-pop-in mb-1.5 font-display text-base font-medium tabular-nums"
+            >
+              <CountUp value={entry.points} delay={step.delay + 300} />
+            </span>
+            <div
+              aria-hidden
+              style={{ height: step.height, background: colours.fill, animationDelay: `${step.delay}ms` }}
+              className="animate-podium-rise relative flex w-full items-start justify-center overflow-hidden rounded-t-xl pt-3 shadow-[0_10px_20px_-12px_rgb(15_23_42/0.5)]"
+            >
+              {/* Light from the left, a bevelled top edge; snow on it when the theme has some. */}
+              <span className="absolute inset-0 bg-[linear-gradient(90deg,rgb(255_255_255/0.22),transparent_45%,rgb(0_0_0/0.14))]" />
+              <span className="absolute inset-x-0 top-0 h-1.5 bg-white/40" />
+              {look.snowy && (
+                <span className="absolute inset-x-0 -top-0.5 h-2.5 rounded-b-[50%] bg-white shadow-[0_2px_3px_rgb(0_0_0/0.12)]" />
+              )}
+              <span
+                className="relative grid size-9 place-items-center rounded-full font-display text-xl font-semibold ring-2 ring-white/60"
+                style={{ color: colours.text, background: "rgb(255 255 255 / 0.16)" }}
+              >
+                {entry.rank}
+              </span>
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/**
+ * A number that counts up to `value`: from zero when it first appears, from the old value when it
+ * changes. The page's first render (and the server's) already says the final number.
+ */
+export function CountUp({ value, delay = 0, ms = 1100 }: { value: number; delay?: number; ms?: number }) {
+  const reduced = useReducedMotion()
+  const [shown, setShown] = useState(value)
+  // What is on screen now, so a change mid-count carries on from there.
+  const current = useRef(0)
+  useLayoutEffect(() => {
+    const start = current.current
+    if (reduced || start === value) {
+      current.current = value
+      setShown(value)
+      return
+    }
+    setShown(start)
+    let frame = 0
+    const begin = performance.now() + delay
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - begin) / ms))
+      current.current = Math.round(start + (value - start) * (1 - (1 - t) ** 3))
+      setShown(current.current)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value, delay, ms, reduced])
+  return <>{shown.toLocaleString("it")}</>
 }
 
 /** One line: where the viewer stands. */
@@ -496,5 +599,93 @@ export function MyPlace({ board, className }: { board: LeaderboardView; classNam
         "Gioca alla prossima partita per entrare in classifica."
       )}
     </p>
+  )
+}
+
+/** Whether the person asked their system for less motion: then results show at once, still. */
+export function useReducedMotion() {
+  const [reduced, setReduced] = useState(
+    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  )
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return
+    const query = matchMedia("(prefers-reduced-motion: reduce)")
+    const change = () => setReduced(query.matches)
+    query.addEventListener("change", change)
+    return () => query.removeEventListener("change", change)
+  }, [])
+  return reduced
+}
+
+/** A draw this recent is played out (the wheel spins, the number rolls); an older one just shows. */
+const FRESH_DRAW_MS = 15_000
+
+/**
+ * Whether this activity has been seen undecided on this page: call it where the activity is always
+ * mounted, and pass the answer to `useRevealing` in the part that appears with the outcome.
+ */
+export function useSawUndecided(decided: boolean) {
+  const saw = useRef(false)
+  if (!decided) saw.current = true
+  return saw.current
+}
+
+/**
+ * Whether the reveal of a draw made at `drawnAt` is still running on this phone, for `ms` from
+ * the moment the phone hears of it. A draw is played out if this page saw the game undecided
+ * before (`sawUndecided`, or `drawnAt` undefined earlier; whatever the phone's clock says), or if
+ * it is only seconds old (a reload right after); an old one (a late arrival) and reduced motion
+ * show the outcome at once. Decided during the render that first carries the draw, so the outcome
+ * never flashes before the reveal.
+ */
+export function useRevealing(drawnAt: number | undefined, ms: number, sawUndecided = false) {
+  const reduced = useReducedMotion()
+  const saw = useRef(drawnAt === undefined)
+  if (drawnAt === undefined || sawUndecided) saw.current = true
+  const fresh = (at: number) => !reduced && (saw.current || Date.now() - at < FRESH_DRAW_MS)
+  const [state, setState] = useState(() => ({
+    drawnAt,
+    revealing: drawnAt !== undefined && fresh(drawnAt),
+  }))
+  let { revealing } = state
+  if (state.drawnAt !== drawnAt || (revealing && reduced)) {
+    // A new draw (or a reset): React re-renders at once with this, before painting. Asking for
+    // less motion mid-reveal ends it for good.
+    revealing = state.drawnAt !== drawnAt && drawnAt !== undefined && fresh(drawnAt)
+    setState({ drawnAt, revealing })
+  }
+  // Each draw's timer ends that draw only: a new one while still revealing (a reset missed while
+  // offline) gets its full time.
+  const shownDraw = state.drawnAt
+  useEffect(() => {
+    if (!revealing) return
+    const end = () =>
+      setState((current) => (current.drawnAt === shownDraw ? { ...current, revealing: false } : current))
+    const timer = setTimeout(end, ms)
+    return () => clearTimeout(timer)
+  }, [revealing, ms, shownDraw])
+  return revealing
+}
+
+/** A result bar that grows from nothing when it appears, and follows later changes. */
+export function GrowingBar({ percent, highlight }: { percent: number; highlight?: boolean }) {
+  const { bars } = useLook()
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    // Next frame: the bar paints empty first, then the transition grows it.
+    const frame = requestAnimationFrame(() => setWidth(percent))
+    return () => cancelAnimationFrame(frame)
+  }, [percent])
+  return (
+    <div className="h-2.5 overflow-hidden rounded-full bg-white/70 ring-[1.5px] ring-white">
+      <div
+        className={cx(
+          "h-full rounded-full transition-[width] duration-1000 ease-out motion-reduce:transition-none",
+          // Striped bars (candy canes at Christmas) slide along.
+          bars.moving && "animate-stripes",
+        )}
+        style={{ width: `${width}%`, background: highlight ? bars.mine : bars.other }}
+      />
+    </div>
   )
 }

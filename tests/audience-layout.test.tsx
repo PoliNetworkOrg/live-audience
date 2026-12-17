@@ -27,24 +27,24 @@ const poll: ShownActivity = {
   outcome: null,
 }
 
-function render(shown: ShownActivity, christmas = true, showLeaderboard = false) {
+function render(shown: ShownActivity, carded = true, showLeaderboard = false) {
   return renderToStaticMarkup(
     <ActivityView
       me={me}
       shown={shown}
       connected
       leaderboard={showLeaderboard ? leaderboard : null}
-      christmas={christmas}
+      carded={carded}
       onSaved={() => {}}
     />,
   )
 }
 
 describe("audience activity layout", () => {
-  for (const christmas of [true, false]) {
+  for (const carded of [true, false]) {
     for (const status of ["open", "closed"] as const) {
-      it(`keeps the ${status} poll free of rankings (Christmas=${christmas})`, () => {
-        const html = render({ ...poll, status }, christmas)
+      it(`keeps the ${status} poll free of rankings (Christmas=${carded})`, () => {
+        const html = render({ ...poll, status }, carded)
         expect(html).toContain("Ci sarai il 12 Dicembre?")
         expect(html).not.toContain("987")
         expect(html).not.toContain("Quiz night")

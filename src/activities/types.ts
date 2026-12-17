@@ -36,6 +36,12 @@ export interface ActivityDefinition<Config = unknown, Response = unknown, Result
    * hide things such as the right answer of a quiz.
    */
   audienceConfig?: (config: Config) => unknown
+  /**
+   * What phones may see of the live results, to animate them (a word cloud filling up, the
+   * wheel spinning): null or absent sends nothing. It reaches everyone who sees the activity, at
+   * most about once a second each: keep it small, and free of anything not already on the big screen.
+   */
+  audienceResults?: (results: Results, state: { open: boolean }) => unknown
 }
 
 export interface StoredResponse<Response = unknown> {

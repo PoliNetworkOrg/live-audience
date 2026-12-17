@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import {
   ChoiceButton,
+  GrowingBar,
   Hint,
   Question,
   Saved,
@@ -10,6 +11,7 @@ import {
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
 import { Icon } from "../../client/icons.tsx"
+import { useSentEffect } from "../../client/sent.tsx"
 import { Bar, Button, Field, Input, shortId, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import { type PollConfig, type PollResponse, type PollResults, poll } from "./definition.ts"
@@ -118,16 +120,19 @@ function Audience({
   response,
   open,
   submit,
+  live,
 }: {
   config: PollConfig
   response: PollResponse | null
   open: boolean
   submit: (response: PollResponse) => Promise<void>
+  live: PollResults | null
 }) {
   const single = config.maxChoices === 1
   const counted = useOneOf(["Voto registrato!", "Voto contato!", "La democrazia ti ringrazia!"])
   const [selected, setSelected] = useState<string[]>(response?.choices ?? [])
   const [saving, setSaving] = useState(false)
+  const sent = useSentEffect()
   const saved = response?.choices ?? []
   const dirty = selected.length !== saved.length || selected.some((id) => !saved.includes(id))
 
@@ -138,6 +143,7 @@ function Audience({
     setSaving(true)
     try {
       await submit({ choices })
+      sent.play("ballot")
     } catch {
       setSelected(saved)
     } finally {
@@ -161,8 +167,22 @@ function Audience({
     )
   }
 
+  // Once voting closes, the votes grow on the phone too.
+  if (!open && live) {
+    return (
+      <div className="space-y-3 tall:space-y-4">
+        <Question>{config.question}</Question>
+        <PollBars results={live} mine={saved} />
+        {!saved.length && (
+          <Hint className="text-center">Le votazioni sono chiuse: questa te la sei persa.</Hint>
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-3 tall:space-y-4">
+    <div className="relative space-y-3 tall:space-y-4">
+      {sent.effect}
       <Question>{config.question}</Question>
       {!single && open && (
         <Hint>
@@ -210,6 +230,35 @@ function Audience({
       ) : (
         single && <Hint className="text-center">Tocca un'opzione per votare.</Hint>
       )}
+    </div>
+  )
+}
+
+/** The final votes, bars growing from nothing; this person's choices are the blue ones. */
+function PollBars({ results, mine }: { results: PollResults; mine: string[] }) {
+  return (
+    <div className="glass space-y-3.5 px-5 py-4">
+      {results.options.map((option, index) => (
+        <div
+          key={option.id}
+          className="animate-pop-in space-y-1.5"
+          style={{ animationDelay: `${index * 80}ms` }}
+        >
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 font-headline break-words text-slate-800">
+              {option.label}
+              {mine.includes(option.id) && <span className="ml-1.5 text-xs text-pn">· il tuo voto</span>}
+            </span>
+            <b className="font-display font-medium text-pn tabular-nums">
+              {option.percent.toLocaleString("it")}%
+            </b>
+          </div>
+          <GrowingBar percent={option.percent} highlight={mine.includes(option.id)} />
+        </div>
+      ))}
+      <p className="text-center text-xs text-slate-500">
+        {results.totalVoters === 1 ? "Ha votato 1 persona" : `Hanno votato ${results.totalVoters} persone`}
+      </p>
     </div>
   )
 }

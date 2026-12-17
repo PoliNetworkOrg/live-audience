@@ -389,6 +389,9 @@ function HeaderMenu({ userName }: { userName: string }) {
                 {t({ it: "Pagina del pubblico", en: "Audience page" })}
               </a>
             </div>
+            <MenuLink href="/preview" icon="play" className={item}>
+              {t({ it: "Anteprima animazioni", en: "Animation preview" })}
+            </MenuLink>
             <MenuLink href="/settings" icon="settings" className={item}>
               {t({ it: "Impostazioni", en: "Settings" })}
             </MenuLink>

@@ -1,6 +1,9 @@
 import { z } from "zod"
 import { defineActivity } from "../types.ts"
 
+/** How many words a phone shows in its cloud. */
+export const PHONE_CLOUD_WORDS = 30
+
 export const wordCloudConfigSchema = z.object({
   prompt: z.string().trim().min(1).max(300),
   maxWords: z.number().int().min(1).max(10),
@@ -48,4 +51,9 @@ export const wordCloud = defineActivity<WordCloudConfig, WordCloudResponse, Word
         .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, "en")),
     }
   },
+  // The same words as the big screen, the most repeated ones: a phone has room for a few dozen.
+  audienceResults: ({ words, totalRespondents }) => ({
+    totalRespondents,
+    words: words.slice(0, PHONE_CLOUD_WORDS),
+  }),
 })

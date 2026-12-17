@@ -6,7 +6,19 @@ export type WheelConfig = z.infer<typeof configSchema>
 /** Joining is the whole answer: the name on the wheel comes from the IdP. */
 const responseSchema = z.object({})
 export type WheelResponse = z.infer<typeof responseSchema>
-export type WheelResults = { prompt: string; totalParticipants: number; names: string[] }
+/** The spin's outcome, drawn by the server: `index` is the winner's place in `names`. */
+export type WheelDraw = { winner: { name: string }; index: number; drawnAt: number }
+export type WheelResults = {
+  prompt: string
+  totalParticipants: number
+  names: string[]
+  draw: WheelDraw | null
+}
+/** What phones get: enough to draw a wheel and spin it, not the whole list of names. */
+export type WheelAudienceResults = { total: number; names: string[]; winner: string | null }
+
+/** How many names a phone puts on its wheel: more would not be readable. */
+export const PHONE_WHEEL_NAMES = 16
 
 export const wheel = defineActivity<WheelConfig, WheelResponse, WheelResults>({
   type: "wheel",
@@ -14,6 +26,7 @@ export const wheel = defineActivity<WheelConfig, WheelResponse, WheelResults>({
   description: "People join the live prize wheel with the name on their account.",
   configSchema,
   defaultConfig: () => ({ prompt: "Join the wheel for a chance to win" }),
+  drawLabel: "Spin the wheel",
   responseSchema: () => responseSchema,
   // The wheel shows the names from the IdP; account ids stay private.
   // Equal names remain separate entries: each signed-in person gets one chance.
@@ -21,5 +34,12 @@ export const wheel = defineActivity<WheelConfig, WheelResponse, WheelResults>({
     prompt: config.prompt,
     totalParticipants: responses.length,
     names: responses.map(({ userName }) => userName),
+    draw: null,
+  }),
+  // The latest to join, so people see themselves arrive; the winner, once drawn, is always on it.
+  audienceResults: ({ names, draw, totalParticipants }): WheelAudienceResults => ({
+    total: totalParticipants,
+    names: names.slice(-PHONE_WHEEL_NAMES),
+    winner: draw?.winner.name ?? null,
   }),
 })

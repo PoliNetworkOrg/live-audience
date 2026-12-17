@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import {
   audienceField,
   ChoiceButton,
+  GrowingBar,
   Hint,
   Question,
   Saved,
@@ -9,6 +10,7 @@ import {
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { useT } from "../../client/i18n.tsx"
+import { useSentEffect } from "../../client/sent.tsx"
 import { Field, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -53,15 +55,18 @@ function Audience({
   response,
   open,
   submit,
+  live,
 }: {
   config: PurchaseConfig
   response: PurchaseResponse | null
   open: boolean
   submit: (response: PurchaseResponse) => Promise<void>
+  live: PurchaseResults | null
 }) {
   const [buy, setBuy] = useState<boolean | null>(response?.buy ?? null)
   const [price, setPrice] = useState(response?.buy ? String(response.price) : "")
   const [saving, setSaving] = useState(false)
+  const sent = useSentEffect()
   useEffect(() => {
     setBuy(response?.buy ?? null)
     setPrice(response?.buy ? String(response.price) : "")
@@ -75,14 +80,26 @@ function Audience({
     setSaving(true)
     try {
       await submit(parsed.data)
+      if (parsed.data.buy) sent.play("coin", `${parsed.data.price.toLocaleString("it")} €`)
+      else sent.play("ballot")
     } catch {
       /* The audience page displays errors; preserve the draft. */
     } finally {
       setSaving(false)
     }
   }
+  // Once answers close, everyone's answers grow on the phone too.
+  if (!open && live) {
+    return (
+      <div className="space-y-3 tall:space-y-4">
+        <Question>{config.question}</Question>
+        <PurchaseBars results={live} mine={response} />
+      </div>
+    )
+  }
   return (
-    <div className="space-y-3 tall:space-y-4">
+    <div className="relative space-y-3 tall:space-y-4">
+      {sent.effect}
       <Question>{config.question}</Question>
       <div className="grid grid-cols-2 gap-3.5">
         {[true, false].map((value) => (
@@ -139,6 +156,48 @@ function Audience({
       ) : (
         <Hint className="text-center">{buy ? "Scrivi il prezzo prima di inviare." : "Scegli sì o no."}</Hint>
       )}
+    </div>
+  )
+}
+
+/** Yes and no, then how much the yeses would pay; this person's answers are highlighted. */
+function PurchaseBars({ results, mine }: { results: PurchaseResults; mine: PurchaseResponse | null }) {
+  const total = results.totalRespondents
+  const yesPercent = total ? Math.round((results.yes / total) * 1000) / 10 : 0
+  const rows = [
+    { key: "yes", label: "Sì", percent: yesPercent, mine: mine?.buy === true },
+    { key: "no", label: "No", percent: results.noPercent, mine: mine?.buy === false },
+    ...results.bands.map((band) => ({
+      key: band.label,
+      label: `Sì, ${band.label}`,
+      percent: band.percent,
+      mine: mine?.buy === true && mine.price >= band.min && mine.price <= band.max,
+    })),
+  ]
+  return (
+    <div className="glass space-y-3 px-5 py-4">
+      {rows.map((row, index) => (
+        <div
+          key={row.key}
+          className="animate-pop-in space-y-1.5"
+          style={{ animationDelay: `${index * 80}ms` }}
+        >
+          {index === 2 && <p className="kicker pt-1">Quanto pagherebbero</p>}
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="font-headline text-slate-800">
+              {row.label}
+              {row.mine && <span className="ml-1.5 text-xs text-pn">· tu</span>}
+            </span>
+            <b className="font-display font-medium text-pn tabular-nums">
+              {row.percent.toLocaleString("it")}%
+            </b>
+          </div>
+          <GrowingBar percent={row.percent} highlight={row.mine} />
+        </div>
+      ))}
+      <p className="text-center text-xs text-slate-500">
+        {total === 1 ? "Ha risposto 1 persona" : `Hanno risposto ${total} persone`}
+      </p>
     </div>
   )
 }

@@ -356,14 +356,379 @@
   animation: wobble 0.8s ease-in-out both;
 }
 
+/* ---- Live results on phones: words bubbling into the cloud, the wheel ---- */
+@keyframes bubble-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  80% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* A sent word floating up from the button, wobbling a little, until it pops. */
+@keyframes bubble-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: translate3d(calc(var(--sway) * -1), -40px, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(var(--sway), -150px, 0) scale(1.05);
+  }
+  85% {
+    opacity: 1;
+    transform: translate3d(calc(var(--sway) * -0.5), -250px, 0) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -290px, 0) scale(1.6);
+  }
+}
+
+/* ---- Magic reveals of a draw (src/client/reveals.tsx): timed from the mount ---- */
+/* The value shows at 2.7s in every reveal; the build-up comes before. */
+@keyframes bag-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30%,
+  50% {
+    transform: rotate(-4deg);
+  }
+  20%,
+  40% {
+    transform: rotate(4deg);
+  }
+  60%,
+  80% {
+    transform: rotate(-8deg) scale(1.03);
+  }
+  70%,
+  90% {
+    transform: rotate(8deg) scale(1.03);
+  }
+}
+@keyframes magic-dim {
+  to {
+    opacity: 0.35;
+  }
+}
+.magic-bag {
+  transform-origin: 50% 90%;
+  animation:
+    bag-shake 1.7s ease-in-out both,
+    magic-dim 0.5s 2.5s ease-out forwards;
+}
+@keyframes marble-rise {
+  from {
+    transform: translateY(30px) scale(0.6);
+  }
+  to {
+    transform: translateY(-80px) scale(1);
+  }
+}
+@keyframes marble-grow {
+  from {
+    z-index: 0;
+    transform: translateY(-80px) scale(1);
+  }
+  to {
+    z-index: 20;
+    transform: translateY(-70px) scale(2.1);
+  }
+}
+.magic-marble {
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.45);
+  animation:
+    marble-rise 0.9s 1.6s cubic-bezier(0.3, 1.4, 0.5, 1) both,
+    marble-grow 0.6s 2.5s cubic-bezier(0.3, 1.4, 0.5, 1) forwards;
+}
+
+@keyframes deck-shuffle {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  50% {
+    transform: translateX(var(--dx)) rotate(var(--tilt));
+  }
+}
+@keyframes deck-fan {
+  to {
+    opacity: 0.45;
+    transform: translateY(14px) rotate(var(--fan));
+  }
+}
+.magic-deck-card {
+  transform-origin: 50% 100%;
+  /* The stagger goes into each delay: one inline delay would replace both, fanning at once. */
+  animation:
+    deck-shuffle 0.8s ease-in-out var(--stagger, 0ms) 2 both,
+    deck-fan 0.6s ease-out calc(1.8s + var(--stagger, 0ms)) forwards;
+}
+@keyframes card-rise {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-4px) scale(1.3);
+  }
+}
+@keyframes card-turn {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+.magic-card {
+  animation: card-rise 0.6s 1.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.magic-card-turn {
+  animation: card-turn 0.8s 2.1s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+
+@keyframes potion-wobble {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  60% {
+    transform: rotate(-7deg);
+  }
+  40%,
+  80% {
+    transform: rotate(7deg);
+  }
+}
+@keyframes liquid-glow {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.35) saturate(1.3);
+  }
+}
+@keyframes potion-bubble {
+  from {
+    opacity: 0.8;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-50px);
+  }
+}
+@keyframes puff {
+  from {
+    opacity: 0;
+    transform: translateY(60px) scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.magic-potion {
+  transform-origin: 50% 90%;
+  animation:
+    potion-wobble 0.85s ease-in-out 2 both,
+    magic-dim 0.5s 2.5s ease-out forwards;
+}
+.magic-liquid {
+  animation: liquid-glow 0.9s ease-in-out infinite;
+}
+.magic-bubble {
+  animation: potion-bubble 1.2s ease-out infinite both;
+}
+/* The potion's surface sloshing from side to side. */
+@keyframes potion-wave {
+  0%,
+  100% {
+    transform: translateX(-8px);
+  }
+  50% {
+    transform: translateX(8px) translateY(-2px);
+  }
+}
+.magic-wave {
+  animation: potion-wave 0.85s ease-in-out infinite;
+}
+.magic-puff {
+  animation: puff 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes value-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes value-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes spark-fly {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) rotate(180deg);
+  }
+}
+.magic-value-pop {
+  animation: value-pop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.magic-value-in {
+  animation: value-in 0.4s ease-out both;
+}
+.magic-spark {
+  animation: spark-fly 1s ease-out both;
+}
+
+/* Plain word cloud: words come out of a blur, then float gently in place. */
+@keyframes word-in {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1.12);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes word-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+.animate-word-in {
+  animation: word-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.animate-word-float {
+  animation: word-float 5s ease-in-out infinite;
+}
+
+.animate-bubble-in {
+  animation: bubble-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.animate-bubble-rise {
+  animation: bubble-rise 1.8s cubic-bezier(0.3, 0.5, 0.5, 1) both;
+}
+
+/* Lights round the wheel's rim, blinking in turn. */
+@keyframes bulb-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+.animate-bulb {
+  animation: bulb-blink 1.4s ease-in-out infinite;
+}
+/* While the wheel spins, they chase each other fast. */
+.animate-bulb-fast {
+  animation: bulb-blink 0.35s ease-in-out infinite;
+}
+
+/* Candy-cane stripes sliding along a bar. */
+@keyframes stripes-move {
+  to {
+    background-position: 22.6px 0;
+  }
+}
+.animate-stripes {
+  animation: stripes-move 0.9s linear infinite;
+}
+
+/* Words as pills, shaded round like baubles; with a cap they hang like one. Colours come inline. */
+.word-pill {
+  box-shadow:
+    inset 0 -3px 6px rgb(0 0 0 / 0.18),
+    inset 0 3px 5px rgb(255 255 255 / 0.35);
+}
+.word-pill-mine {
+  outline: 2px solid white;
+  box-shadow:
+    inset 0 -3px 6px rgb(0 0 0 / 0.14),
+    inset 0 3px 5px rgb(255 255 255 / 0.45),
+    0 6px 14px -6px rgb(15 23 42 / 0.45);
+}
+.word-pill-cap::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 5px;
+  translate: -50% 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--cap);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-confetti {
+  .animate-bulb,
+  .animate-bulb-fast,
+  .animate-stripes {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-confetti,
+  .animate-bubble-rise {
     display: none;
   }
+  .animate-word-in,
+  .animate-word-float,
   .animate-tada,
   .animate-wobble,
   .animate-float,
   .animate-menu-in,
+  .animate-bubble-in,
   .pn-bg > *,
   .orbit > .ring {
     animation: none;
@@ -1187,5 +1552,254 @@
   }
   .xmas-tag {
     transform: rotate(-1.5deg);
+  }
+}
+
+/* The leaderboard's podium: steps rise from the floor, then the crown drops on the winner. */
+@keyframes podium-rise {
+  from {
+    transform: scaleY(0);
+  }
+  70% {
+    transform: scaleY(1.06);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes crown-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) rotate(-25deg) scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(2px) rotate(8deg) scale(1.1);
+  }
+  100% {
+    transform: none;
+  }
+}
+.animate-podium-rise {
+  transform-origin: bottom;
+  animation: podium-rise 0.7s cubic-bezier(0.3, 0.9, 0.4, 1.2) both;
+}
+.animate-crown-drop {
+  animation: crown-drop 0.7s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-podium-rise,
+  .animate-crown-drop {
+    animation: none;
+  }
+}
+
+/* An answer sent: a card pops up, the ballot or coins fall in, the box bumps, a tick. See sent.tsx. */
+@keyframes sent-card {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+}
+@keyframes sent-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-26px) rotate(-8deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  32% {
+    transform: translateY(-8px) rotate(0);
+  }
+  60%,
+  100% {
+    transform: translateY(48px);
+  }
+}
+@keyframes sent-bump {
+  0%,
+  56%,
+  80%,
+  100% {
+    transform: none;
+  }
+  66% {
+    transform: scale(1.07, 0.93);
+  }
+  73% {
+    transform: scale(0.97, 1.03);
+  }
+}
+@keyframes sent-check {
+  0%,
+  62% {
+    transform: scale(0);
+  }
+  76% {
+    transform: scale(1.25);
+  }
+  86%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes sent-label {
+  0%,
+  55% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  70%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sent-card {
+  animation: sent-card 1.7s ease-out both;
+}
+.sent-drop {
+  animation: sent-drop 1.7s cubic-bezier(0.5, 0, 0.6, 1) both;
+}
+/* A coin turning over as it falls. */
+@keyframes coin-spin {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.25);
+  }
+}
+.sent-coin-spin {
+  animation: coin-spin 0.45s linear 3 both;
+}
+.sent-coin {
+  animation: sent-drop 1.1s cubic-bezier(0.5, 0, 0.7, 1) both;
+}
+.sent-bump {
+  animation: sent-bump 1.7s ease-in-out both;
+}
+.sent-check {
+  animation: sent-check 1.7s ease-out both;
+}
+.sent-label {
+  animation: sent-label 1.7s ease-out both;
+}
+
+/* Joining the wheel: the name flies up from the button to the hub, and the wheel swallows it. */
+@keyframes name-fly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 190px) scale(0.9);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 170px) scale(1.05);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.9) rotate(-4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.15) rotate(10deg);
+  }
+}
+@keyframes wheel-gulp {
+  0%,
+  62%,
+  100% {
+    transform: none;
+  }
+  74% {
+    transform: scale(1.06);
+  }
+  86% {
+    transform: scale(0.98);
+  }
+}
+.animate-name-fly {
+  animation: name-fly 1.3s cubic-bezier(0.4, 0, 0.3, 1) both;
+}
+.animate-wheel-gulp {
+  animation: wheel-gulp 1.3s ease-in-out both;
+}
+
+/* Waiting: waves out of the logo. Members only: the padlock gives a click now and then. */
+@keyframes signal {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+@keyframes lock-click {
+  0%,
+  80%,
+  100% {
+    transform: none;
+  }
+  84% {
+    transform: translateY(-4px) rotate(-10deg);
+  }
+  88% {
+    transform: translateY(0) rotate(8deg);
+  }
+  92% {
+    transform: rotate(-4deg);
+  }
+  96% {
+    transform: scale(1.06);
+  }
+}
+@keyframes xmas-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-28deg);
+  }
+}
+.animate-signal {
+  animation: signal 3.6s ease-out infinite;
+}
+.animate-lock-click {
+  animation: lock-click 4s ease-in-out infinite;
+}
+.xmas-wave {
+  animation: xmas-wave 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sent-card,
+  .sent-drop,
+  .sent-coin,
+  .sent-coin-spin,
+  .sent-bump,
+  .sent-check,
+  .sent-label,
+  .animate-name-fly,
+  .animate-wheel-gulp,
+  .animate-signal,
+  .animate-lock-click,
+  .xmas-wave {
+    animation: none;
+  }
+  .animate-signal {
+    display: none;
   }
 }

@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { revealSchema } from "../reveal.ts"
 import { defineActivity, withoutBlankItems } from "../types.ts"
 
 export function normalizeAnswer(answer: string) {
@@ -23,6 +24,7 @@ const configSchema = z
     answerMode: z.enum(["choice", "order"]).optional(),
     choices: withoutBlankItems(z.array(z.string().trim().min(1).max(32)).min(2).max(6)).optional(),
     acceptedAnswers: withoutBlankItems(z.array(z.string().trim().min(1).max(120)).min(1).max(10)),
+    reveal: revealSchema,
   })
   .refine((config) => config.acceptedAnswers.every((answer) => normalizeAnswer(answer).length > 0), {
     message: "Accepted answers cannot contain only punctuation",
@@ -102,6 +104,7 @@ export const memoryQuiz = defineActivity<MemoryQuizConfig, MemoryQuizResponse, M
   audienceConfig: (config) => ({
     question: config.question,
     scoring: quizScoring(config),
+    reveal: config.reveal,
     ...(config.answerMode ? { answerMode: config.answerMode, choices: config.choices } : {}),
   }),
   aggregate: (config, responses) => ({

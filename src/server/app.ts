@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto"
+import { EventEmitter } from "node:events"
 import { Hono, type MiddlewareHandler } from "hono"
 import { cors } from "hono/cors"
 import { HTTPException } from "hono/http-exception"
@@ -371,6 +372,25 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
   // Public: the sign-in screen is themed too.
   app.get("/api/theme", (c) => c.json(describeTheme(store.getTheme())))
 
+  // Live results for phones (words arriving, people joining the wheel): worked out at most once a
+  // second per activity, however many phones show it, then forwarded to each of them.
+  type PhoneResults = { activityId: string; results: unknown }
+  const phoneResults = new EventEmitter<{ changed: [update: PhoneResults] }>()
+  phoneResults.setMaxListeners(0)
+  const phoneResultsTick = throttleByKey(1000, (activityId) => {
+    const activity = store.getActivity(activityId)
+    const stage = store.stageShowing(activityId)
+    // Off stage, no phone shows it: the stage update that took it off says so.
+    if (!activity || !stage) return
+    phoneResults.emit("changed", {
+      activityId,
+      results: store.getAudienceResults(activity, stage.status === "open"),
+    })
+  })
+  store.events.on("results", (activityId) => {
+    if (phoneResults.listenerCount("changed") > 0) phoneResultsTick.call(activityId)
+  })
+
   // Anyone with a PoliNetwork account may play; activities marked members only take Soci alone.
   const audience = new Hono<AppEnv>()
     .use(requireUser(() => true))
@@ -392,7 +412,13 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .get("/events", (c) => {
       const user = c.get("user") as SessionUser
       return sse(c, (send) => {
-        const update = () => send("stage", audienceView(store, user))
+        /** The activities this phone shows: their results changing changes what it draws. */
+        let shownIds = new Set<string>()
+        const update = () => {
+          const view = audienceView(store, user)
+          shownIds = new Set(view.stages.flatMap((item) => (item.results === null ? [] : [item.activity.id])))
+          send("stage", view)
+        }
         // A change often fires both `stage` and `stages`: one update per tick is enough.
         const changed = throttleByKey(0, update)
         const onStage = () => changed.call("")
@@ -404,16 +430,31 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         // now see it, or no longer. Answers arrive in bursts: coalesced.
         const visibilityChanged = throttleByKey(250, update)
         const onVisibility = () => visibilityChanged.call("")
+        // Only the results, not the whole view: the phone merges them into what it shows.
+        const onResults = (update: PhoneResults) => {
+          if (!shownIds.has(update.activityId)) return
+          // `shownIds` comes from the last view, which may lag behind a change of audience: check
+          // again that this person still sees it, unlocked, before sending what it holds.
+          const still = store
+            .stagesFor(user)
+            .some(
+              ({ activity }) =>
+                activity.id === update.activityId && !(activity.membersOnly && !isMember(user)),
+            )
+          if (still) send("results", update)
+        }
         update()
         const leave = store.join(user.id)
         store.events.on("stage", onStage)
         store.events.on("stages", onStage)
         store.events.on("leaderboard", onLeaderboard)
         store.events.on("visibility", onVisibility)
+        phoneResults.on("changed", onResults)
         return () => {
           leave()
           changed.cancel()
           visibilityChanged.cancel()
+          phoneResults.off("changed", onResults)
           store.events.off("stage", onStage)
           store.events.off("stages", onStage)
           store.events.off("leaderboard", onLeaderboard)
@@ -654,6 +695,8 @@ function audienceView(store: Store, user: SessionUser) {
           locked,
           myResponse: locked ? null : store.getResponse(activity.id, user.id),
           outcome: locked ? null : store.getAudienceOutcome(activity.id, user.id),
+          /** The live results phones animate (a word cloud, the wheel), for the types that share them. */
+          results: locked ? null : store.getAudienceResults(activity, stage.status === "open"),
         },
       ]
     }),

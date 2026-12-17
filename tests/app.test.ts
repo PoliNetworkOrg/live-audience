@@ -136,6 +136,73 @@ describe("a word cloud, driven by a presentation", () => {
     expect(await readResults()).toEqual({ prompt: "Your ideas?", totalRespondents: 0, words: [] })
     expect(await answers()).toBe(0)
   })
+
+  it("streams new words to the phones that may see them, and to no one else", async () => {
+    const { id } = await (
+      await call("/api/admin/activities", {
+        as: "admin",
+        body: {
+          type: "word-cloud",
+          title: "Live",
+          slug: "live-words",
+          membersOnly: true,
+          presentationId: groupId(),
+        },
+      })
+    ).json()
+    await call("/api/v1/stage", { key: store.getApiKey(), body: { activity: "live-words" } })
+    /** A phone's event stream, and the `results` events it got within `ms`. */
+    const phone = async (as: string) => {
+      const controller = new AbortController()
+      const res = await app.request("/api/audience/events", {
+        headers: { "x-test-user": as },
+        signal: controller.signal,
+      })
+      const reader = (res.body as ReadableStream<Uint8Array>).getReader()
+      const decoder = new TextDecoder()
+      let text = ""
+      // A read still waiting when time runs out is kept for next time: dropping it loses its chunk.
+      let pending: Promise<ReadableStreamReadResult<Uint8Array>> | null = null
+      const results = async (ms: number) => {
+        const deadline = Date.now() + ms
+        while (Date.now() < deadline) {
+          pending ??= reader.read()
+          const chunk = await Promise.race([
+            pending,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), deadline - Date.now())),
+          ])
+          if (!chunk) continue
+          pending = null
+          if (!chunk.done) text += decoder.decode(chunk.value, { stream: true })
+        }
+        return [...text.matchAll(/event: results\ndata: (.*)\n/g)].map((m) => JSON.parse(m[1] as string))
+      }
+      const close = async () => {
+        controller.abort()
+        await reader.cancel().catch(() => {})
+      }
+      return { results, close }
+    }
+    const socio = await phone("socio")
+    const guest = await phone("guest")
+    try {
+      // Let both streams send their first view, so each knows what it shows.
+      await Promise.all([socio.results(50), guest.results(50)])
+      await call("/api/audience/respond", {
+        as: "admin",
+        body: { activityId: id, response: { words: ["felpa"] } },
+      })
+      // At most one update a second, so wait a little longer than that.
+      const [seen, hidden] = await Promise.all([socio.results(1500), guest.results(1500)])
+      expect(seen).toEqual([
+        { activityId: id, results: { totalRespondents: 1, words: [{ text: "felpa", count: 1 }] } },
+      ])
+      // Soci only: the guest's phone shows a padlock, not the words.
+      expect(hidden).toEqual([])
+    } finally {
+      await Promise.all([socio.close(), guest.close()])
+    }
+  })
 })
 
 describe("wheel entries", () => {
@@ -165,7 +232,9 @@ describe("wheel entries", () => {
     expect(results.results).toEqual({
       prompt: "Join the wheel for a chance to win",
       totalParticipants: 2,
-      names: expect.arrayContaining(["Sara", "Ada"]),
+      // In the order they joined: the draw's index points into it.
+      names: ["Sara", "Ada"],
+      draw: null,
     })
     expect(JSON.stringify(results)).not.toContain("Typed name")
     expect(JSON.stringify(results)).not.toContain("userId")
@@ -176,6 +245,67 @@ describe("wheel entries", () => {
     })
     await call("/api/v1/activities/fortune-wheel/reset", { key, method: "POST" })
     expect(store.getResults(id).results).toMatchObject({ totalParticipants: 0, names: [] })
+  })
+
+  it("spins on the server, so the big screen and every phone stop on the same winner", async () => {
+    const { id } = await (
+      await call("/api/admin/activities", {
+        as: "admin",
+        body: { type: "wheel", title: "Spin", slug: "spin-wheel", presentationId: groupId() },
+      })
+    ).json()
+    const key = store.getApiKey()
+    const draw = () => call("/api/v1/activities/spin-wheel/draw", { key, method: "POST" })
+    expect((await draw()).status).toBe(409) // not on a stage
+    await call("/api/v1/stage", { key, body: { activity: "spin-wheel" } })
+    expect((await draw()).status).toBe(409) // nobody on the wheel
+    for (const as of ["socio", "admin"])
+      await call("/api/audience/respond", { as, body: { activityId: id, response: {} } })
+    // Phones see the names joining, before any draw.
+    const before = await (await call("/api/audience/stage", { as: "socio" })).json()
+    expect(before.stages[0].results).toEqual({ total: 2, names: ["Sara", "Ada"], winner: null })
+
+    const drawn = await (await draw()).json()
+    const { winner, index } = drawn.results.draw
+    expect(drawn.results.names[index]).toBe(winner.name)
+    expect(JSON.stringify(drawn)).not.toContain("winnerUserId")
+    // Again: the same winner, never a new spin.
+    expect((await (await draw()).json()).results.draw).toEqual(drawn.results.draw)
+
+    const phones = await Promise.all(
+      ["socio", "admin"].map(async (as) => (await call("/api/audience/stage", { as })).json()),
+    )
+    for (const phone of phones) {
+      expect(phone.stages[0]).toMatchObject({ status: "closed", results: { winner: winner.name } })
+      expect(phone.stages[0].outcome.draw.winner.name).toBe(winner.name)
+    }
+    expect(phones.filter((phone) => phone.stages[0].outcome.youWon)).toHaveLength(1)
+    expect(phones[index].stages[0].outcome.youWon).toBe(true)
+
+    expect((await call("/api/v1/stage/open", { key, method: "POST" })).status).toBe(409)
+    await call("/api/v1/activities/spin-wheel/reset", { key, method: "POST" })
+    expect(store.getResults(id).results).toMatchObject({ totalParticipants: 0, draw: null })
+    expect((await call("/api/v1/stage/open", { key, method: "POST" })).status).toBe(200)
+  })
+
+  it("lets the reveal animation change after answers, unlike the game itself", async () => {
+    const { id } = await (
+      await call("/api/admin/activities", {
+        as: "admin",
+        body: { type: "number-estimate", title: "Guess", slug: "guess-reveal", presentationId: groupId() },
+      })
+    ).json()
+    const key = store.getApiKey()
+    const patch = (config: unknown) =>
+      call(`/api/admin/activities/${id}`, { as: "admin", method: "PATCH", body: { config } })
+    expect((await patch({ prompt: "How many?", target: 42 })).status).toBe(200)
+    await call("/api/v1/stage", { key, body: { activity: "guess-reveal" } })
+    await call("/api/audience/respond", { as: "socio", body: { activityId: id, response: { number: 40 } } })
+    expect((await patch({ prompt: "How many?", target: 42, reveal: "potion" })).status).toBe(200)
+    expect((await patch({ prompt: "How many?", target: 43, reveal: "potion" })).status).toBe(409)
+    // Phones learn the reveal, never the target.
+    const phone = await (await call("/api/audience/stage", { as: "socio" })).json()
+    expect(phone.stages[0].activity.config).toEqual({ prompt: "How many?", reveal: "potion" })
   })
 
   it("keeps people with the same name as separate entries", () => {

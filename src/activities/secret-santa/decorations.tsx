@@ -201,15 +201,22 @@ export function StringLights({ className = "" }: { className?: string }) {
 
 // ---- landscape -----------------------------------------------------------------------------
 
-/** A snowman with a PoliNetwork-blue scarf and beanie. */
-function Snowman({ className }: { className?: string }) {
+/**
+ * A snowman with a PoliNetwork-blue scarf and beanie; `waving` makes him wave his right arm
+ * (still under reduced motion).
+ */
+export function Snowman({ className, waving = false }: { className?: string; waving?: boolean }) {
   return (
-    <svg viewBox="0 0 80 110" className={className} aria-hidden>
+    <svg viewBox="0 0 80 110" className={className} aria-hidden overflow="visible">
       <ellipse cx="40" cy="104" rx="30" ry="5" fill={XMAS.frost} />
       {/* Stick arms */}
       <g stroke="oklch(42% 0.06 55)" strokeWidth="2.6" strokeLinecap="round" fill="none">
         <path d="M24 58 L6 46 M11 49 L6 43" />
-        <path d="M56 58 L74 44 M69 47 L74 41" />
+        <path
+          d="M56 58 L74 44 M69 47 L74 41"
+          className={waving ? "xmas-wave" : undefined}
+          style={waving ? { transformOrigin: "56px 58px" } : undefined}
+        />
       </g>
       {/* Body, with a soft blue shade on the right */}
       <circle cx="40" cy="80" r="24" fill={XMAS.white} />

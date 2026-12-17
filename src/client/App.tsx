@@ -4,6 +4,7 @@ import { ActivityEditor } from "./admin/ActivityEditor.tsx"
 import { AdminLayout } from "./admin/AdminLayout.tsx"
 import { ApiPage } from "./admin/ApiPage.tsx"
 import { ArchivePage, GroupList, GroupPage } from "./admin/Groups.tsx"
+import { PreviewPage } from "./admin/PreviewPage.tsx"
 import { SettingsPage } from "./admin/SettingsPage.tsx"
 import { StagesPage } from "./admin/StagesPage.tsx"
 import { AudiencePage } from "./audience/AudiencePage.tsx"
@@ -29,6 +30,9 @@ export function App() {
               </Route>
               <Route path="/api">
                 <ApiPage />
+              </Route>
+              <Route path="/preview">
+                <PreviewPage />
               </Route>
               <Route path="/settings">
                 <SettingsPage />

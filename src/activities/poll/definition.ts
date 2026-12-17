@@ -72,4 +72,6 @@ export const poll = defineActivity<PollConfig, PollResponse, PollResults>({
       }),
     }
   },
+  // Only once voting closes: seeing the votes so far would sway the ones still to come.
+  audienceResults: (results, { open }) => (open ? null : results),
 })

@@ -37,6 +37,7 @@ import {
   withdrawFromCycle,
 } from "../activities/secret-santa/definition.ts"
 import type { StoredResponse } from "../activities/types.ts"
+import { type WheelDraw, wheel } from "../activities/wheel/definition.ts"
 import { isReadyTheme, type ThemeId } from "../shared/themes.ts"
 import type { Database } from "./db.ts"
 
@@ -192,7 +193,14 @@ export interface AudienceCounts {
  * leaves the server: results only carry `publicDraw(...)`.
  */
 type SavedDraw<Draw> = Draw & { winnerUserId?: string | null }
-type AnySavedDraw = SavedDraw<NumberLotteryDraw> | SavedDraw<NumberEstimateDraw> | SavedDraw<MemoryQuizDraw>
+type AnySavedDraw =
+  | SavedDraw<NumberLotteryDraw>
+  | SavedDraw<NumberEstimateDraw>
+  | SavedDraw<MemoryQuizDraw>
+  | SavedDraw<WheelDraw>
+
+/** The types decided by a draw, whose outcome phones show. */
+const DRAWN_TYPES = [numberLottery.type, numberEstimate.type, memoryQuiz.type, wheel.type]
 
 /** What one audience member learns once a game is decided. */
 export interface AudienceOutcome {
@@ -334,11 +342,16 @@ export class Store {
   /** Open audience pages per account: several tabs of one person count once. */
   private readonly present = new Map<string, number>()
 
+  /** What phones see of each activity's results, computed once per change for every phone. */
+  private readonly audienceResultsCache = new Map<string, unknown>()
+
   constructor(db: Database) {
     this.db = db
     // Every SSE connection adds listeners; the default cap of 10 would only produce warnings.
     this.events.setMaxListeners(0)
     this.events.on("results", (activityId) => {
+      this.audienceResultsCache.delete(`${activityId}:open`)
+      this.audienceResultsCache.delete(`${activityId}:closed`)
       if (this.events.listenerCount("visibility") > 0 && this.isShownAudienceSource(activityId))
         this.events.emit("visibility")
     })
@@ -492,13 +505,16 @@ export class Store {
       typeChanged &&
       (this.listResponses(activity.id).length ||
         this.getSetting(`number-draw:${activity.id}`) ||
-        this.getSetting(`quiz-draw:${activity.id}`))
+        this.getSetting(`quiz-draw:${activity.id}`) ||
+        this.getSetting(`wheel-draw:${activity.id}`))
     ) {
       throw new StoreError(409, "Reset the answers before changing the activity type")
     }
     // The admin page sends the config along with every save, e.g. of the toggles: only edits count.
+    // The reveal animation changes nothing about the game: it can be picked at any time.
     const configChanged =
-      patch.config !== undefined && JSON.stringify(patch.config) !== JSON.stringify(activity.config)
+      patch.config !== undefined &&
+      JSON.stringify(gameRules(patch.config)) !== JSON.stringify(gameRules(activity.config))
     if (configChanged && activity.type === memoryQuiz.type && this.getSetting(`quiz-draw:${activity.id}`)) {
       throw new StoreError(409, "Reset this quiz before editing its question or answers")
     }
@@ -565,8 +581,9 @@ export class Store {
         updated.updatedAt,
         updated.id,
       )
-    this.announceStageOf(updated.id)
+    // Results first, which empties the phones' cache: the stage update then reads the new ones.
     this.events.emit("results", updated.id)
+    this.announceStageOf(updated.id)
     // Its points move with it, or leave the leaderboard.
     if (updated.presentationId !== activity.presentationId) {
       if (activity.presentationId) this.events.emit("leaderboard", activity.presentationId)
@@ -624,6 +641,8 @@ export class Store {
     this.takeOffStages([activity.id])
     this.db.prepare("DELETE FROM activities WHERE id = ?").run(activity.id)
     this.clearRound(activity.id)
+    this.audienceResultsCache.delete(`${activity.id}:open`)
+    this.audienceResultsCache.delete(`${activity.id}:closed`)
     this.deleteSecretSantaDraws(activity.id)
     if (activity.presentationId) this.events.emit("leaderboard", activity.presentationId)
     if (wasSource) this.events.emit("stages")
@@ -631,7 +650,12 @@ export class Store {
 
   /** Forgets how a round went: its draw, when it opened. Scores and answers are separate. */
   private clearRound(activityId: string) {
-    for (const key of [`number-draw:${activityId}`, `quiz-draw:${activityId}`, `opened-at:${activityId}`])
+    for (const key of [
+      `number-draw:${activityId}`,
+      `quiz-draw:${activityId}`,
+      `wheel-draw:${activityId}`,
+      `opened-at:${activityId}`,
+    ])
       this.db.prepare("DELETE FROM settings WHERE key = ?").run(key)
   }
 
@@ -841,7 +865,10 @@ export class Store {
 
   listResponses(activityId: string): StoredResponse[] {
     const rows = this.db
-      .prepare("SELECT user_id, user_name, response, updated_at FROM responses WHERE activity_id = ?")
+      // In the order people answered (an update keeps its row): the wheel's draw points into it.
+      .prepare(
+        "SELECT user_id, user_name, response, updated_at FROM responses WHERE activity_id = ? ORDER BY rowid",
+      )
       .all(activityId) as { user_id: string; user_name: string; response: string; updated_at: number }[]
     return rows.map((r) => ({
       userId: r.user_id,
@@ -913,12 +940,20 @@ export class Store {
 
   resetResponses(idOrSlug: string): void {
     const activity = this.requireActivity(idOrSlug)
-    this.db.prepare("DELETE FROM responses WHERE activity_id = ?").run(activity.id)
-    this.db.prepare("DELETE FROM scores WHERE activity_id = ?").run(activity.id)
-    this.clearRound(activity.id)
-    this.deleteSecretSantaDraws(activity.id)
-    // A new round starts counting from now if the activity is still open.
-    if (this.acceptsAnswers(activity)) this.setSetting(`opened-at:${activity.id}`, Date.now())
+    // All or nothing: a saved winner (a wheel's) must not outlive the entries it was drawn from.
+    this.db.exec("BEGIN")
+    try {
+      this.db.prepare("DELETE FROM responses WHERE activity_id = ?").run(activity.id)
+      this.db.prepare("DELETE FROM scores WHERE activity_id = ?").run(activity.id)
+      this.clearRound(activity.id)
+      this.deleteSecretSantaDraws(activity.id)
+      // A new round starts counting from now if the activity is still open.
+      if (this.acceptsAnswers(activity)) this.setSetting(`opened-at:${activity.id}`, Date.now())
+      this.db.exec("COMMIT")
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
+    }
     this.events.emit("results", activity.id)
     this.scoresChanged(activity)
     // Phones drop their answer and the verdict of the round that was reset.
@@ -934,7 +969,7 @@ export class Store {
       slug: activity.slug,
       type: activity.type,
       title: activity.title,
-      results: [numberLottery.type, numberEstimate.type, memoryQuiz.type].includes(activity.type)
+      results: DRAWN_TYPES.includes(activity.type)
         ? {
             ...definition.aggregate(activity.config, this.listResponses(activity.id)),
             draw: publicDraw(this.getDraw(activity)),
@@ -949,18 +984,34 @@ export class Store {
     }
   }
 
-  /** The saved outcome of a lottery, estimate or quiz, if it has been decided. */
-  private getDraw(activity: Activity) {
-    return this.getSetting<AnySavedDraw>(
-      activity.type === memoryQuiz.type ? `quiz-draw:${activity.id}` : `number-draw:${activity.id}`,
-    )
+  /** The saved outcome of a lottery, estimate, quiz or wheel, if it has been decided. */
+  private getDraw(activity: Activity): AnySavedDraw | undefined {
+    const prefix =
+      activity.type === memoryQuiz.type ? "quiz" : activity.type === wheel.type ? "wheel" : "number"
+    // A wheel's saved `index` stays right: entries close with the draw and only a reset (which
+    // drops the draw too) removes them. Phones read this on every update, so no recount here.
+    return this.getSetting<AnySavedDraw>(`${prefix}-draw:${activity.id}`)
+  }
+
+  /**
+   * What phones may see of the results of `activity` (see `audienceResults` in the definitions),
+   * null for most types. Cached until the results change: every phone asks at once.
+   */
+  getAudienceResults(activity: Activity, open: boolean): unknown {
+    const definition = getActivityDefinition(activity.type)
+    if (!definition?.audienceResults) return null
+    const key = `${activity.id}:${open ? "open" : "closed"}`
+    if (!this.audienceResultsCache.has(key)) {
+      const { results } = this.getResults(activity.id)
+      this.audienceResultsCache.set(key, definition.audienceResults(results, { open }) ?? null)
+    }
+    return this.audienceResultsCache.get(key)
   }
 
   /** The decided outcome as `userId` sees it on their phone, or null while undecided. */
   getAudienceOutcome(activityId: string, userId: string): AudienceOutcome | null {
     const activity = this.getActivity(activityId)
-    if (!activity || ![numberLottery.type, numberEstimate.type, memoryQuiz.type].includes(activity.type))
-      return null
+    if (!activity || !DRAWN_TYPES.includes(activity.type)) return null
     const draw = this.getDraw(activity)
     if (!draw) return null
     const score = this.db
@@ -1026,7 +1077,44 @@ export class Store {
         ? this.drawEstimate(idOrSlug)
         : type === secretSanta.type
           ? this.drawSecretSanta(idOrSlug)
-          : this.drawNumber(idOrSlug)
+          : type === wheel.type
+            ? this.drawWheel(idOrSlug)
+            : this.drawNumber(idOrSlug)
+  }
+
+  /**
+   * Spins the wheel: the server picks the winner, so the big screen and every phone stop on the
+   * same name. Closes entries; persistent and idempotent like the other draws. Luck scores nothing.
+   */
+  drawWheel(idOrSlug: string) {
+    const activity = this.requireActivity(idOrSlug)
+    if (activity.type !== wheel.type) throw new StoreError(400, "This activity is not a wheel")
+    if (this.getSetting(`wheel-draw:${activity.id}`)) return this.getResults(activity.id)
+    this.assertLive(activity)
+    const entries = this.listResponses(activity.id)
+    if (!entries.length) throw new StoreError(409, "At least one participant is required")
+    const index = randomInt(entries.length)
+    const winner = entries[index] as StoredResponse
+    const draw: SavedDraw<WheelDraw> = {
+      winner: { name: winner.userName },
+      index,
+      winnerUserId: winner.userId,
+      drawnAt: Date.now(),
+    }
+    let announceClosed = () => {}
+    this.db.exec("BEGIN")
+    try {
+      this.setSetting(`wheel-draw:${activity.id}`, draw)
+      announceClosed = this.closeAnswers(activity, draw.drawnAt)
+      this.db.exec("COMMIT")
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
+    }
+    // Results first: the phones' next look at the stage carries the winner.
+    this.events.emit("results", activity.id)
+    announceClosed()
+    return this.getResults(activity.id)
   }
 
   /** Reveal a configured real figure without exposing other participants' guesses. */
@@ -1136,6 +1224,9 @@ export class Store {
     }
     if (activity.type === memoryQuiz.type && this.getSetting(`quiz-draw:${activity.id}`)) {
       throw new StoreError(409, "Reset this quiz before reopening answers")
+    }
+    if (activity.type === wheel.type && this.getSetting(`wheel-draw:${activity.id}`)) {
+      throw new StoreError(409, "Reset this wheel before reopening entries")
     }
     if (
       activity.type === numberEstimate.type &&
@@ -2665,6 +2756,13 @@ function assertOwnAudience(type: string, before: Activity | null, after: Activit
     400,
     "Only a Secret Santa has an audience of its own: put the activity on a stage for the people who should see it",
   )
+}
+
+/** A config without what only changes how phones show it (the reveal animation). */
+function gameRules(config: unknown): unknown {
+  if (!config || typeof config !== "object") return config
+  const { reveal: _, ...rules } = config as Record<string, unknown>
+  return rules
 }
 
 function publicDraw(draw: AnySavedDraw | undefined): object | null {

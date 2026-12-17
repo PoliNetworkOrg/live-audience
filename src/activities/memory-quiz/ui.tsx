@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import {
   audienceField,
   ChoiceButton,
@@ -10,10 +10,14 @@ import {
   SortableList,
   SubmitButton,
   useOneOf,
+  useRevealing,
+  useSawUndecided,
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
+import { MAGIC_MS, MagicReveal, RevealField } from "../../client/reveals.tsx"
 import { Field, Select, Textarea } from "../../client/ui.tsx"
+import { type Reveal, revealFor } from "../reveal.ts"
 import { defineActivityUI } from "../ui-types.ts"
 import {
   type MemoryQuizConfig,
@@ -134,6 +138,7 @@ function Editor({
               en: "The first correct answer received by the server wins and immediately closes the quiz.",
             })}
       </p>
+      <RevealField value={config.reveal} onChange={(reveal) => onChange({ ...config, reveal })} />
     </div>
   )
 }
@@ -153,6 +158,7 @@ function Audience({
   open: boolean
   submit: (response: MemoryQuizResponse) => Promise<void>
 }) {
+  const sawUndecided = useSawUndecided(outcome !== null)
   const [answer, setAnswer] = useState(
     response?.answer ?? (config.answerMode === "order" ? (config.choices?.join(" → ") ?? "") : ""),
   )
@@ -216,11 +222,18 @@ function Audience({
       <div className="space-y-3 tall:space-y-4">
         <Question>{config.question}</Question>
         {outcome ? (
-          withPoints ? (
-            <PointsVerdict {...outcome} />
-          ) : (
-            <QuizVerdict {...outcome} tried={tried ?? response?.answer} />
-          )
+          <AnswerReveal
+            drawnAt={outcome.draw.drawnAt}
+            answer={outcome.draw.answer}
+            reveal={config.reveal}
+            sawUndecided={sawUndecided}
+          >
+            {withPoints ? (
+              <PointsVerdict {...outcome} />
+            ) : (
+              <QuizVerdict {...outcome} tried={tried ?? response?.answer} />
+            )}
+          </AnswerReveal>
         ) : (
           <Verdict tone="info" icon="hourglass" title="Risposte bloccate">
             {withPoints ? "Rullo di tamburi… sta per arrivare la risposta." : "Occhi sulla presentazione…"}
@@ -261,6 +274,24 @@ function Audience({
       )}
     </div>
   )
+}
+
+/** The answer turns over first, if it was just revealed; then the verdict. */
+function AnswerReveal({
+  drawnAt,
+  answer,
+  reveal,
+  sawUndecided,
+  children,
+}: {
+  drawnAt: number
+  answer: string
+  reveal: Reveal | undefined
+  sawUndecided: boolean
+  children: ReactNode
+}) {
+  const revealing = useRevealing(drawnAt, MAGIC_MS, sawUndecided)
+  return revealing ? <MagicReveal key={drawnAt} kind={revealFor(reveal, drawnAt)} value={answer} /> : children
 }
 
 /** Points quizzes: everyone right celebrates, the fastest most. */
