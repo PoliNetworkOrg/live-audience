@@ -9,7 +9,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
-import { useT } from "../../client/i18n.tsx"
+import { plural, useT } from "../../client/i18n.tsx"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -112,7 +112,7 @@ function Audience({
       <Question>{config.prompt}</Question>
       {open && <ShownAs name={me.name} />}
       <label className={cx("block space-y-2.5", !open && "hidden")}>
-        <span className="block text-sm text-slate-500">Your guess, from 0 to 1000000</span>
+        <span className="block text-sm text-slate-500">La tua stima, da 0 a 1.000.000</span>
         <input
           type="number"
           min={0}
@@ -127,36 +127,37 @@ function Audience({
       </label>
       {open && (
         <SubmitButton disabled={!dirty || saving} onClick={() => void send()}>
-          {saving ? "Sending…" : response ? "Update guess" : "Submit guess"}
+          {saving ? "Invio in corso…" : response ? "Cambia la stima" : "Invia la stima"}
         </SubmitButton>
       )}
       {open && (
         <Hint>
-          Closest guess wins. If several people are equally close, one winner is drawn at random among them.
+          Vince chi si avvicina di più. Se più persone sono alla stessa distanza, il vincitore si estrae a
+          sorte tra loro.
         </Hint>
       )}
       {outcome ? (
         <EstimateVerdict {...outcome} mine={response?.number} />
       ) : !open ? (
         response ? (
-          <Verdict tone="info" icon="hourglass" title="Guesses locked">
-            You guessed <b>{format(response.number)}</b>. Waiting for the big reveal…
+          <Verdict tone="info" icon="hourglass" title="Stime bloccate">
+            La tua stima: <b>{format(response.number)}</b>. Tra poco si scopre il numero…
           </Verdict>
         ) : (
-          <Verdict tone="info" icon="lock" title="Guesses are closed">
-            No guess from you this time.
+          <Verdict tone="info" icon="lock" title="Stime chiuse">
+            Stavolta nessuna stima da parte tua.
           </Verdict>
         )
       ) : response && !dirty ? (
-        <Saved id={response}>Guess saved. You can change it until the reveal.</Saved>
+        <Saved id={response}>Stima salvata. Puoi cambiarla finché non si scopre il numero.</Saved>
       ) : (
-        <Hint className="text-center">One guess per person.</Hint>
+        <Hint className="text-center">Una stima a persona.</Hint>
       )}
     </div>
   )
 }
 
-const format = (number: number) => number.toLocaleString("en")
+const format = (number: number) => number.toLocaleString("it")
 
 function EstimateVerdict({
   draw,
@@ -169,23 +170,23 @@ function EstimateVerdict({
   points: number | null
   mine: number | undefined
 }) {
-  const cheer = useOneOf(["You won!", "Best guess in the room!", "Human calculator!"])
+  const cheer = useOneOf(["Hai vinto!", "La stima migliore della sala!", "Calcolatrice umana!"])
   const real = <b>{format(draw.number)}</b>
   const winner = draw.winner
   if (youWon) {
     return draw.distance === 0 ? (
-      <Verdict solution points={points} tone="win" icon="target" title="Spot on!">
-        The real number was exactly {real}. You win!
+      <Verdict solution points={points} tone="win" icon="target" title="Centro pieno!">
+        Il numero vero era esattamente {real}. Hai vinto!
       </Verdict>
     ) : (
       <Verdict solution points={points} tone="win" icon="trophy" title={cheer}>
-        The real number was {real}: your {format(mine ?? 0)} was the closest guess.
+        Il numero vero era {real}: la tua stima di {format(mine ?? 0)} era la più vicina.
       </Verdict>
     )
   }
   const winnerLine = winner
-    ? `${winner.name} wins with ${format(winner.number)}.`
-    : "Nobody guessed this time."
+    ? `Vince ${winner.name} con ${format(winner.number)}.`
+    : "Stavolta nessuno ha giocato."
   if (mine === undefined) {
     return (
       <Verdict
@@ -193,7 +194,7 @@ function EstimateVerdict({
         points={points}
         tone="info"
         icon="target"
-        title={`The real number was ${format(draw.number)}`}
+        title={`Il numero vero era ${format(draw.number)}`}
       >
         {winnerLine}
       </Verdict>
@@ -202,42 +203,61 @@ function EstimateVerdict({
   const off = Math.abs(mine - draw.number)
   if (off === draw.distance) {
     return (
-      <Verdict solution points={points} tone="lose" icon="shuffle" title="So close!">
-        You tied for the closest guess with {draw.tied - 1 === 1 ? "someone else" : `${draw.tied - 1} others`}
-        , but the random draw picked {winner?.name}.
+      <Verdict solution points={points} tone="lose" icon="shuffle" title="Per un pelo!">
+        Eri tra i più vicini insieme a{" "}
+        {draw.tied - 1 === 1 ? "un'altra persona" : `altre ${draw.tied - 1} persone`}, ma il sorteggio ha
+        scelto {winner?.name}.
       </Verdict>
     )
   }
   const ratio = off / Math.max(draw.number, 1)
   const [icon, title] =
     ratio <= 0.1
-      ? (["target", "Argh, so close!"] as const)
+      ? (["target", "Argh, quasi!"] as const)
       : ratio <= 0.5
-        ? (["target", "Not bad!"] as const)
-        : (["circle-x", "Way off!"] as const)
+        ? (["target", "Niente male!"] as const)
+        : (["circle-x", "Fuori strada!"] as const)
   return (
     <Verdict solution points={points} tone="lose" icon={icon} title={title}>
-      The real number was {real}, you guessed {format(mine)}. {winnerLine}
+      Il numero vero era {real}, la tua stima era {format(mine)}. {winnerLine}
     </Verdict>
   )
 }
 
 function Results({ results }: { config: NumberEstimateConfig; results: NumberEstimateResults }) {
+  const t = useT()
+  const winner = results.draw?.winner
   return (
     <div className="space-y-4 text-sm text-slate-700">
-      <p className="text-slate-500">{results.totalParticipants} participants</p>
+      <p className="text-slate-500">
+        {t(
+          plural(
+            results.totalParticipants,
+            { it: "partecipante", en: "participant" },
+            { it: "partecipanti", en: "participants" },
+          ),
+        )}
+      </p>
       {results.draw && (
         <>
           <p className="font-display text-5xl font-medium tracking-tight text-pn tabular-nums">
             {results.draw.number}
           </p>
           <p>
-            {results.draw.winner
-              ? `Winner: ${results.draw.winner.name} (${results.draw.winner.number}), distance ${results.draw.distance}`
-              : "No participants: no winner."}
+            {winner
+              ? t({
+                  it: `Vincitore: ${winner.name} (${winner.number}), distanza ${results.draw.distance}`,
+                  en: `Winner: ${winner.name} (${winner.number}), distance ${results.draw.distance}`,
+                })
+              : t({ it: "Nessun partecipante: nessun vincitore.", en: "No participants: no winner." })}
           </p>
           {results.draw.tied > 1 && (
-            <p>Winner drawn randomly among {results.draw.tied} equally close guesses.</p>
+            <p>
+              {t({
+                it: `Vincitore estratto a sorte tra ${results.draw.tied} numeri alla stessa distanza.`,
+                en: `Winner drawn randomly among ${results.draw.tied} equally close guesses.`,
+              })}
+            </p>
           )}
         </>
       )}

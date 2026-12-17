@@ -194,7 +194,7 @@ export function SortableList({
     <ol
       ref={listRef}
       className="relative space-y-1.5 tall:space-y-2"
-      aria-label="Drag the items, or use the arrow keys"
+      aria-label="Trascina le voci, o usa i tasti freccia"
     >
       {items.map((item, index) => {
         const dragged = drag?.index === index
@@ -204,7 +204,7 @@ export function SortableList({
           <li
             key={item}
             tabIndex={disabled ? -1 : 0}
-            aria-label={`${item}, position ${index + 1} of ${items.length}`}
+            aria-label={`${item}, posizione ${index + 1} di ${items.length}`}
             onPointerDown={(event) => start(index, event)}
             onPointerMove={move}
             onPointerUp={end}
@@ -250,7 +250,7 @@ export function ShowHide({ label, children }: { label: string; children: ReactNo
         onClick={() => setShown(!shown)}
         className="flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-sm font-medium text-pn transition hover:bg-white/70 [&>svg]:size-4"
       >
-        {shown ? "Hide" : "Show"} {label}
+        {shown ? "Nascondi" : "Mostra"} {label}
         <Icon name="chevron-down" className={cx("transition-transform", shown && "rotate-180")} />
       </button>
       {shown && <div className="animate-pop-in">{children}</div>}
@@ -261,8 +261,9 @@ export function ShowHide({ label, children }: { label: string; children: ReactNo
 /** Tells audience members the name results will show for them, taken from their account. */
 export function ShownAs({ name }: { name: string }) {
   return (
-    <p className="truncate text-xs text-slate-500" title="The name on your PoliNetwork account">
-      Playing as <b className="font-semibold text-slate-800">{name}</b> · it can appear on the screen
+    <p className="truncate text-xs text-slate-500" title="Il nome del tuo account PoliNetwork">
+      Partecipi come <b className="font-semibold text-slate-800">{name}</b> · il tuo nome può comparire sullo
+      schermo
     </p>
   )
 }
@@ -333,9 +334,10 @@ export function Verdict({
                   ? "bg-pn text-white"
                   : "bg-white/70 text-slate-500 ring-[1.5px] ring-slate-300 ring-inset",
               )}
-              title={counts ? undefined : "This game does not count towards the leaderboard"}
+              title={counts ? undefined : "Questo gioco non conta per la classifica"}
             >
-              +{points.toLocaleString("en")} points{!counts && " · just for fun"}
+              +{points.toLocaleString("it")} {points === 1 ? "punto" : "punti"}
+              {!counts && " · solo per divertimento"}
             </p>
           )}
         </div>
@@ -347,7 +349,7 @@ export function Verdict({
             onClick={() => setShown(true)}
             className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-sm font-medium text-pn transition hover:bg-white/70 [&>svg]:size-4"
           >
-            <Icon name="eye" /> Show the answer
+            <Icon name="eye" /> Mostra la risposta
           </button>
         ) : (
           <div className="animate-pop-in mt-3 text-sm text-pretty text-slate-600 [&_b]:text-slate-800">
@@ -358,7 +360,7 @@ export function Verdict({
                 onClick={() => setShown(false)}
                 className="ml-1.5 font-medium text-pn underline underline-offset-2"
               >
-                Hide
+                Nascondi
               </button>
             )}
           </div>
@@ -450,11 +452,11 @@ export function Leaderboard({ board }: { board: LeaderboardView }) {
   return (
     <div className="glass animate-pop-in space-y-5 p-6 text-left">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="kicker">Leaderboard</h2>
+        <h2 className="kicker">Classifica</h2>
         <span className="truncate text-xs text-slate-500">{board.title}</span>
       </div>
       {board.top.length === 0 ? (
-        <p className="text-sm text-slate-600">No points yet: the first game is coming up.</p>
+        <p className="text-sm text-slate-600">Ancora nessun punto: il primo gioco sta per iniziare.</p>
       ) : (
         <ol className="divide-y-[1.5px] divide-white/85">
           {board.top.map((entry, index) => (
@@ -467,7 +469,7 @@ export function Leaderboard({ board }: { board: LeaderboardView }) {
               <Rank rank={entry.rank} />
               <span className="min-w-0 flex-1 truncate font-headline text-slate-800">{entry.name}</span>
               <span className="font-display text-lg font-medium text-pn tabular-nums">
-                {entry.points.toLocaleString("en")}
+                {entry.points.toLocaleString("it")}
               </span>
             </li>
           ))}
@@ -485,12 +487,13 @@ export function MyPlace({ board, className }: { board: LeaderboardView; classNam
     <p className={cx("text-center text-sm text-slate-600", className)}>
       {me ? (
         <>
-          You're <b className="font-semibold text-slate-800">#{me.rank}</b> of {players} with{" "}
-          <b className="font-display font-semibold text-pn tabular-nums">{me.points.toLocaleString("en")}</b>{" "}
-          points{me.rank === 1 && " 👑"}
+          Sei <b className="font-semibold text-slate-800">{me.rank}°</b> su {players} con{" "}
+          <b className="font-display font-semibold text-pn tabular-nums">{me.points.toLocaleString("it")}</b>{" "}
+          {me.points === 1 ? "punto" : "punti"}
+          {me.rank === 1 && " 👑"}
         </>
       ) : (
-        "Play the next game to get on the board."
+        "Gioca alla prossima partita per entrare in classifica."
       )}
     </p>
   )

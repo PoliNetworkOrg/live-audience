@@ -70,3 +70,9 @@ export function useT() {
   const { lang } = useLang()
   return useCallback((text: Text) => text[lang], [lang])
 }
+
+/** "1 partecipante", "3 partecipanti": a count with its noun, in both languages. */
+export function plural(count: number, one: Text, many: Text): Text {
+  const noun = count === 1 ? one : many
+  return { it: `${count} ${noun.it}`, en: `${count} ${noun.en}` }
+}

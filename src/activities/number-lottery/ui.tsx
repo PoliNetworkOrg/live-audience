@@ -9,7 +9,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
-import { useT } from "../../client/i18n.tsx"
+import { plural, useT } from "../../client/i18n.tsx"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -93,7 +93,7 @@ function Audience({
       <Question>{config.prompt}</Question>
       {open && <ShownAs name={me.name} />}
       <label className={cx("block space-y-2.5", !open && "hidden")}>
-        <span className="block text-sm text-slate-500">Your number, from 0 to 100</span>
+        <span className="block text-sm text-slate-500">Il tuo numero, da 0 a 100</span>
         <input
           type="number"
           min={0}
@@ -108,30 +108,31 @@ function Audience({
       </label>
       {open && (
         <SubmitButton disabled={!dirty || saving} onClick={() => void send()}>
-          {saving ? "Sending…" : response ? "Update guess" : "Submit guess"}
+          {saving ? "Invio in corso…" : response ? "Cambia il numero" : "Invia il numero"}
         </SubmitButton>
       )}
       {open && (
         <Hint>
-          Closest guess wins. If several people are equally close, one winner is drawn at random among them.
+          Vince chi si avvicina di più. Se più persone sono alla stessa distanza, il vincitore si estrae a
+          sorte tra loro.
         </Hint>
       )}
       {outcome ? (
         <LotteryVerdict {...outcome} mine={response?.number} />
       ) : !open ? (
         response ? (
-          <Verdict tone="info" icon="hourglass" title="Guesses locked">
-            Your number is <b>{response.number}</b>. Drumroll for the draw…
+          <Verdict tone="info" icon="hourglass" title="Numeri bloccati">
+            Il tuo numero è <b>{response.number}</b>. Rullo di tamburi per l'estrazione…
           </Verdict>
         ) : (
-          <Verdict tone="info" icon="lock" title="Guesses are closed">
-            You didn't pick a number this time.
+          <Verdict tone="info" icon="lock" title="Giocate chiuse">
+            Stavolta non hai scelto un numero.
           </Verdict>
         )
       ) : response && !dirty ? (
-        <Saved id={response}>Guess saved. You can change it until the draw.</Saved>
+        <Saved id={response}>Numero salvato. Puoi cambiarlo fino all'estrazione.</Saved>
       ) : (
-        <Hint className="text-center">One guess per person.</Hint>
+        <Hint className="text-center">Un numero a persona.</Hint>
       )}
     </div>
   )
@@ -148,28 +149,28 @@ function LotteryVerdict({
   points: number | null
   mine: number | undefined
 }) {
-  const cheer = useOneOf(["You won!", "Winner winner!", "Jackpot!"])
+  const cheer = useOneOf(["Hai vinto!", "Vittoria!", "Jackpot!"])
   const winner = draw.winners[0]
   if (youWon) {
     return (
       <Verdict solution points={points} tone="win" icon="trophy" title={cheer}>
-        The number was <b>{draw.number}</b>
-        {draw.distance === 0 ? ": you nailed it exactly!" : `, and your ${mine} was the closest.`}
+        Il numero era <b>{draw.number}</b>
+        {draw.distance === 0 ? ": l'hai preso in pieno!" : `, e il tuo ${mine} era il più vicino.`}
       </Verdict>
     )
   }
   if (mine === undefined) {
     return (
-      <Verdict solution points={points} tone="info" icon="target" title={`The number was ${draw.number}`}>
-        {winner?.name} wins with {winner?.number}. Join in next time!
+      <Verdict solution points={points} tone="info" icon="target" title={`Il numero era ${draw.number}`}>
+        Vince {winner?.name} con {winner?.number}. La prossima volta gioca anche tu!
       </Verdict>
     )
   }
   const distance = Math.abs(mine - draw.number)
   if (distance === draw.distance) {
     return (
-      <Verdict solution points={points} tone="lose" icon="shuffle" title="So close!">
-        You tied for the closest guess, but the random draw picked {winner?.name}.
+      <Verdict solution points={points} tone="lose" icon="shuffle" title="Per un pelo!">
+        Eri tra i più vicini, ma il sorteggio ha scelto {winner?.name}.
       </Verdict>
     )
   }
@@ -178,29 +179,46 @@ function LotteryVerdict({
       solution
       tone="lose"
       icon={distance <= 5 ? "target" : "circle-x"}
-      title={distance <= 5 ? "Argh, so close!" : "Not this time"}
+      title={distance <= 5 ? "Argh, quasi!" : "Non stavolta"}
     >
-      The number was <b>{draw.number}</b> and you were {distance} away. {winner?.name} won with{" "}
+      Il numero era <b>{draw.number}</b> e tu eri a {distance} di distanza. Ha vinto {winner?.name} con{" "}
       {winner?.number}.
     </Verdict>
   )
 }
 
 function Results({ results }: { config: NumberLotteryConfig; results: NumberLotteryResults }) {
+  const t = useT()
+  const winner = results.draw?.winners[0]
   return (
     <div className="space-y-4 text-sm text-slate-700">
-      <p className="text-slate-500">{results.totalParticipants} participants</p>
+      <p className="text-slate-500">
+        {t(
+          plural(
+            results.totalParticipants,
+            { it: "partecipante", en: "participant" },
+            { it: "partecipanti", en: "participants" },
+          ),
+        )}
+      </p>
       {results.draw && (
         <div className="space-y-3">
           <p className="font-display text-5xl font-medium tracking-tight text-pn tabular-nums">
             {results.draw.number}
           </p>
           {results.draw.closest.length > 1 && (
-            <p>{results.draw.closest.length} equally close guesses: winner drawn at random among them.</p>
+            <p>
+              {t({
+                it: `${results.draw.closest.length} numeri alla stessa distanza: vincitore estratto a sorte tra loro.`,
+                en: `${results.draw.closest.length} equally close guesses: winner drawn at random among them.`,
+              })}
+            </p>
           )}
           <p className="font-medium">
-            Winner: {results.draw.winners[0]?.name} ({results.draw.winners[0]?.number}), distance{" "}
-            {results.draw.distance}
+            {t({
+              it: `Vincitore: ${winner?.name} (${winner?.number}), distanza ${results.draw.distance}`,
+              en: `Winner: ${winner?.name} (${winner?.number}), distance ${results.draw.distance}`,
+            })}
           </p>
         </div>
       )}
