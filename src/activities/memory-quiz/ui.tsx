@@ -291,7 +291,7 @@ function AnswerReveal({
   children: ReactNode
 }) {
   const revealing = useRevealing(drawnAt, MAGIC_MS, sawUndecided)
-  return revealing ? <MagicReveal kind={revealFor(reveal, drawnAt)} value={answer} /> : children
+  return revealing ? <MagicReveal key={drawnAt} kind={revealFor(reveal, drawnAt)} value={answer} /> : children
 }
 
 /** Points quizzes: everyone right celebrates, the fastest most. */

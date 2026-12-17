@@ -157,7 +157,11 @@ function LotteryReveal({
 }: Parameters<typeof LotteryVerdict>[0] & { reveal?: Reveal; sawUndecided: boolean }) {
   const revealing = useRevealing(props.draw.drawnAt, MAGIC_MS, sawUndecided)
   return revealing ? (
-    <MagicReveal kind={revealFor(reveal, props.draw.drawnAt)} value={String(props.draw.number)} />
+    <MagicReveal
+      key={props.draw.drawnAt}
+      kind={revealFor(reveal, props.draw.drawnAt)}
+      value={String(props.draw.number)}
+    />
   ) : (
     <LotteryVerdict {...props} />
   )

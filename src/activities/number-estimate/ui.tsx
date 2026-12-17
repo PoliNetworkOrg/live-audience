@@ -178,7 +178,11 @@ function EstimateReveal({
 }: Parameters<typeof EstimateVerdict>[0] & { reveal?: Reveal; sawUndecided: boolean }) {
   const revealing = useRevealing(props.draw.drawnAt, MAGIC_MS, sawUndecided)
   return revealing ? (
-    <MagicReveal kind={revealFor(reveal, props.draw.drawnAt)} value={format(props.draw.number)} />
+    <MagicReveal
+      key={props.draw.drawnAt}
+      kind={revealFor(reveal, props.draw.drawnAt)}
+      value={format(props.draw.number)}
+    />
   ) : (
     <EstimateVerdict {...props} />
   )
