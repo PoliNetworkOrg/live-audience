@@ -2,11 +2,20 @@ import { useEffect, useState } from "react"
 import { useLocation } from "wouter"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import { ApiError, api, useApi, useEventStream } from "../api.ts"
-import { useLang, useT } from "../i18n.tsx"
+import { tr, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, Card, Field, Input, Select, Tag, Toggle } from "../ui.tsx"
 import { type ActivitySummary, GroupSelect, setActivityArchived, useGroups } from "./ActivityList.tsx"
-import { activitiesResetEvent, controlStage, PageHeader, resetActivity, useStage } from "./AdminLayout.tsx"
+import {
+  audienceSummary,
+  controlStage,
+  MAIN_STAGE,
+  PageHeader,
+  resetActivity,
+  type StageSummary,
+  useStageOf,
+  useStages,
+} from "./AdminLayout.tsx"
 import { drawLabel as drawText, typeDescription, typeLabel } from "./activity-types.ts"
 import { EmailTags } from "./EmailTags.tsx"
 
@@ -23,8 +32,6 @@ interface Activity {
   audienceActivityId: string | null
   audienceEmails: string[]
   publicName: string | null
-  /** On the home board, alongside the stage. */
-  board: { status: "open" | "closed"; since: number } | null
   countsToLeaderboard: boolean
   archivedAt: number | null
   updatedAt: number
@@ -51,28 +58,6 @@ export function ActivityEditor({ id }: { id: string }) {
     if (latest) setDraft((current) => (current?.id === latest.id ? current : latest))
   }, [loaded.data])
 
-  // The home board is not one of the edits: kept apart, so following it never touches the draft.
-  const [board, setBoard] = useState<Activity["board"]>(null)
-  const loadedBoard = loaded.data?.board ?? null
-  useEffect(() => setBoard(loadedBoard), [loadedBoard])
-  useEffect(() => {
-    // Others change it too (draws closing it, the API, other admins): follow them.
-    let refresh = 0
-    const follow = () => {
-      const request = ++refresh
-      api<Activity>(`/api/admin/activities/${id}`)
-        .then((latest) => {
-          if (request === refresh) setBoard(latest.board)
-        })
-        .catch(() => {})
-    }
-    window.addEventListener(activitiesResetEvent, follow)
-    return () => {
-      ++refresh
-      window.removeEventListener(activitiesResetEvent, follow)
-    }
-  }, [id])
-
   if (loaded.error) return <p className="text-rose-600">{loaded.error.message}</p>
   if (!draft || !loaded.data) return null
 
@@ -95,9 +80,12 @@ export function ActivityEditor({ id }: { id: string }) {
   )
   const archived = saved.archivedAt !== null || Boolean(group?.archived)
   const dirty = JSON.stringify(draft) !== JSON.stringify(loaded.data)
+  // Who sees it is a Secret Santa setting: everything else is seen by the audience of its stage.
+  const ownAudience = draft.type === SECRET_SANTA
+  const blockedByEmails = emailsPending && ownAudience
 
   const save = async () => {
-    if (emailsPending) {
+    if (blockedByEmails) {
       setError(
         new ApiError(
           0,
@@ -161,7 +149,6 @@ export function ActivityEditor({ id }: { id: string }) {
             ...current,
             archivedAt: latest.archivedAt,
             updatedAt: latest.updatedAt,
-            board: latest.board,
           },
       )
       setError(null)
@@ -184,8 +171,7 @@ export function ActivityEditor({ id }: { id: string }) {
           </span>
         }
       >
-        {!offStage && !archived && <HomeButtons activityId={id} board={board} onChange={setBoard} />}
-        {!offStage && !archived && <StageButtons activityId={id} />}
+        {!offStage && !archived && <StageControls activityId={id} />}
       </PageHeader>
       {archived && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-400/15 px-4 py-3 text-sm text-amber-900">
@@ -295,8 +281,8 @@ export function ActivityEditor({ id }: { id: string }) {
               <Field
                 label={t({ it: "Nome mostrato al pubblico", en: "Name shown to the audience" })}
                 hint={t({
-                  it: "Sui telefoni, quando sono aperte più attività insieme. Vuoto: si usa la domanda.",
-                  en: "On phones, when several activities are open at once. Empty: its question is used.",
+                  it: "Sui telefoni, quando qualcuno ha più palchi da guardare. Vuoto: si usa la domanda.",
+                  en: "On phones, when someone has several stages to look at. Empty: its question is used.",
                 })}
               >
                 <Input
@@ -306,72 +292,76 @@ export function ActivityEditor({ id }: { id: string }) {
                 />
               </Field>
             )}
-            <Field
-              label={t({ it: "Chi la vede", en: "Visible to" })}
-              hint={t({
-                it: "Solo chi è iscritto all'attività scelta (per esempio un Secret Santa), o ha una delle email qui sotto, la vede. Tutti gli altri, admin compresi, non vedono nulla sul palco.",
-                en: "Only who signed up to the chosen activity (e.g. a Secret Santa), or has one of the emails below, sees this one. Everybody else, admins included, sees nothing on stage.",
-              })}
-            >
-              <Select
-                value={draft.audienceActivityId ?? ""}
-                onChange={(audienceActivityId) =>
-                  setDraft({ ...draft, audienceActivityId: audienceActivityId || null })
-                }
-                options={[
-                  {
-                    value: "",
-                    label: draft.audienceEmails.length
-                      ? t({
-                          it: "Nessuna attività: solo le email qui sotto",
-                          en: "No activity: only the emails below",
-                        })
-                      : t({ it: "Tutti", en: "Everyone" }),
-                  },
-                  // Its source may have been deleted: then nobody sees it until another one is chosen.
-                  ...(draft.audienceActivityId &&
-                  !activities.data?.some((a) => a.id === draft.audienceActivityId)
-                    ? [
-                        {
-                          value: draft.audienceActivityId,
-                          label: t({
-                            it: "Un'attività eliminata: nessuno",
-                            en: "A deleted activity: nobody",
-                          }),
-                        },
-                      ]
-                    : []),
-                  ...(activities.data ?? [])
-                    // Archived ones stay out of the choice, except the one already chosen.
-                    .filter(
-                      (a) => a.id !== id && (!archivedIds.has(a.id) || a.id === draft.audienceActivityId),
-                    )
-                    // Secret Santas first: their sign-ups are the usual list of people.
-                    .sort((a, b) => Number(b.type === SECRET_SANTA) - Number(a.type === SECRET_SANTA))
-                    .map((a) => ({
-                      value: a.id,
-                      label: t({ it: `Iscritti a "${a.title}"`, en: `Participants of "${a.title}"` }),
-                    })),
-                ]}
-              />
-            </Field>
-            <Field
-              label={t({ it: "La vedono anche queste email", en: "Also visible to these emails" })}
-              htmlFor="audience-emails"
-              hint={t({
-                it: "Scrivi un'email e premi spazio o Invio; puoi anche incollare una lista. Usa l'email del loro account PoliNetwork.",
-                en: "Type an email and press space or Enter; you can also paste a list. Use the email of their PoliNetwork account.",
-              })}
-            >
-              <EmailTags
-                key={emailsKey}
-                id="audience-emails"
-                onPendingChange={setEmailsPending}
-                value={draft.audienceEmails}
-                placeholder="mario.rossi@polinetwork.org"
-                onChange={(audienceEmails) => setDraft({ ...draft, audienceEmails })}
-              />
-            </Field>
+            {ownAudience && (
+              <Field
+                label={t({ it: "Chi lo vede", en: "Visible to" })}
+                hint={t({
+                  it: "Solo chi è iscritto all'attività scelta, o ha una delle email qui sotto, vede questo Secret Santa. Vuoto: tutti.",
+                  en: "Only who took part in the chosen activity, or has one of the emails below, sees this Secret Santa. Empty: everyone.",
+                })}
+              >
+                <Select
+                  value={draft.audienceActivityId ?? ""}
+                  onChange={(audienceActivityId) =>
+                    setDraft({ ...draft, audienceActivityId: audienceActivityId || null })
+                  }
+                  options={[
+                    {
+                      value: "",
+                      label: draft.audienceEmails.length
+                        ? t({
+                            it: "Nessuna attività: solo le email qui sotto",
+                            en: "No activity: only the emails below",
+                          })
+                        : t({ it: "Tutti", en: "Everyone" }),
+                    },
+                    // Its source may have been deleted: then nobody sees it until another one is chosen.
+                    ...(draft.audienceActivityId &&
+                    !activities.data?.some((a) => a.id === draft.audienceActivityId)
+                      ? [
+                          {
+                            value: draft.audienceActivityId,
+                            label: t({
+                              it: "Un'attività eliminata: nessuno",
+                              en: "A deleted activity: nobody",
+                            }),
+                          },
+                        ]
+                      : []),
+                    ...(activities.data ?? [])
+                      // Archived ones stay out of the choice, except the one already chosen.
+                      .filter(
+                        (a) => a.id !== id && (!archivedIds.has(a.id) || a.id === draft.audienceActivityId),
+                      )
+                      // Secret Santas first: their sign-ups are the usual list of people.
+                      .sort((a, b) => Number(b.type === SECRET_SANTA) - Number(a.type === SECRET_SANTA))
+                      .map((a) => ({
+                        value: a.id,
+                        label: t({ it: `Iscritti a "${a.title}"`, en: `Participants of "${a.title}"` }),
+                      })),
+                  ]}
+                />
+              </Field>
+            )}
+            {ownAudience && (
+              <Field
+                label={t({ it: "Lo vedono anche queste email", en: "Also visible to these emails" })}
+                htmlFor="audience-emails"
+                hint={t({
+                  it: "Scrivi un'email e premi spazio o Invio; puoi anche incollare una lista. Usa l'email del loro account PoliNetwork.",
+                  en: "Type an email and press space or Enter; you can also paste a list. Use the email of their PoliNetwork account.",
+                })}
+              >
+                <EmailTags
+                  key={emailsKey}
+                  id="audience-emails"
+                  onPendingChange={setEmailsPending}
+                  value={draft.audienceEmails}
+                  placeholder="mario.rossi@polinetwork.org"
+                  onChange={(audienceEmails) => setDraft({ ...draft, audienceEmails })}
+                />
+              </Field>
+            )}
             <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
               <Toggle
                 label={t({ it: "Solo Soci", en: "Soci only" })}
@@ -399,7 +389,7 @@ export function ActivityEditor({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200/80 pt-5">
             <Button
               variant="primary"
-              disabled={(!dirty && !emailsPending) || saving}
+              disabled={(!dirty && !blockedByEmails) || saving}
               onClick={() => void save()}
             >
               {saving ? t({ it: "Salvataggio…", en: "Saving…" }) : t({ it: "Salva", en: "Save" })}
@@ -461,113 +451,103 @@ function configForType(type: string, previous: unknown): unknown {
 }
 
 /**
- * The home board: open alongside the stage, for as long as needed, to whoever may see it. Several
- * activities can be there at once, so different people can answer different things.
+ * Where the activity is shown: on a stage, with its answers open or closed, or on none yet. With
+ * several stages a picker says which one it goes on; a stage takes one activity at a time.
  */
-function HomeButtons({
-  activityId,
-  board,
-  onChange,
-}: {
-  activityId: string
-  board: Activity["board"]
-  onChange: (board: Activity["board"]) => void
-}) {
+function StageControls({ activityId }: { activityId: string }) {
   const t = useT()
-  const stage = useStage()
+  const stages = useStages()
+  const current = useStageOf(activityId)
+  const [target, setTarget] = useState(MAIN_STAGE)
   const [error, setError] = useState<string | null>(null)
-  const onStage = stage?.activity?.id === activityId
-  // Putting it on stage takes it off the board (the server does it too).
-  useEffect(() => {
-    if (onStage && board) onChange(null)
-  }, [onStage, board, onChange])
-  // On stage it is not on the board; the stage controls are enough.
-  if (onStage) return null
-  const set = async (status: "open" | "closed" | null) => {
+  if (!stages) return null
+  const act = async (stageId: string, action: Parameters<typeof controlStage>[1]) => {
     try {
-      await api(`/api/admin/activities/${activityId}/board`, { body: { status } })
-      onChange(status === null ? null : { status, since: board?.since ?? Date.now() })
+      await controlStage(stageId, action)
       setError(null)
-      window.dispatchEvent(new Event(activitiesResetEvent))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }
-  return (
-    <>
-      {error && <span className="text-sm text-rose-600">{error}</span>}
-      {board ? (
-        <>
-          <Tag tone={board.status === "open" ? "live" : "warn"}>
-            {board.status === "open"
-              ? t({ it: "in home · aperta", en: "on home · open" })
-              : t({ it: "in home · chiusa", en: "on home · closed" })}
-          </Tag>
-          {board.status === "open" ? (
-            <Button onClick={() => void set("closed")}>
-              <Icon name="lock" /> {t({ it: "Chiudi in home", en: "Close on home" })}
-            </Button>
-          ) : (
-            <Button variant="success" onClick={() => void set("open")}>
-              <Icon name="play" /> {t({ it: "Apri in home", en: "Open on home" })}
-            </Button>
-          )}
-          <Button variant="ghost" onClick={() => void set(null)}>
-            {t({ it: "Togli dalla home", en: "Take off home" })}
-          </Button>
-        </>
-      ) : (
-        <Button
-          onClick={() => void set("open")}
-          title={t({
-            it: "La apre sui telefoni accanto al palco, finché non la togli",
-            en: "Open it on phones alongside the stage, until you take it off",
-          })}
-        >
-          <Icon name="layers" /> {t({ it: "Apri in home", en: "Open on home" })}
-        </Button>
-      )}
-    </>
+  const failed = error && (
+    <span role="alert" className="text-sm text-rose-600">
+      {error}
+    </span>
   )
-}
-
-function StageButtons({ activityId }: { activityId: string }) {
-  const t = useT()
-  const stage = useStage()
-  const onStage = stage?.activity?.id === activityId
-  if (onStage) {
+  if (current) {
+    const open = current.status === "open"
     return (
       <>
-        <Tag tone={stage?.status === "open" ? "live" : "warn"}>
-          {stage?.status === "open"
-            ? t({ it: "sul palco · aperta", en: "on stage · open" })
-            : t({ it: "sul palco · chiusa", en: "on stage · closed" })}
+        {failed}
+        <Tag tone={open ? "live" : "warn"} className="max-w-64">
+          <span className="truncate">
+            {stages.length > 1 ? current.name : t({ it: "sul palco", en: "on stage" })}
+          </span>{" "}
+          · {open ? t({ it: "aperta", en: "open" }) : t({ it: "chiusa", en: "closed" })}
         </Tag>
-        {stage?.status === "open" ? (
-          <Button onClick={() => void controlStage("close")}>
+        {open ? (
+          <Button onClick={() => void act(current.id, "close")}>
             <Icon name="lock" /> {t({ it: "Chiudi risposte", en: "Close answers" })}
           </Button>
         ) : (
-          <Button variant="success" onClick={() => void controlStage("open")}>
+          <Button variant="success" onClick={() => void act(current.id, "open")}>
             <Icon name="play" /> {t({ it: "Apri risposte", en: "Open answers" })}
           </Button>
         )}
-        <Button variant="ghost" onClick={() => void controlStage("clear")}>
+        <Button variant="ghost" onClick={() => void act(current.id, "clear")}>
           {t({ it: "Togli dal palco", en: "Take off stage" })}
         </Button>
       </>
     )
   }
+  const chosen = stages.find((stage) => stage.id === target) ?? stages.find((stage) => stage.main)
+  if (!chosen) return null
   return (
     <>
-      <Button onClick={() => void controlStage({ activity: activityId, status: "closed" })}>
+      {failed}
+      {stages.length > 1 && (
+        <Select
+          className="w-56"
+          value={chosen.id}
+          onChange={setTarget}
+          options={stages.map((stage) => ({
+            value: stage.id,
+            label: stage.name,
+            description: stageDescription(stage),
+          }))}
+        />
+      )}
+      <Button
+        onClick={() => void act(chosen.id, { activity: activityId, status: "closed" })}
+        title={replaces(chosen)}
+      >
         {t({ it: "Mostra (chiusa)", en: "Show (closed)" })}
       </Button>
-      <Button variant="success" onClick={() => void controlStage({ activity: activityId, status: "open" })}>
-        <Icon name="play" /> {t({ it: "Sul palco e apri", en: "Put on stage & open" })}
+      <Button
+        variant="success"
+        onClick={() => void act(chosen.id, { activity: activityId, status: "open" })}
+        title={replaces(chosen)}
+      >
+        <Icon name="play" /> {t({ it: "Mostra e apri", en: "Show & open" })}
       </Button>
     </>
   )
+}
+
+/** Who sees a stage and what is on it, under its name in the picker. */
+function stageDescription(stage: StageSummary) {
+  const who = audienceSummary(stage.audience)
+  return stage.activity ? `${who} · ${tr({ it: "ora:", en: "now:" })} ${stage.activity.title}` : who
+}
+
+/** Tells that putting this on a busy stage takes off what is there. */
+function replaces(stage: StageSummary) {
+  return stage.activity
+    ? tr({
+        it: `Prende il posto di "${stage.activity.title}" su ${stage.name}`,
+        en: `Takes the place of "${stage.activity.title}" on ${stage.name}`,
+      })
+    : undefined
 }
 
 function ResultsPanel({ activity }: { activity: Activity }) {

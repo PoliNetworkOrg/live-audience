@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import type { ShownActivity } from "../src/client/audience/ActivityCards.tsx"
 import { ActivityView } from "../src/client/audience/AudiencePage.tsx"
+import type { ShownActivity } from "../src/client/audience/shown.ts"
 
 const me = { id: "one", name: "Sara", canParticipate: true, isAdmin: false }
 const leaderboard = { title: "Quiz night", top: [], players: 2, me: { rank: 1, points: 987 } }
@@ -24,7 +24,6 @@ const poll: ShownActivity = {
   status: "open",
   myResponse: { choices: ["yes"] },
   outcome: null,
-  live: true,
 }
 
 function render(shown: ShownActivity, christmas = true, showLeaderboard = false) {
@@ -42,17 +41,15 @@ function render(shown: ShownActivity, christmas = true, showLeaderboard = false)
 
 describe("audience activity layout", () => {
   for (const christmas of [true, false]) {
-    for (const live of [true, false]) {
-      for (const status of ["open", "closed"] as const) {
-        it(`keeps the ${status} poll free of rankings (Christmas=${christmas}, stage=${live})`, () => {
-          const html = render({ ...poll, live, status }, christmas)
-          expect(html).toContain("Ci sarai il 12 Dicembre?")
-          expect(html).not.toContain("987")
-          expect(html).not.toContain("Quiz night")
-          expect(html).not.toContain("Leaderboard")
-          expect(html).not.toContain("Play the next game")
-        })
-      }
+    for (const status of ["open", "closed"] as const) {
+      it(`keeps the ${status} poll free of rankings (Christmas=${christmas})`, () => {
+        const html = render({ ...poll, status }, christmas)
+        expect(html).toContain("Ci sarai il 12 Dicembre?")
+        expect(html).not.toContain("987")
+        expect(html).not.toContain("Quiz night")
+        expect(html).not.toContain("Leaderboard")
+        expect(html).not.toContain("Play the next game")
+      })
     }
   }
 

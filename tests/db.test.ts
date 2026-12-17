@@ -53,9 +53,9 @@ describe("openDatabase", () => {
     old.close()
 
     const db = openDatabase(path)
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(8)
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(9)
     expect(tables(db)).toEqual(
-      expect.arrayContaining(["presentations", "scores", "secret_santa_admin_actions"]),
+      expect.arrayContaining(["presentations", "scores", "secret_santa_admin_actions", "stages"]),
     )
     expect(columns(db, "activities")).toEqual(
       expect.arrayContaining([
@@ -78,7 +78,7 @@ describe("openDatabase", () => {
     const path = tempPath()
     openDatabase(path).close()
     const db = openDatabase(path)
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(8)
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(9)
     db.close()
   })
 })
@@ -89,7 +89,7 @@ describe("the groups migration", () => {
     const path = tempPath()
     const db = openDatabase(path)
     db.exec(
-      "ALTER TABLE activities DROP COLUMN archived_at; ALTER TABLE presentations DROP COLUMN mode; ALTER TABLE presentations DROP COLUMN archived_at; PRAGMA user_version = 7;",
+      "DROP TABLE stages; ALTER TABLE activities DROP COLUMN archived_at; ALTER TABLE presentations DROP COLUMN mode; ALTER TABLE presentations DROP COLUMN archived_at; PRAGMA user_version = 7;",
     )
     db.exec("INSERT INTO presentations (id, slug, title, created_at) VALUES ('talk', 'talk', 'Talk', 1)")
     if (withGeneraleSlug)
@@ -132,11 +132,124 @@ describe("the groups migration", () => {
     const path = tempPath()
     const fresh = openDatabase(path)
     fresh.exec(
-      "ALTER TABLE activities DROP COLUMN archived_at; ALTER TABLE presentations DROP COLUMN mode; ALTER TABLE presentations DROP COLUMN archived_at; PRAGMA user_version = 7;",
+      "DROP TABLE stages; ALTER TABLE activities DROP COLUMN archived_at; ALTER TABLE presentations DROP COLUMN mode; ALTER TABLE presentations DROP COLUMN archived_at; PRAGMA user_version = 7;",
     )
     fresh.close()
     const upgraded = openDatabase(path)
     expect(upgraded.prepare("SELECT COUNT(*) AS n FROM presentations").get()).toEqual({ n: 0 })
     upgraded.close()
+  })
+})
+
+describe("the stages migration", () => {
+  /** A database one step before stages: user_version 8, the old stage in settings. */
+  function beforeStages(setup: (db: DatabaseSync) => void) {
+    const path = tempPath()
+    const db = openDatabase(path)
+    db.exec("DROP TABLE stages; PRAGMA user_version = 8;")
+    db.exec("INSERT INTO presentations (id, slug, title, created_at) VALUES ('talk', 'talk', 'Talk', 1)")
+    setup(db)
+    db.close()
+    return openDatabase(path)
+  }
+  const activity = (
+    db: DatabaseSync,
+    id: string,
+    fields: { type?: string; source?: string; emails?: string[]; board?: string; since?: number } = {},
+  ) =>
+    db
+      .prepare(
+        "INSERT INTO activities (id, slug, type, title, config, presentation_id, audience_activity_id, audience_emails, board_status, board_since, created_at, updated_at) VALUES (?, ?, ?, ?, '{}', 'talk', ?, ?, ?, ?, ?, 1)",
+      )
+      .run(
+        id,
+        id,
+        fields.type ?? "poll",
+        `Title ${id}`,
+        fields.source ?? null,
+        JSON.stringify(fields.emails ?? []),
+        fields.board ?? null,
+        fields.since ?? null,
+        Number(id.replace(/\D/g, "") || 0),
+      )
+  const stages = (db: DatabaseSync) =>
+    db
+      .prepare(
+        "SELECT id, name, position, audience, audience_activity_id, audience_emails, activity_id, status FROM stages ORDER BY position",
+      )
+      .all() as Record<string, unknown>[]
+
+  it("makes the old stage the main one and keeps the running presentation", () => {
+    const db = beforeStages((db) => {
+      activity(db, "a1")
+      db.exec(
+        `INSERT INTO settings (key, value) VALUES ('stage', '{"activityId":"a1","status":"open","changedAt":5,"presentationId":"talk"}')`,
+      )
+    })
+    expect(stages(db)).toEqual([
+      expect.objectContaining({
+        id: "main",
+        name: "Palco principale",
+        audience: "everyone",
+        activity_id: "a1",
+        status: "open",
+      }),
+    ])
+    expect(db.prepare("SELECT value FROM settings WHERE key = 'presentation'").get()).toEqual({
+      value: '"talk"',
+    })
+    expect(db.prepare("SELECT 1 FROM settings WHERE key = 'stage'").get()).toBeUndefined()
+    db.close()
+  })
+
+  it("turns each audience into a stage, keeps restricted activities off the main stage, and empties the board", () => {
+    const db = beforeStages((db) => {
+      activity(db, "santa1", { type: "secret-santa", emails: ["kept@x.it"] })
+      activity(db, "a2", { source: "santa1" })
+      activity(db, "a3", { source: "santa1", board: "open", since: 10 })
+      activity(db, "a4", { emails: ["b@x.it", "a@x.it"], board: "closed", since: 20 })
+      activity(db, "a5", { emails: ["a@x.it", "b@x.it"], board: "open", since: 30 })
+      activity(db, "a6", { board: "open", since: 40 })
+      activity(db, "a7", { board: "closed", since: 50 })
+      db.exec(
+        `INSERT INTO settings (key, value) VALUES ('stage', '{"activityId":"a2","status":"open","changedAt":5,"presentationId":null}')`,
+      )
+    })
+    const rows = stages(db)
+    expect(rows).toEqual([
+      expect.objectContaining({
+        name: "2 email",
+        audience: "people",
+        audience_emails: '["a@x.it","b@x.it"]',
+        activity_id: "a5",
+        status: "open",
+      }),
+      expect.objectContaining({
+        name: 'Iscritti a "Title santa1"',
+        audience_activity_id: "santa1",
+        activity_id: "a2",
+        status: "open",
+      }),
+      expect.objectContaining({ id: "main", activity_id: null }),
+      expect.objectContaining({
+        id: "bacheca",
+        name: "Bacheca",
+        audience: "everyone",
+        activity_id: "a7",
+        status: "closed",
+      }),
+    ])
+    expect(db.prepare("SELECT COUNT(*) AS n FROM activities WHERE board_status IS NOT NULL").get()).toEqual({
+      n: 0,
+    })
+    // Only the Secret Santa keeps an audience of its own.
+    expect(
+      db
+        .prepare(
+          "SELECT id, audience_activity_id, audience_emails FROM activities WHERE audience_emails <> '[]' OR audience_activity_id IS NOT NULL",
+        )
+        .all(),
+    ).toEqual([{ id: "santa1", audience_activity_id: null, audience_emails: '["kept@x.it"]' }])
+    db.close()
   })
 })

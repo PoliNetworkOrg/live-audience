@@ -5,6 +5,7 @@ import { AdminLayout } from "./admin/AdminLayout.tsx"
 import { ApiPage } from "./admin/ApiPage.tsx"
 import { ArchivePage, GroupList, GroupPage } from "./admin/Groups.tsx"
 import { SettingsPage } from "./admin/SettingsPage.tsx"
+import { StagesPage } from "./admin/StagesPage.tsx"
 import { AudiencePage } from "./audience/AudiencePage.tsx"
 import { LanguageProvider } from "./i18n.tsx"
 
@@ -20,6 +21,9 @@ export function App() {
               </Route>
               <Route path="/groups/:id">{({ id }) => <GroupPage key={id} id={id} />}</Route>
               <Route path="/activities/:id">{({ id }) => <ActivityEditor key={id} id={id} />}</Route>
+              <Route path="/stages">
+                <StagesPage />
+              </Route>
               <Route path="/archive">
                 <ArchivePage />
               </Route>

@@ -56,20 +56,15 @@ export interface Activity {
   /** Only Soci (and admins) may answer. Otherwise anyone signed in with a PoliNetwork account may. */
   membersOnly: boolean
   /**
-   * With this or `audienceEmails`, only people who took part in this other activity (e.g. signed up
-   * to a Secret Santa) or whose email is listed see this one; everybody else, admins included, sees
-   * nothing on stage. Neither: everybody sees it.
+   * Secret Santa only (everything else reaches people through a stage's audience): with this or
+   * `audienceEmails`, only people who took part in this other activity or whose email is listed see
+   * it. Neither: everybody sees it.
    */
   audienceActivityId: string | null
   /** Emails that may see it too, lower case. Personal data: never leaves through the API key. */
   audienceEmails: string[]
   /** What phones call it on cards; null: its question or prompt. The title stays for admins. */
   publicName: string | null
-  /**
-   * On the home board: open alongside the stage, with its own status, until taken off. An activity
-   * is on the stage or on the board, never both. Null: not on the board.
-   */
-  board: { status: StageStatus; since: number } | null
   /** Whether its points add up to the presentation's leaderboard. */
   countsToLeaderboard: boolean
   /** When it was archived: off every list and picker, never on stage. Null: in use. */
@@ -115,16 +110,54 @@ export type StageStatus = "open" | "closed"
 /** The audience page's look, a global setting. */
 export type Theme = ThemeId
 
-/** The single global "what is happening right now". Only one presentation exists at a time. */
+/**
+ * The main stage as presentations know it, with the presentation running now. Its fields are the
+ * main stage's; `presentationId` is global.
+ */
 export interface Stage {
   activityId: string | null
   status: StageStatus
   changedAt: number
   /**
    * The presentation running now, whose leaderboard the audience sees. It follows the activities
-   * put on stage and stays when the stage is cleared.
+   * put on any stage and stays when a stage is cleared.
    */
   presentationId: string | null
+}
+
+/** The main stage: always there, for everybody, the one `/api/v1/stage` drives. */
+export const MAIN_STAGE = "main"
+
+/** Who sees a stage. "members": Soci and admins. "people": the participants of an activity and/or some emails. */
+export type StageAudience =
+  | { kind: "everyone" }
+  | { kind: "members" }
+  | { kind: "people"; activityId: string | null; emails: string[] }
+
+export const STAGE_AUDIENCES = ["everyone", "members", "people"] as const
+
+/**
+ * A named stage: its own audience and at most one activity, open or closed. Whoever matches
+ * several sees the first one, in `position` order, with something on it; the others too, a tap away.
+ */
+export interface NamedStage {
+  id: string
+  name: string
+  position: number
+  audience: StageAudience
+  activityId: string | null
+  status: StageStatus
+  changedAt: number
+  createdAt: number
+}
+
+/** Whom an audience is matched against. */
+export interface Viewer {
+  id: string
+  email?: string
+  emailVerified?: boolean
+  canParticipate?: boolean
+  isAdmin?: boolean
 }
 
 /** What audience members receive: the activity on stage, stripped down to what they need. */
@@ -251,11 +284,11 @@ export interface StoreEvents {
   leaderboard: [presentationId: string]
   /** Someone opened or closed the audience page. */
   presence: []
-  /** What is on the home board, or the status of something there, changed. */
-  board: []
+  /** A stage changed: what is on it, its status, its audience, name or order, or it came or went. */
+  stages: []
   /**
-   * Someone joined or left an activity whose participants alone see something on stage or on the
-   * board: who sees it may have changed. Checked once per change, not once per connected phone.
+   * Someone joined or left an activity whose participants alone see a stage with something on it:
+   * who sees it may have changed. Checked once per change, not once per connected phone.
    */
   visibility: []
 }
@@ -271,8 +304,6 @@ interface ActivityRow {
   audience_activity_id: string | null
   audience_emails: string
   public_name: string | null
-  board_status: StageStatus | null
-  board_since: number | null
   counts_to_leaderboard: number
   archived_at: number | null
   created_at: number
@@ -294,8 +325,6 @@ export class StoreError extends Error {
     this.details = details
   }
 }
-
-const IDLE_STAGE: Stage = { activityId: null, status: "closed", changedAt: 0, presentationId: null }
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -398,7 +427,6 @@ export class Store {
       audienceActivityId: this.audienceSource(id, input.audienceActivityId),
       audienceEmails: normalizeEmails(input.audienceEmails ?? []),
       publicName: normalizeName(input.publicName),
-      board: null,
       countsToLeaderboard: input.countsToLeaderboard ?? true,
       ...offStageFields(input.type),
       archivedAt: null,
@@ -444,8 +472,8 @@ export class Store {
   ): Activity {
     const activity = this.requireActivity(id)
     const typeChanged = patch.type !== undefined && patch.type !== activity.type
-    if (typeChanged && (this.getStage().activityId === activity.id || activity.board)) {
-      throw new StoreError(409, "Take this activity off stage and off the home page before changing its type")
+    if (typeChanged && this.stageShowing(activity.id)) {
+      throw new StoreError(409, "Take this activity off stage before changing its type")
     }
     // Answers and draws of the old type would not fit the new one.
     if (
@@ -524,8 +552,7 @@ export class Store {
         updated.updatedAt,
         updated.id,
       )
-    if (this.getStage().activityId === updated.id) this.events.emit("stage", this.getStage())
-    if (updated.board) this.events.emit("board")
+    this.announceStageOf(updated.id)
     this.events.emit("results", updated.id)
     // Its points move with it, or leave the leaderboard.
     if (updated.presentationId !== activity.presentationId) {
@@ -539,7 +566,7 @@ export class Store {
 
   /**
    * Whether the activity is archived, by itself or with its group: it stays off lists and pickers,
-   * and cannot go on stage or on the home board until restored.
+   * and cannot go on a stage until restored.
    */
   isArchived(activity: Activity): boolean {
     if (activity.archivedAt !== null) return true
@@ -547,7 +574,7 @@ export class Store {
     return Boolean(group?.archivedAt)
   }
 
-  /** A group activities may join: an archived one would hide them while on stage or on the board. */
+  /** A group activities may join: an archived one would hide them while on stage. */
   private requireOpenGroup(idOrSlug: string): Presentation {
     const group = this.requirePresentation(idOrSlug)
     if (group.archivedAt !== null)
@@ -560,39 +587,33 @@ export class Store {
       throw new StoreError(409, `"${activity.title}" is archived: restore it before using it`)
   }
 
-  /** Archives an activity (or restores it with false). Archiving takes it off stage and the board. */
+  /** Archives an activity (or restores it with false). Archiving takes it off its stage. */
   setActivityArchived(idOrSlug: string, archived: boolean): Activity {
     const activity = this.requireActivity(idOrSlug)
-    if (archived) this.takeOffStageAndBoard([activity.id])
+    if (archived) this.takeOffStages([activity.id])
     const archivedAt = archived ? (activity.archivedAt ?? Date.now()) : null
     this.db.prepare("UPDATE activities SET archived_at = ? WHERE id = ?").run(archivedAt, activity.id)
     return this.requireActivity(activity.id)
   }
 
-  /** Clears the stage if it shows one of `ids`, and takes them off the home board. */
-  private takeOffStageAndBoard(ids: string[]) {
-    const stage = this.getStage()
-    if (stage.activityId && ids.includes(stage.activityId)) this.clearStage()
-    let boardChanged = false
+  /** Clears every stage that shows one of `ids`. */
+  private takeOffStages(ids: string[]) {
     for (const id of ids) {
-      if (this.getActivity(id)?.board) {
-        this.writeBoard(id, null)
-        boardChanged = true
-      }
+      const stage = this.stageShowing(id)
+      if (stage) this.clearStageOn(stage.id)
     }
-    if (boardChanged) this.events.emit("board")
   }
 
   deleteActivity(id: string): void {
     const activity = this.requireActivity(id)
-    // What is reserved to its participants is now hidden from them: phones must hear about it.
+    // A stage reserved to its participants is now hidden from them: phones must hear about it.
     const wasSource = this.isShownAudienceSource(activity.id)
-    if (this.getStage().activityId === activity.id) this.clearStage()
+    this.takeOffStages([activity.id])
     this.db.prepare("DELETE FROM activities WHERE id = ?").run(activity.id)
     this.clearRound(activity.id)
     this.deleteSecretSantaDraws(activity.id)
     if (activity.presentationId) this.events.emit("leaderboard", activity.presentationId)
-    if (activity.board || wasSource) this.events.emit("board")
+    if (wasSource) this.events.emit("stages")
   }
 
   /** Forgets how a round went: its draw, when it opened. Scores and answers are separate. */
@@ -691,12 +712,12 @@ export class Store {
 
   /**
    * Archives a group with all its activities (or restores it with false): they leave lists, the
-   * stage and the home board, and an archived group stops being the running presentation.
+   * stages, and an archived group stops being the running presentation.
    */
   setPresentationArchived(idOrSlug: string, archived: boolean): Presentation {
     const presentation = this.requirePresentation(idOrSlug)
     if (archived) {
-      this.takeOffStageAndBoard(this.groupActivityIds(presentation.id))
+      this.takeOffStages(this.groupActivityIds(presentation.id))
       if (this.getStage().presentationId === presentation.id) this.setStagePresentation(null)
     }
     const archivedAt = archived ? (presentation.archivedAt ?? Date.now()) : null
@@ -824,7 +845,7 @@ export class Store {
     return row ? JSON.parse(row.response) : null
   }
 
-  /** Saves (or replaces) a user's answer. Only open activities, on stage or on the board, accept them. */
+  /** Saves (or replaces) a user's answer. Only activities open on a stage accept them. */
   respond(activityId: string, user: { id: string; name: string }, response: unknown): unknown {
     const activity = this.getActivity(activityId)
     if (!activity || !this.acceptsAnswers(activity)) {
@@ -887,13 +908,9 @@ export class Store {
     if (this.acceptsAnswers(activity)) this.setSetting(`opened-at:${activity.id}`, Date.now())
     this.events.emit("results", activity.id)
     this.scoresChanged(activity)
-    if (
-      [numberLottery.type, numberEstimate.type, memoryQuiz.type].includes(activity.type) &&
-      this.getStage().activityId === activity.id
-    ) {
-      this.events.emit("stage", this.getStage())
-    }
-    if (activity.board) this.events.emit("board")
+    // Phones drop the verdict of the round that was reset.
+    if ([numberLottery.type, numberEstimate.type, memoryQuiz.type].includes(activity.type))
+      this.announceStageOf(activity.id)
   }
 
   getResults(idOrSlug: string) {
@@ -2169,37 +2186,190 @@ export class Store {
     this.db.prepare("DELETE FROM settings WHERE key = ?").run(`santa-gadget:${activityId}`)
   }
 
-  // ---- stage -----------------------------------------------------------------------------
+  // ---- stages ----------------------------------------------------------------------------
 
+  listStages(): NamedStage[] {
+    const rows = this.db.prepare("SELECT * FROM stages ORDER BY position, created_at, id").all()
+    return (rows as unknown as StageRow[]).map(toNamedStage)
+  }
+
+  getNamedStage(id: string): NamedStage | undefined {
+    const row = this.db.prepare("SELECT * FROM stages WHERE id = ?").get(id)
+    return row ? toNamedStage(row as unknown as StageRow) : undefined
+  }
+
+  requireNamedStage(id: string): NamedStage {
+    const stage = this.getNamedStage(id)
+    if (!stage) throw new StoreError(404, `No stage "${id}"`)
+    return stage
+  }
+
+  /** The stage `activityId` is on, if any: an activity is on one stage at a time. */
+  stageShowing(activityId: string): NamedStage | undefined {
+    const row = this.db.prepare("SELECT * FROM stages WHERE activity_id = ?").get(activityId)
+    return row ? toNamedStage(row as unknown as StageRow) : undefined
+  }
+
+  /** A new stage, empty, above all the others: a narrower audience usually comes first. */
+  createStage(input: { name: string; audience: StageAudience }): NamedStage {
+    const { top } = this.db.prepare("SELECT MIN(position) AS top FROM stages").get() as { top: number | null }
+    const stage: NamedStage = {
+      id: randomUUID(),
+      name: requireStageName(input.name),
+      position: (top ?? 1) - 1,
+      audience: this.checkAudience(input.audience),
+      activityId: null,
+      status: "closed",
+      changedAt: Date.now(),
+      createdAt: Date.now(),
+    }
+    this.db
+      .prepare(
+        "INSERT INTO stages (id, name, position, audience, audience_activity_id, audience_emails, activity_id, status, changed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, 'closed', ?, ?)",
+      )
+      .run(
+        stage.id,
+        stage.name,
+        stage.position,
+        ...audienceColumns(stage.audience),
+        stage.changedAt,
+        stage.createdAt,
+      )
+    this.events.emit("stages")
+    return stage
+  }
+
+  /** Renames a stage or changes its audience. The main one is for everybody, always. */
+  updateStage(id: string, patch: { name?: string; audience?: StageAudience }): NamedStage {
+    const stage = this.requireNamedStage(id)
+    if (id === MAIN_STAGE && patch.audience && patch.audience.kind !== "everyone")
+      throw new StoreError(409, "The main stage is for everybody: make a new stage for a narrower audience")
+    const updated: NamedStage = {
+      ...stage,
+      name: patch.name === undefined ? stage.name : requireStageName(patch.name),
+      audience: patch.audience ? this.checkAudience(patch.audience) : stage.audience,
+    }
+    this.db
+      .prepare(
+        "UPDATE stages SET name = ?, audience = ?, audience_activity_id = ?, audience_emails = ? WHERE id = ?",
+      )
+      .run(updated.name, ...audienceColumns(updated.audience), id)
+    this.events.emit("stages")
+    return updated
+  }
+
+  /** Puts the stages in this order, first first. Every stage must be listed once. */
+  orderStages(ids: string[]): NamedStage[] {
+    const current = this.listStages().map((stage) => stage.id)
+    if (
+      ids.length !== current.length ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => !current.includes(id))
+    )
+      throw new StoreError(400, "List every stage once, in the new order")
+    const move = this.db.prepare("UPDATE stages SET position = ? WHERE id = ?")
+    this.db.exec("BEGIN")
+    try {
+      for (const [index, id] of ids.entries()) move.run(index, id)
+      this.db.exec("COMMIT")
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
+    }
+    this.events.emit("stages")
+    return this.listStages()
+  }
+
+  /** Deletes a stage; what was on it just leaves. The main stage stays. */
+  deleteStage(id: string): void {
+    const stage = this.requireNamedStage(id)
+    if (id === MAIN_STAGE) throw new StoreError(409, "The main stage cannot be deleted")
+    this.db.prepare("DELETE FROM stages WHERE id = ?").run(stage.id)
+    this.events.emit("stages")
+  }
+
+  private checkAudience(audience: StageAudience): StageAudience {
+    if (audience.kind !== "people") return { kind: audience.kind }
+    const activityId = audience.activityId ? this.requireActivity(audience.activityId).id : null
+    const emails = normalizeEmails(audience.emails)
+    if (!activityId && emails.length === 0)
+      throw new StoreError(400, "Choose whose participants see this stage, or list some emails")
+    return { kind: "people", activityId, emails }
+  }
+
+  /** Whether `viewer` is in the audience of `stage`. */
+  canSeeStage(stage: NamedStage, viewer: Viewer): boolean {
+    const { audience } = stage
+    if (audience.kind === "everyone") return true
+    if (audience.kind === "members") return viewer.canParticipate === true || viewer.isAdmin === true
+    if (
+      viewer.email &&
+      viewer.emailVerified === true &&
+      audience.emails.includes(normalizeEmail(viewer.email))
+    )
+      return true
+    if (audience.activityId === null) return false
+    return Boolean(
+      this.db
+        .prepare("SELECT 1 FROM responses WHERE activity_id = ? AND user_id = ?")
+        .get(audience.activityId, viewer.id),
+    )
+  }
+
+  /** The stages `viewer` sees with something on them, first the one that comes first. */
+  stagesFor(viewer: Viewer): { stage: NamedStage; activity: Activity }[] {
+    return this.listStages().flatMap((stage) => {
+      const activity = stage.activityId ? this.getActivity(stage.activityId) : undefined
+      return activity && this.canSeeStage(stage, viewer) ? [{ stage, activity }] : []
+    })
+  }
+
+  /** The main stage, as presentations know it, with the running presentation. */
   getStage(): Stage {
-    // Stages saved before presentations existed have no presentationId.
-    return { ...IDLE_STAGE, ...this.getSetting<Partial<Stage>>("stage") }
+    const main = this.getNamedStage(MAIN_STAGE)
+    return {
+      activityId: main?.activityId ?? null,
+      status: main?.status ?? "closed",
+      changedAt: main?.changedAt ?? 0,
+      presentationId: this.getSetting<string | null>("presentation") ?? null,
+    }
+  }
+
+  /** Puts an activity on the main stage. */
+  setStage(idOrSlug: string, status: StageStatus): Stage {
+    this.putOnStage(MAIN_STAGE, idOrSlug, status)
+    return this.getStage()
   }
 
   /**
-   * Puts an activity on stage (replacing whatever was there) and opens or closes it. Its
-   * presentation becomes the current one; activities outside any presentation leave it as is.
+   * Puts an activity on a stage (replacing whatever was there) and opens or closes it. It leaves
+   * the stage it was on: one place at a time. A presentation group's activity makes it the running
+   * presentation; a live group's leaves that as it is.
    */
-  setStage(idOrSlug: string, status: StageStatus): Stage {
+  putOnStage(stageId: string, idOrSlug: string, status: StageStatus): NamedStage {
+    const stage = this.requireNamedStage(stageId)
     const activity = this.requireActivity(idOrSlug)
     this.assertNotArchived(activity)
-    // Only presentation groups become the running presentation; live ones leave it as it is.
     const group = activity.presentationId ? this.getPresentation(activity.presentationId) : undefined
     if (status === "open") {
       this.assertCanOpen(activity)
       this.markOpened(activity.id)
     }
-    // On stage it leaves the board: it is in one place at a time. Both are written before either
-    // is announced, so phones never see it on neither.
-    if (activity.board) this.writeBoard(activity.id, null)
-    const stage = this.writeStage({
-      activityId: activity.id,
-      status,
-      changedAt: Date.now(),
-      presentationId: group?.mode === "presentation" ? group.id : this.getStage().presentationId,
-    })
-    if (activity.board) this.events.emit("board")
-    return stage
+    const now = Date.now()
+    const before = this.stageShowing(activity.id)
+    // Both are written before either is announced, so phones never see it on neither or on both.
+    this.db.exec("BEGIN")
+    try {
+      if (before && before.id !== stage.id) this.writeStageRow(before.id, null, "closed", now)
+      this.writeStageRow(stage.id, activity.id, status, now)
+      if (group?.mode === "presentation") this.setSetting("presentation", group.id)
+      this.db.exec("COMMIT")
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
+    }
+    this.announceStages(stage.id === MAIN_STAGE || before?.id === MAIN_STAGE)
+    return this.requireNamedStage(stage.id)
   }
 
   /** Starts (or with null, ends) a presentation: the audience sees its leaderboard between activities. */
@@ -2209,22 +2379,39 @@ export class Store {
       throw new StoreError(409, `"${group.title}" is archived: restore it before starting it`)
     if (group?.mode === "live")
       throw new StoreError(409, `"${group.title}" runs live from the admin page, not as a presentation`)
-    const presentationId = group?.id ?? null
-    return this.writeStage({ ...this.getStage(), presentationId, changedAt: Date.now() })
+    this.setSetting("presentation", group?.id ?? null)
+    this.announceStages(true)
+    return this.getStage()
   }
 
-  /** Opens or closes what is on stage, without changing it. */
+  /** Opens or closes what is on the main stage, without changing it. */
   setStageStatus(status: StageStatus): Stage {
-    const stage = this.getStage()
-    if (!stage.activityId) throw new StoreError(409, "Nothing is on stage")
-    return this.setStage(stage.activityId, status)
+    this.setStatusOn(MAIN_STAGE, status)
+    return this.getStage()
   }
 
-  /** Back to the idle screen. */
+  /** Opens or closes what is on a stage, without changing it. */
+  setStatusOn(stageId: string, status: StageStatus): NamedStage {
+    const stage = this.requireNamedStage(stageId)
+    if (!stage.activityId) throw new StoreError(409, "Nothing is on this stage")
+    return this.putOnStage(stage.id, stage.activityId, status)
+  }
+
+  /** Back to the idle screen on the main stage. */
   clearStage(): Stage {
-    return this.writeStage({ ...this.getStage(), activityId: null, status: "closed", changedAt: Date.now() })
+    this.clearStageOn(MAIN_STAGE)
+    return this.getStage()
   }
 
+  /** Takes what is on a stage off it. */
+  clearStageOn(stageId: string): NamedStage {
+    const stage = this.requireNamedStage(stageId)
+    this.writeStageRow(stage.id, null, "closed", Date.now())
+    this.announceStages(stage.id === MAIN_STAGE)
+    return this.requireNamedStage(stage.id)
+  }
+
+  /** The main stage as phones received it before named stages; kept for the API's `results`. */
   getAudienceStage(): AudienceStage {
     const stage = this.getStage()
     const activity = stage.activityId ? this.getActivity(stage.activityId) : undefined
@@ -2249,80 +2436,28 @@ export class Store {
     }
   }
 
-  // ---- home board ------------------------------------------------------------------------
-
-  /** Activities on the home board, in the order they were put there. */
-  listBoard(): Activity[] {
-    const rows = this.db
-      .prepare("SELECT * FROM activities WHERE board_status IS NOT NULL ORDER BY board_since, id")
-      .all() as unknown as ActivityRow[]
-    return rows.map(toActivity)
-  }
-
   /**
-   * Puts an activity on the home board with answers open or closed, or takes it off with null.
-   * Board activities run alongside the stage, each with its own status, until taken off, so
-   * different people can answer different things at once (see `audienceActivityId`).
-   */
-  setBoard(idOrSlug: string, status: StageStatus | null): Activity {
-    const activity = this.requireActivity(idOrSlug)
-    if (status !== null) {
-      this.assertNotArchived(activity)
-      if (activity.type === secretSanta.type)
-        throw new StoreError(409, "Secret Santa already has its own card on the home page")
-      if (this.getStage().activityId === activity.id)
-        throw new StoreError(409, "Take this activity off stage before putting it on the home page")
-    }
-    if (status === "open") {
-      this.assertCanOpen(activity)
-      this.markOpened(activity.id)
-    }
-    const board = status === null ? null : { status, since: activity.board?.since ?? this.nextBoardSince() }
-    this.writeBoard(activity.id, board)
-    this.events.emit("board")
-    return { ...activity, board }
-  }
-
-  /** Now, or just after the newest one there: cards keep the order activities were put there in. */
-  private nextBoardSince(): number {
-    const { newest } = this.db.prepare("SELECT MAX(board_since) AS newest FROM activities").get() as {
-      newest: number | null
-    }
-    return Math.max(Date.now(), (newest ?? 0) + 1)
-  }
-
-  /**
-   * Whether something in front of people (on stage or on the board) is reserved to the
-   * participants of `activityId`: then their sign-ups and withdrawals change what phones show.
+   * Whether a stage with something on it is reserved to the participants of `activityId`: then
+   * their sign-ups and withdrawals change what phones show.
    */
   isShownAudienceSource(activityId: string): boolean {
-    const onStage = this.getStage().activityId
     return Boolean(
       this.db
         .prepare(
-          "SELECT 1 FROM activities WHERE audience_activity_id = ? AND (board_status IS NOT NULL OR id = ?)",
+          "SELECT 1 FROM stages WHERE audience = 'people' AND audience_activity_id = ? AND activity_id IS NOT NULL",
         )
-        .get(activityId, onStage),
+        .get(activityId),
     )
   }
 
-  private writeBoard(activityId: string, board: Activity["board"]) {
-    this.db
-      .prepare("UPDATE activities SET board_status = ?, board_since = ? WHERE id = ?")
-      .run(board?.status ?? null, board?.since ?? null, activityId)
-  }
-
-  /** Whether answers are open on `activity`, on stage or on the board. */
+  /** Whether answers are open on `activity`: it is on a stage, open. */
   acceptsAnswers(activity: Activity): boolean {
-    const stage = this.getStage()
-    if (stage.activityId === activity.id) return stage.status === "open"
-    return activity.board?.status === "open"
+    return this.stageShowing(activity.id)?.status === "open"
   }
 
-  /** Draws and reveals need the activity in front of people: on stage or on the board. */
+  /** Draws and reveals need the activity in front of people: on a stage. */
   private assertLive(activity: Activity) {
-    if (this.getStage().activityId !== activity.id && !activity.board)
-      throw new StoreError(409, "Put this activity on stage first, or on the home page")
+    if (!this.stageShowing(activity.id)) throw new StoreError(409, "Put this activity on a stage first")
   }
 
   /**
@@ -2330,16 +2465,22 @@ export class Store {
    * what announces the change, to call once committed.
    */
   private closeAnswers(activity: Activity, at: number): () => void {
-    const stage = this.getStage()
-    if (stage.activityId === activity.id) {
-      this.setSetting("stage", { ...stage, status: "closed", changedAt: at })
-      return () => this.events.emit("stage", this.getStage())
-    }
-    if (activity.board) {
-      this.writeBoard(activity.id, { ...activity.board, status: "closed" })
-      return () => this.events.emit("board")
-    }
-    return () => {}
+    const stage = this.stageShowing(activity.id)
+    if (!stage) return () => {}
+    this.writeStageRow(stage.id, activity.id, "closed", at)
+    return () => this.announceStages(stage.id === MAIN_STAGE)
+  }
+
+  /** Tells phones and admins that what `activityId` shows changed, if it is on a stage. */
+  private announceStageOf(activityId: string) {
+    const stage = this.stageShowing(activityId)
+    if (stage) this.announceStages(stage.id === MAIN_STAGE)
+  }
+
+  /** `stages` for everybody, and `stage` too when the main stage or the presentation changed. */
+  private announceStages(main: boolean) {
+    if (main) this.events.emit("stage", this.getStage())
+    this.events.emit("stages")
   }
 
   /** Speed points count from the first time answers open in a round. */
@@ -2348,10 +2489,10 @@ export class Store {
       this.setSetting(`opened-at:${activityId}`, Date.now())
   }
 
-  private writeStage(stage: Stage): Stage {
-    this.setSetting("stage", stage)
-    this.events.emit("stage", stage)
-    return stage
+  private writeStageRow(id: string, activityId: string | null, status: StageStatus, changedAt: number) {
+    this.db
+      .prepare("UPDATE stages SET activity_id = ?, status = ?, changed_at = ? WHERE id = ?")
+      .run(activityId, status, changedAt, id)
   }
 
   // ---- presence -------------------------------------------------------------------------
@@ -2464,8 +2605,13 @@ function normalizeEmails(emails: string[]): string[] {
 }
 
 /** A Secret Santa never scores: it may sit in a group, but stays off its leaderboard. */
-function offStageFields(type: string): Partial<Pick<Activity, "countsToLeaderboard">> {
-  return type === secretSanta.type ? { countsToLeaderboard: false } : {}
+function offStageFields(
+  type: string,
+): Partial<Pick<Activity, "countsToLeaderboard" | "audienceActivityId" | "audienceEmails">> {
+  // Everything else reaches people through a stage's audience: it keeps none of its own.
+  return type === secretSanta.type
+    ? { countsToLeaderboard: false }
+    : { audienceActivityId: null, audienceEmails: [] }
 }
 
 function publicDraw(draw: AnySavedDraw | undefined): object | null {
@@ -2494,6 +2640,52 @@ function toPresentation(row: PresentationRow): Presentation {
   }
 }
 
+interface StageRow {
+  id: string
+  name: string
+  position: number
+  audience: string
+  audience_activity_id: string | null
+  audience_emails: string
+  activity_id: string | null
+  status: StageStatus
+  changed_at: number
+  created_at: number
+}
+
+function toNamedStage(row: StageRow): NamedStage {
+  const audience: StageAudience =
+    row.audience === "members"
+      ? { kind: "members" }
+      : row.audience === "people"
+        ? { kind: "people", activityId: row.audience_activity_id, emails: JSON.parse(row.audience_emails) }
+        : { kind: "everyone" }
+  return {
+    id: row.id,
+    name: row.name,
+    position: row.position,
+    audience,
+    activityId: row.activity_id,
+    status: row.status === "open" ? "open" : "closed",
+    changedAt: row.changed_at,
+    createdAt: row.created_at,
+  }
+}
+
+/** The `audience`, `audience_activity_id` and `audience_emails` columns of a stage. */
+function audienceColumns(audience: StageAudience): [string, string | null, string] {
+  return audience.kind === "people"
+    ? ["people", audience.activityId, JSON.stringify(audience.emails)]
+    : [audience.kind, null, "[]"]
+}
+
+function requireStageName(name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed) throw new StoreError(400, "Give the stage a name")
+  if (trimmed.length > 60) throw new StoreError(400, "Keep the stage name within 60 characters")
+  return trimmed
+}
+
 function toActivity(row: ActivityRow): Activity {
   return {
     id: row.id,
@@ -2506,10 +2698,6 @@ function toActivity(row: ActivityRow): Activity {
     audienceActivityId: row.audience_activity_id,
     audienceEmails: JSON.parse(row.audience_emails),
     publicName: row.public_name,
-    board:
-      row.board_status === null
-        ? null
-        : { status: row.board_status, since: row.board_since ?? row.updated_at },
     countsToLeaderboard: row.counts_to_leaderboard === 1,
     archivedAt: row.archived_at,
     createdAt: row.created_at,

@@ -1,12 +1,14 @@
+import { randomUUID } from "node:crypto"
 import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
 /**
  * Plain SQLite through Node's built-in driver: one file, no native dependencies, no ORM.
- * Each entry in `migrations` runs once, in order; append new ones, never edit old ones.
+ * Each entry in `migrations` runs once, in order; append new ones, never edit old ones. An entry is
+ * SQL, or a function for moves plain SQL cannot express; either runs inside one transaction.
  */
-const migrations = [
+const migrations: (string | ((db: Database) => void))[] = [
   `
   CREATE TABLE activities (
     id TEXT PRIMARY KEY,
@@ -97,7 +99,131 @@ const migrations = [
     WHERE EXISTS (SELECT 1 FROM activities WHERE presentation_id IS NULL);
   UPDATE activities SET presentation_id = (SELECT id FROM general_group) WHERE presentation_id IS NULL;
   DROP TABLE general_group;`,
+  // Named stages replace the single stage, the home board and each activity's "Visible to".
+  migrateToStages,
 ]
+
+/**
+ * Named stages: each with its own audience and at most one activity on it. The old single stage
+ * becomes the main one, which presentations drive through the API.
+ *
+ * What only some people saw keeps its audience: every distinct "Visible to" (participants of an
+ * activity and/or a list of emails) of an activity that is not archived becomes a stage, above the
+ * main one. Activities in front of people go where they belong: a restricted one on the main stage
+ * moves to its own stage (it must not become visible to everybody), and what was on the home board
+ * goes on its audience's stage, or on a "Bacheca" stage for everybody, newest first and one per
+ * stage; the rest leave the board. Only a Secret Santa keeps its own audience: it lives off stage.
+ */
+function migrateToStages(db: Database) {
+  db.exec(`CREATE TABLE stages (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    -- Lower comes first: who matches several stages sees the first one with something on it.
+    position INTEGER NOT NULL,
+    -- 'everyone', 'members' (Soci and admins) or 'people' (the activity's participants and/or emails).
+    audience TEXT NOT NULL,
+    -- No foreign keys on purpose: deleting that activity must hide the stage from all but the
+    -- emails, and deleting the activity on stage clears it in code.
+    audience_activity_id TEXT,
+    audience_emails TEXT NOT NULL DEFAULT '[]',
+    activity_id TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'closed',
+    changed_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );`)
+  const now = Date.now()
+  const setting = db.prepare("SELECT value FROM settings WHERE key = 'stage'").get() as
+    | { value: string }
+    | undefined
+  const old = (setting ? JSON.parse(setting.value) : {}) as {
+    activityId?: string | null
+    status?: string
+    changedAt?: number
+    presentationId?: string | null
+  }
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('presentation', ?)").run(
+    JSON.stringify(old.presentationId ?? null),
+  )
+  db.prepare("DELETE FROM settings WHERE key = 'stage'").run()
+
+  type Row = {
+    id: string
+    title: string
+    type: string
+    audience_activity_id: string | null
+    audience_emails: string
+    archived_at: number | null
+    board_status: string | null
+    board_since: number | null
+  }
+  const rows = db
+    .prepare(
+      "SELECT id, title, type, audience_activity_id, audience_emails, archived_at, board_status, board_since FROM activities",
+    )
+    .all() as Row[]
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const emailsOf = (row: Row) => (JSON.parse(row.audience_emails) as string[]).slice().sort()
+  const restricted = (row: Row) =>
+    row.type !== "secret-santa" && (row.audience_activity_id !== null || emailsOf(row).length > 0)
+  const keyOf = (row: Row) => JSON.stringify([row.audience_activity_id, emailsOf(row)])
+
+  const insert = db.prepare(
+    "INSERT INTO stages (id, name, position, audience, audience_activity_id, audience_emails, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  )
+  insert.run("main", "Palco principale", 0, "everyone", null, "[]", now)
+
+  // One stage per audience, in the order activities were created.
+  const stageOf = new Map<string, string>()
+  const shown = (row: Row) => row.board_status !== null || row.id === old.activityId
+  for (const row of rows) {
+    if (!restricted(row) || (row.archived_at !== null && !shown(row))) continue
+    const key = keyOf(row)
+    if (stageOf.has(key)) continue
+    const id = randomUUID()
+    const emails = emailsOf(row)
+    const source = row.audience_activity_id ? byId.get(row.audience_activity_id) : undefined
+    const parts = [
+      ...(row.audience_activity_id
+        ? [`Iscritti a ${source ? `"${source.title}"` : "un'attività eliminata"}`]
+        : []),
+      ...(emails.length ? [emails.length === 1 ? "1 email" : `${emails.length} email`] : []),
+    ]
+    insert.run(
+      id,
+      parts.join(" + "),
+      -1 - stageOf.size,
+      "people",
+      row.audience_activity_id,
+      JSON.stringify(emails),
+      now,
+    )
+    stageOf.set(key, id)
+  }
+
+  const place = db.prepare(
+    "UPDATE stages SET activity_id = ?, status = ?, changed_at = ? WHERE id = ? AND activity_id IS NULL",
+  )
+  const onMain = old.activityId ? byId.get(old.activityId) : undefined
+  if (onMain) {
+    const target = restricted(onMain) ? (stageOf.get(keyOf(onMain)) as string) : "main"
+    place.run(onMain.id, old.status === "open" ? "open" : "closed", old.changedAt ?? now, target)
+  }
+  const board = rows
+    .filter((row) => row.board_status !== null && row.id !== onMain?.id)
+    .sort((a, b) => (b.board_since ?? 0) - (a.board_since ?? 0))
+  for (const row of board) {
+    let target = restricted(row) ? stageOf.get(keyOf(row)) : undefined
+    if (!target) {
+      target = "bacheca"
+      if (!db.prepare("SELECT 1 FROM stages WHERE id = 'bacheca'").get())
+        insert.run(target, "Bacheca", 1, "everyone", null, "[]", now)
+    }
+    place.run(row.id, row.board_status === "open" ? "open" : "closed", row.board_since ?? now, target)
+  }
+
+  db.exec(`UPDATE activities SET board_status = NULL, board_since = NULL;
+    UPDATE activities SET audience_activity_id = NULL, audience_emails = '[]' WHERE type <> 'secret-santa';`)
+}
 
 export type Database = DatabaseSync
 
@@ -109,7 +235,7 @@ export function openDatabase(path: string): Database {
   for (let i = version; i < migrations.length; i++) {
     db.exec("BEGIN")
     try {
-      db.exec(migrations[i] as string)
+      runMigration(db, migrations[i] as string | ((db: Database) => void))
       db.exec(`PRAGMA user_version = ${i + 1}`)
       db.exec("COMMIT")
     } catch (error) {
@@ -118,6 +244,11 @@ export function openDatabase(path: string): Database {
     }
   }
   return db
+}
+
+function runMigration(db: Database, migration: string | ((db: Database) => void)) {
+  if (typeof migration === "string") db.exec(migration)
+  else migration(db)
 }
 
 function userVersion(db: Database): number {
@@ -144,7 +275,7 @@ function repairSecretSantaBranch(db: Database, version: number): number {
   const repaired = FIRST_SANTA + (version - 1)
   db.exec("BEGIN")
   try {
-    for (const i of MAIN_ONLY) db.exec(migrations[i] as string)
+    for (const i of MAIN_ONLY) runMigration(db, migrations[i] as string)
     db.exec(`PRAGMA user_version = ${repaired}`)
     db.exec("COMMIT")
   } catch (error) {

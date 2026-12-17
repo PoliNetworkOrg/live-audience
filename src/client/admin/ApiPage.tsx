@@ -103,6 +103,22 @@ export function ApiPage() {
               </td>
             </tr>
             <tr>
+              <td>GET /api/v1/stages</td>
+              <td>
+                Every stage, highest first, with what is on it; <code>main</code> is the one of /stage
+              </td>
+            </tr>
+            <tr>
+              <td>POST /api/v1/stages/:id</td>
+              <td>
+                <code>{'{ "activity": "<slug>", "status": "open" | "closed" }'}</code> on that stage
+              </td>
+            </tr>
+            <tr>
+              <td>POST /api/v1/stages/:id/open · /close · /clear</td>
+              <td>Open, close or empty one stage</td>
+            </tr>
+            <tr>
               <td>GET /api/v1/activities</td>
               <td>All activities with their config</td>
             </tr>
@@ -143,7 +159,8 @@ export function ApiPage() {
               <td>
                 Server-Sent Events: <code>stage</code> on every change, <code>results</code> for what is on
                 stage (or for <code>?activity=&lt;slug&gt;</code> only), <code>leaderboard</code> for the
-                running presentation, <code>audience</code> whenever people connect, leave or answer
+                running presentation, <code>audience</code> whenever people connect, leave or answer,{" "}
+                <code>stages</code> whenever a stage changes
               </td>
             </tr>
           </tbody>

@@ -153,7 +153,7 @@ describe("secret santa", () => {
     expect((await join("c")).status).toBe(403)
   })
 
-  it("shows an activity reserved to its participants to them alone, admins included", async () => {
+  it("shows a stage reserved to its participants to them alone, admins included", async () => {
     const { call, join, activity, store } = setup()
     for (const id of ["a", "b"]) expect((await join(id)).status).toBe(200)
     const poll = store.createActivity({ type: "poll", title: "Presenza", slug: "presenza" })
@@ -166,39 +166,48 @@ describe("secret santa", () => {
         ],
         maxChoices: 1,
       },
-      audienceActivityId: activity.slug,
     })
-    expect(store.requireActivity(poll.id).audienceActivityId).toBe(activity.id)
-    store.setStage(poll.id, "open")
+    const stage = store.createStage({
+      name: "Iscritti",
+      audience: { kind: "people", activityId: activity.slug, emails: [] },
+    })
+    expect(stage.audience).toEqual({ kind: "people", activityId: activity.id, emails: [] })
+    store.putOnStage(stage.id, poll.id, "open")
     const vote = (as: string) =>
       call("/api/audience/respond", as, "POST", { activityId: poll.id, response: { choices: ["y"] } })
 
-    expect((await call("/api/audience/stage", "a")).json).toMatchObject({ activity: { id: poll.id } })
+    expect((await call("/api/audience/stage", "a")).json).toMatchObject({
+      stages: [{ activity: { id: poll.id } }],
+    })
     expect((await vote("a")).status).toBe(200)
-    // Everybody else sees an empty stage and cannot answer, admins too.
+    // Everybody else sees nothing and cannot answer, admins too.
     for (const id of ["c", "socio", "admin"]) {
-      expect((await call("/api/audience/stage", id)).json).toMatchObject({ activity: null, myResponse: null })
+      expect((await call("/api/audience/stage", id)).json).toMatchObject({ stages: [] })
       expect((await vote(id)).status).toBe(409)
     }
     // Withdrawing from the Secret Santa takes it away.
     expect((await call(`/api/secret-santa/${activity.id}/entry`, "b", "DELETE")).status).toBe(200)
-    expect((await call("/api/audience/stage", "b")).json).toMatchObject({ activity: null })
+    expect((await call("/api/audience/stage", "b")).json).toMatchObject({ stages: [] })
     // The presentation API tells which activity, never who.
-    const listed = (await call(`/api/v1/activities?key=${store.getApiKey()}`)).json
-    expect(listed.find((a: { id: string }) => a.id === poll.id)).toMatchObject({
-      audienceActivity: "santa",
-      restricted: true,
+    const listed = (await call(`/api/v1/stages?key=${store.getApiKey()}`)).json
+    expect(listed.find((s: { id: string }) => s.id === stage.id)).toMatchObject({
+      audience: { kind: "people", activity: { slug: "santa" }, emailCount: 0 },
     })
     // Back to everyone.
-    store.updateActivity(poll.id, { audienceActivityId: null })
-    expect((await call("/api/audience/stage", "c")).json).toMatchObject({ activity: { id: poll.id } })
+    store.updateStage(stage.id, { audience: { kind: "everyone" } })
+    expect((await call("/api/audience/stage", "c")).json).toMatchObject({
+      stages: [{ activity: { id: poll.id } }],
+    })
   })
 
-  it("shows a restricted activity live to whoever signs up while it is on stage", async () => {
+  it("shows a reserved stage live to whoever signs up while something is on it", async () => {
     const { join, activity, store } = setup()
     const poll = store.createActivity({ type: "poll", title: "Presenza", slug: "presenza" })
-    store.updateActivity(poll.id, { audienceActivityId: activity.id })
-    store.setStage(poll.id, "open")
+    const stage = store.createStage({
+      name: "Iscritti",
+      audience: { kind: "people", activityId: activity.id, emails: [] },
+    })
+    store.putOnStage(stage.id, poll.id, "open")
     const controller = new AbortController()
     const res = await createApp({ store, session }).request("/api/audience/events", {
       headers: { "x-test-user": "c" },
@@ -208,7 +217,7 @@ describe("secret santa", () => {
     const decoder = new TextDecoder()
     let text = ""
     /** The `stage` events received so far, waiting (at most 2 s) until there are `count`. */
-    const stages = async (count: number) => {
+    const views = async (count: number) => {
       const deadline = Date.now() + 2000
       for (;;) {
         const found = [...text.matchAll(/event: stage\ndata: (.*)\n/g)].map((m) => JSON.parse(m[1] as string))
@@ -221,23 +230,29 @@ describe("secret santa", () => {
       }
     }
     try {
-      expect((await stages(1))[0]).toMatchObject({ activity: null })
+      expect((await views(1))[0]).toMatchObject({ stages: [] })
       expect((await join("c")).status).toBe(200)
-      expect((await stages(2))[1]).toMatchObject({ activity: { id: poll.id } })
+      expect((await views(2))[1]).toMatchObject({ stages: [{ activity: { id: poll.id } }] })
     } finally {
       controller.abort()
       await reader.cancel().catch(() => {})
     }
   })
 
-  it("shows an activity to listed emails, alone or on top of a Secret Santa's participants", async () => {
+  it("shows a stage to listed emails, alone or on top of a Secret Santa's participants", async () => {
     const { call, join, activity, store } = setup()
     expect((await join("a")).status).toBe(200)
     const poll = store.createActivity({ type: "poll", title: "Presenza", slug: "presenza" })
-    store.updateActivity(poll.id, { audienceEmails: ["  C@Example.TEST ", "c@example.test", " "] })
-    expect(store.requireActivity(poll.id).audienceEmails).toEqual(["c@example.test"])
-    store.setStage(poll.id, "open")
-    const sees = async (as: string) => (await call("/api/audience/stage", as)).json.activity?.id === poll.id
+    const stage = store.createStage({
+      name: "Lista",
+      audience: { kind: "people", activityId: null, emails: ["  C@Example.TEST ", "c@example.test", " "] },
+    })
+    expect(stage.audience).toMatchObject({ emails: ["c@example.test"] })
+    store.putOnStage(stage.id, poll.id, "open")
+    const sees = async (as: string) =>
+      (await call("/api/audience/stage", as)).json.stages.some(
+        (item: { activity: { id: string } }) => item.activity.id === poll.id,
+      )
     const vote = (as: string) =>
       call("/api/audience/respond", as, "POST", { activityId: poll.id, response: { choices: ["y"] } })
 
@@ -247,7 +262,9 @@ describe("secret santa", () => {
     expect(await sees("socio")).toBe(false)
     expect((await vote("a")).status).toBe(409)
     // Both: participants or listed emails.
-    store.updateActivity(poll.id, { audienceActivityId: activity.id })
+    store.updateStage(stage.id, {
+      audience: { kind: "people", activityId: activity.id, emails: ["c@example.test"] },
+    })
     expect(await sees("a")).toBe(true)
     expect(await sees("c")).toBe(true)
     expect(await sees("b")).toBe(false)
@@ -256,31 +273,38 @@ describe("secret santa", () => {
     expect(await sees("c")).toBe(true)
     expect(await sees("a")).toBe(false)
     // The presentation API counts the emails, never shows them.
-    const listed = (await call(`/api/v1/activities?key=${store.getApiKey()}`)).json
-    const entry = listed.find((a: { id: string }) => a.id === poll.id)
-    expect(entry).toMatchObject({ restricted: true, audienceActivity: null, audienceEmailCount: 1 })
+    const listed = (await call(`/api/v1/stages?key=${store.getApiKey()}`)).json
+    const entry = listed.find((s: { id: string }) => s.id === stage.id)
+    expect(entry).toMatchObject({ audience: { activity: null, activityDeleted: true, emailCount: 1 } })
     expect(JSON.stringify(entry)).not.toContain("example.test")
     expect(JSON.stringify((await call("/api/audience/stage", "c")).json)).not.toContain("example.test")
   })
 
   it("refuses malformed emails from the admin page", async () => {
     const { call, store } = setup()
-    const poll = store.createActivity({ type: "poll", title: "Presenza", slug: "presenza" })
+    const santa = store.createActivity({ type: "secret-santa", title: "Altro", slug: "altro" })
     const patch = (audienceEmails: unknown) =>
-      call(`/api/admin/activities/${poll.id}`, "admin", "PATCH", { audienceEmails })
+      call(`/api/admin/activities/${santa.id}`, "admin", "PATCH", { audienceEmails })
     expect((await patch(["not an email"])).status).toBe(400)
     expect((await patch(["c@example.test"])).json).toMatchObject({ audienceEmails: ["c@example.test"] })
     expect((await patch([])).json).toMatchObject({ audienceEmails: [] })
+    const stage = (emails: unknown) =>
+      call("/api/admin/stages", "admin", "POST", { name: "Lista", audience: { kind: "people", emails } })
+    expect((await stage(["not an email"])).status).toBe(400)
+    expect((await stage(["c@example.test"])).status).toBe(201)
   })
 
-  it("hides a restricted activity from everybody once its source is deleted", async () => {
+  it("hides a reserved stage from everybody but its emails once its source is deleted", async () => {
     const { call, join, activity, store } = setup()
     expect((await join("a")).status).toBe(200)
     const poll = store.createActivity({ type: "poll", title: "Presenza", slug: "presenza" })
-    store.updateActivity(poll.id, { audienceActivityId: activity.id })
-    store.setStage(poll.id, "open")
+    const stage = store.createStage({
+      name: "Iscritti",
+      audience: { kind: "people", activityId: activity.id, emails: [] },
+    })
+    store.putOnStage(stage.id, poll.id, "open")
     store.deleteActivity(activity.id)
-    expect((await call("/api/audience/stage", "a")).json).toMatchObject({ activity: null })
+    expect((await call("/api/audience/stage", "a")).json).toMatchObject({ stages: [] })
   })
 
   it("refuses to restrict an activity to itself or to a missing one", () => {

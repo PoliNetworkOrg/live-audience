@@ -100,7 +100,7 @@ describe("number lottery", () => {
       expect(store.getStage().status).toBe("open")
       join("a", 0)
       store.clearStage()
-      expect(() => store.drawNumber(activity.id)).toThrow("on stage first")
+      expect(() => store.drawNumber(activity.id)).toThrow("on a stage first")
       const poll = store.createActivity({ type: "poll", title: "Poll", slug: "poll" })
       expect(() => store.drawNumber(poll.id)).toThrow("not a number lottery")
       expect(randomInt).not.toHaveBeenCalled()
@@ -114,7 +114,7 @@ describe("number lottery", () => {
     try {
       join("a", 0)
       db.exec(
-        "CREATE TRIGGER reject_stage BEFORE UPDATE ON settings WHEN NEW.key = 'stage' BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+        "CREATE TRIGGER reject_stage BEFORE UPDATE ON stages BEGIN SELECT RAISE(ABORT, 'test failure'); END",
       )
       expect(() => store.drawNumber(activity.id)).toThrow("test failure")
       expect(store.getResults(activity.id).results.draw).toBeNull()

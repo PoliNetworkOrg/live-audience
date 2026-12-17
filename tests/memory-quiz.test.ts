@@ -63,10 +63,13 @@ describe("memory quiz", () => {
       const stage = await (
         await app.request("/api/audience/stage", { headers: { "x-test-user": "Ada" } })
       ).json()
-      expect(stage.activity.config).toEqual({ question: config.question, scoring: "first" })
+      expect(stage.stages[0].activity.config).toEqual({ question: config.question, scoring: "first" })
       expect(JSON.stringify(stage)).not.toContain("CASSA")
       const wrong = await answer("Ada", "Bar")
-      expect(await wrong.json()).toMatchObject({ response: { answer: "Bar" }, stage: { outcome: null } })
+      expect(await wrong.json()).toMatchObject({
+        response: { answer: "Bar" },
+        stage: { stages: [{ outcome: null }] },
+      })
       expect(store.getStage().status).toBe("open")
       expect(store.getResults(activity.id).results.draw).toBeNull()
       expect((await answer("Sara", " cassa! ")).status).toBe(200)
@@ -80,7 +83,8 @@ describe("memory quiz", () => {
       expect(JSON.stringify(results)).not.toContain("Typed name")
       expect(JSON.stringify(results)).not.toContain("winnerUserId")
       const outcome = async (id: string) =>
-        (await (await app.request("/api/audience/stage", { headers: { "x-test-user": id } })).json()).outcome
+        (await (await app.request("/api/audience/stage", { headers: { "x-test-user": id } })).json())
+          .stages[0].outcome
       expect(await outcome("Sara")).toMatchObject({ draw: results.results.draw, youWon: true })
       expect((await outcome("Sara")).points).toBeGreaterThan(0)
       expect((await outcome("Ada")).points).toBe(0)
@@ -159,7 +163,7 @@ describe("memory quiz", () => {
       const changed = vi.fn()
       store.events.on("results", changed)
       db.exec(
-        "CREATE TRIGGER reject_stage BEFORE UPDATE ON settings WHEN NEW.key = 'stage' BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+        "CREATE TRIGGER reject_stage BEFORE UPDATE ON stages BEGIN SELECT RAISE(ABORT, 'test failure'); END",
       )
       expect(() => store.respond(activity.id, { id: "Ada", name: "Ada" }, { answer: "CASSA" })).toThrow(
         "test failure",

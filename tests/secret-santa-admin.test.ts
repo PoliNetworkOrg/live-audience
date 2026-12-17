@@ -80,7 +80,7 @@ describe("Secret Santa organizer controls", () => {
       )
       // Back to version 4: without the admin log and the later audience column.
       old.exec(
-        "DROP TABLE secret_santa_admin_actions; ALTER TABLE activities DROP COLUMN audience_activity_id; ALTER TABLE activities DROP COLUMN audience_emails; ALTER TABLE activities DROP COLUMN public_name; ALTER TABLE activities DROP COLUMN board_status; ALTER TABLE activities DROP COLUMN board_since; ALTER TABLE activities DROP COLUMN archived_at; ALTER TABLE presentations DROP COLUMN mode; ALTER TABLE presentations DROP COLUMN archived_at; PRAGMA user_version = 4;",
+        "DROP TABLE stages; DROP TABLE secret_santa_admin_actions; ALTER TABLE activities DROP COLUMN audience_activity_id; ALTER TABLE activities DROP COLUMN audience_emails; ALTER TABLE activities DROP COLUMN public_name; ALTER TABLE activities DROP COLUMN board_status; ALTER TABLE activities DROP COLUMN board_since; ALTER TABLE activities DROP COLUMN archived_at; ALTER TABLE presentations DROP COLUMN mode; ALTER TABLE presentations DROP COLUMN archived_at; PRAGMA user_version = 4;",
       )
       old.close()
       const upgraded = openDatabase(path)
