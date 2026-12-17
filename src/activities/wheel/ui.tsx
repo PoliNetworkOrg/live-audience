@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useLook } from "../../client/audience/look.ts"
 import {
   Hint,
   Question,
@@ -11,6 +12,7 @@ import {
 } from "../../client/audience-ui.tsx"
 import { useT } from "../../client/i18n.tsx"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
+import { SPARKLE_PATH, XMAS } from "../secret-santa/decorations.tsx"
 import { type AudienceOutcome, defineActivityUI } from "../ui-types.ts"
 import {
   type WheelAudienceResults,
@@ -46,9 +48,8 @@ function Editor({ config, onChange }: { config: WheelConfig; onChange: (config: 
 const SPIN_MS = 6500
 /** One slow turn of the waiting wheel. */
 const IDLE_TURN_MS = 40_000
-const SEGMENT_COLORS = ["#1156ae", "#51a2ff", "#0069a8", "#74d4ff", "#155dfc", "#00a6f4"]
-/** Light segments take dark text. */
-const LIGHT = new Set(["#51a2ff", "#74d4ff", "#00a6f4"])
+/** Lights round the rim. */
+const BULBS = 20
 
 /** Where the pointer sits on circle of radius `r`, `degrees` clockwise from the top. */
 function point(degrees: number, r = 100) {
@@ -114,21 +115,40 @@ function PhoneWheel({
   }, [still])
   const fontSize = segments.length <= 6 ? 11 : segments.length <= 10 ? 9 : 7.5
   const maxChars = segments.length <= 6 ? 14 : 12
+  const look = useLook()
+  const christmas = look.style === "christmas"
+  const empty = christmas ? [XMAS.ice, XMAS.frost] : ["#eff6ff", "#dbeafe"]
   return (
     <div className="relative mx-auto w-60 tall:w-68" aria-hidden>
-      {/* The pointer, fixed at the top. */}
-      <svg
-        aria-hidden
-        viewBox="0 0 24 20"
-        className="absolute -top-1 left-1/2 z-10 w-7 -translate-x-1/2 drop-shadow"
-      >
-        <path d="M2 1h20L12 19z" fill="#ffb900" stroke="white" strokeWidth="2" strokeLinejoin="round" />
-      </svg>
+      {/* The pointer, fixed at the top: a gold star at Christmas. */}
+      {christmas ? (
+        <svg
+          aria-hidden
+          viewBox="0 0 20 20"
+          className="absolute -top-3 left-1/2 z-10 w-9 -translate-x-1/2 drop-shadow-[0_3px_4px_rgb(0_0_0/0.3)]"
+        >
+          <path d={SPARKLE_PATH} fill={look.wheel.pointer} stroke="white" strokeWidth="1.2" />
+        </svg>
+      ) : (
+        <svg
+          aria-hidden
+          viewBox="0 0 24 20"
+          className="absolute -top-1 left-1/2 z-10 w-7 -translate-x-1/2 drop-shadow"
+        >
+          <path
+            d="M2 1h20L12 19z"
+            fill={look.wheel.pointer}
+            stroke="white"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
       <div className="rounded-full">
         <svg
           ref={wheelRef}
           aria-hidden
-          viewBox="-104 -104 208 208"
+          viewBox="-110 -110 220 220"
           className="block w-full drop-shadow-[0_18px_30px_rgb(17_86_174/0.35)]"
           // No transform while idle: the loop above owns it then.
           style={
@@ -141,27 +161,25 @@ function PhoneWheel({
                 }
           }
         >
-          <circle r="103" fill="white" />
+          <circle r="109" fill={look.wheel.rim} />
           {segments.map((name, index) => {
             const from = index * size
-            const color = names.length
-              ? name === mine
-                ? "#ffb900"
-                : (SEGMENT_COLORS[index % SEGMENT_COLORS.length] as string)
-              : index % 2
-                ? "#dbeafe"
-                : "#eff6ff"
+            const colors = !names.length
+              ? { fill: empty[index % 2] as string, text: "transparent" }
+              : name === mine
+                ? look.wheel.mine
+                : (look.wheel.segments[index % look.wheel.segments.length] as { fill: string; text: string })
             const centre = from + size / 2
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: equal names are separate entries
               <g key={index}>
                 {segments.length === 1 ? (
-                  <circle r="100" fill={color} />
+                  <circle r="100" fill={colors.fill} />
                 ) : (
                   <path
                     d={`M0 0L${point(from)}A100 100 0 ${size > 180 ? 1 : 0} 1 ${point(from + size)}Z`}
-                    fill={color}
-                    stroke="white"
+                    fill={colors.fill}
+                    stroke={christmas ? XMAS.goldDark : "white"}
                     strokeWidth="1"
                   />
                 )}
@@ -172,7 +190,7 @@ function PhoneWheel({
                     dominantBaseline="middle"
                     fontSize={fontSize}
                     fontWeight={600}
-                    fill={LIGHT.has(color) || color === "#ffb900" ? "#0f172a" : "white"}
+                    fill={colors.text}
                   >
                     {shorten(name, maxChars)}
                   </text>
@@ -180,7 +198,32 @@ function PhoneWheel({
               </g>
             )
           })}
-          <circle r="15" fill="white" stroke="#1156ae" strokeWidth="3" />
+          {/* Lights round the rim: they blink slowly, and chase each other while it spins. */}
+          {Array.from({ length: BULBS }, (_, index) => {
+            const [x, y] = point((index * 360) / BULBS, 104.5).split(" ")
+            return (
+              <circle
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed decoration
+                key={index}
+                cx={x}
+                cy={y}
+                r="2.6"
+                fill={look.wheel.bulbs[index % look.wheel.bulbs.length]}
+                className={spinning ? "animate-bulb-fast" : "animate-bulb"}
+                style={{ animationDelay: `${(index % 4) * (spinning ? 90 : 350)}ms` }}
+              />
+            )
+          })}
+          {christmas ? (
+            // A red bauble in the middle, with its gold cap and a shine.
+            <g>
+              <circle r="16" fill={XMAS.red} stroke={XMAS.goldDark} strokeWidth="2" />
+              <circle cx="-5" cy="-5" r="4" fill="white" opacity="0.55" />
+              <rect x="-4" y="-21" width="8" height="6" rx="1.5" fill={XMAS.gold} />
+            </g>
+          ) : (
+            <circle r="15" fill="white" stroke="#1156ae" strokeWidth="3" />
+          )}
         </svg>
       </div>
     </div>

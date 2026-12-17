@@ -13,6 +13,9 @@ export type PurchaseResults = {
   bands: { min: number; max: number; label: string; count: number; percent: number }[]
 }
 
+/** How many price bands a phone shows. */
+export const PHONE_BANDS = 6
+
 export const purchaseInterest = defineActivity<PurchaseConfig, PurchaseResponse, PurchaseResults>({
   type: "purchase-interest",
   label: "Purchase interest",
@@ -62,4 +65,15 @@ export const purchaseInterest = defineActivity<PurchaseConfig, PurchaseResponse,
         }),
     }
   },
+  // Once answers close, like on the big screen: the most chosen price bands, in price order.
+  audienceResults: (results, { open }) =>
+    open
+      ? null
+      : {
+          ...results,
+          bands: [...results.bands]
+            .sort((a, b) => b.count - a.count || a.min - b.min)
+            .slice(0, PHONE_BANDS)
+            .sort((a, b) => a.min - b.min),
+        },
 })

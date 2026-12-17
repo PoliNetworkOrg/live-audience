@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import {
   audienceField,
   ChoiceButton,
+  FLIP_MS,
+  FlipReveal,
   Hint,
   Question,
   Saved,
@@ -10,6 +12,7 @@ import {
   SortableList,
   SubmitButton,
   useOneOf,
+  useRevealing,
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
@@ -216,11 +219,13 @@ function Audience({
       <div className="space-y-3 tall:space-y-4">
         <Question>{config.question}</Question>
         {outcome ? (
-          withPoints ? (
-            <PointsVerdict {...outcome} />
-          ) : (
-            <QuizVerdict {...outcome} tried={tried ?? response?.answer} />
-          )
+          <AnswerReveal drawnAt={outcome.draw.drawnAt} answer={outcome.draw.answer}>
+            {withPoints ? (
+              <PointsVerdict {...outcome} />
+            ) : (
+              <QuizVerdict {...outcome} tried={tried ?? response?.answer} />
+            )}
+          </AnswerReveal>
         ) : (
           <Verdict tone="info" icon="hourglass" title="Risposte bloccate">
             {withPoints ? "Rullo di tamburi… sta per arrivare la risposta." : "Occhi sulla presentazione…"}
@@ -261,6 +266,20 @@ function Audience({
       )}
     </div>
   )
+}
+
+/** The answer turns over first, if it was just revealed; then the verdict. */
+function AnswerReveal({
+  drawnAt,
+  answer,
+  children,
+}: {
+  drawnAt: number
+  answer: string
+  children: ReactNode
+}) {
+  const revealing = useRevealing(drawnAt, FLIP_MS)
+  return revealing ? <FlipReveal answer={answer} /> : children
 }
 
 /** Points quizzes: everyone right celebrates, the fastest most. */

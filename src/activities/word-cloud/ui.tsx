@@ -1,7 +1,9 @@
 import { type CSSProperties, useEffect, useState } from "react"
+import { useLook } from "../../client/audience/look.ts"
 import { audienceField, Hint, Question, Saved, SubmitButton, Verdict } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
+import { Snowfall } from "../secret-santa/decorations.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
   normalizeWord,
@@ -63,16 +65,27 @@ type LiveCloudResults = { totalRespondents: number; words: CloudWord[] }
  */
 function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>; big: boolean }) {
   const max = words.reduce((value, word) => Math.max(value, word.count), 1)
+  const look = useLook()
+  const christmas = look.style === "christmas"
   return (
     <section
       aria-label="Le parole di tutti"
       className={cx(
-        "glass flex flex-wrap content-center items-center justify-center gap-1.5 overflow-hidden p-3",
+        "relative flex flex-wrap content-center items-center justify-center overflow-hidden p-3",
+        // At Christmas the words hang like baubles, with room for their caps, under falling snow.
+        christmas
+          ? "gap-x-1.5 gap-y-2.5 rounded-[24px] border-[1.5px] border-white bg-white/85"
+          : "glass gap-1.5",
         big ? "min-h-40 tall:min-h-52" : "h-28 tall:h-36",
       )}
     >
+      {christmas && <Snowfall fixed={false} fullPage={false} />}
       {words.length === 0 ? (
-        <p className="text-sm text-slate-500">Le parole compariranno qui, una bolla alla volta.</p>
+        <p className="relative text-sm text-slate-500">
+          {christmas
+            ? "Le parole compariranno qui, come palline sull'albero."
+            : "Le parole compariranno qui, una bolla alla volta."}
+        </p>
       ) : (
         words.map(({ text, count }, index) => (
           <span
@@ -84,12 +97,8 @@ function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>
               animationDelay: `${Math.min(index, 12) * 35}ms`,
             }}
             className={cx(
-              "animate-bubble-in max-w-full rounded-full px-2.5 py-0.5 font-display leading-tight font-medium break-words",
-              mine.has(text)
-                ? "bg-pn text-white shadow-[0_8px_18px_-10px_rgb(17_86_174/0.9)]"
-                : count / max > 0.5
-                  ? "bg-white/90 text-pn"
-                  : "bg-white/60 text-sky-700",
+              "animate-bubble-in relative max-w-full rounded-full px-2.5 py-0.5 font-display leading-tight font-medium break-words",
+              mine.has(text) ? look.words.mine : count / max > 0.5 ? look.words.strong : look.words.weak,
             )}
           >
             {text}
@@ -102,13 +111,21 @@ function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>
 
 /** The words just sent, floating up out of the button as bubbles before they join the cloud. */
 function RisingBubbles({ batch }: { batch: { id: number; words: string[] } | null }) {
+  const { style } = useLook()
   if (!batch) return null
   return (
     <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0">
       {batch.words.map((word, index) => (
         <span
           key={`${batch.id}:${word}`}
-          className="animate-bubble-rise absolute bottom-2 rounded-full border-[1.5px] border-white bg-sky-100/90 px-3 py-1 font-display text-sm font-medium whitespace-nowrap text-pn shadow-[0_10px_24px_-12px_rgb(17_86_174/0.8)]"
+          className={cx(
+            "animate-bubble-rise absolute bottom-2 rounded-full px-3 py-1 font-display text-sm font-medium whitespace-nowrap",
+            style === "christmas"
+              ? index % 2
+                ? "xmas-word-green"
+                : "xmas-word-red"
+              : "border-[1.5px] border-white bg-sky-100/90 text-pn shadow-[0_10px_24px_-12px_rgb(17_86_174/0.8)]",
+          )}
           style={
             {
               left: `${12 + ((index * 67) % 70)}%`,
@@ -117,6 +134,7 @@ function RisingBubbles({ batch }: { batch: { id: number; words: string[] } | nul
             } as CSSProperties
           }
         >
+          {style === "christmas" && "✦ "}
           {word}
         </span>
       ))}

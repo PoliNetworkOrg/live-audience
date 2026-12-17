@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { useLook } from "./audience/look.ts"
 import { Icon, type IconName } from "./icons.tsx"
 import { cx } from "./ui.tsx"
 
@@ -370,10 +371,11 @@ export function Verdict({
   )
 }
 
-// The palette of the slides: blues, sky, a touch of emerald and amber.
-const confettiColors = ["#1156ae", "#51a2ff", "#74d4ff", "#0069a8", "#00d492", "#ffb900", "#ffffff"]
-
+/** A burst of confetti in the theme's colours; at Christmas some pieces are snowflakes and stars. */
 function Confetti() {
+  const look = useLook()
+  const confettiColors = look.confetti
+  const christmas = look.style === "christmas"
   const [pieces] = useState(() =>
     Array.from({ length: 80 }, (_, index) => ({
       id: index,
@@ -384,6 +386,7 @@ function Confetti() {
       spin: (Math.random() - 0.5) * 1440,
       color: confettiColors[index % confettiColors.length],
       round: index % 3 === 0,
+      flake: christmas && index % 4 === 1,
     })),
   )
   return (
@@ -392,20 +395,25 @@ function Confetti() {
         <span
           key={piece.id}
           className={cx(
-            "animate-confetti absolute -top-4 block h-3 w-2 rounded-[2px] shadow-sm",
-            piece.round && "size-2.5 rounded-full",
+            "animate-confetti absolute -top-4 block",
+            piece.flake
+              ? "text-base leading-none"
+              : cx("h-3 w-2 rounded-[2px] shadow-sm", piece.round && "size-2.5 rounded-full"),
           )}
           style={
             {
               left: `${piece.left}%`,
-              backgroundColor: piece.color,
+              color: piece.flake ? piece.color : undefined,
+              backgroundColor: piece.flake ? undefined : piece.color,
               animationDelay: `${piece.delay}s`,
               animationDuration: `${piece.duration}s`,
               "--drift": `${piece.drift}px`,
               "--spin": `${piece.spin}deg`,
             } as CSSProperties
           }
-        />
+        >
+          {piece.flake ? (piece.id % 8 === 1 ? "✦" : "❄") : null}
+        </span>
       ))}
     </div>
   )
@@ -553,10 +561,29 @@ export const ROLL_MS = 2200
 /** A drum roll: random numbers up to `max` flicker while the draw is being revealed. */
 export function RollingNumber({ max }: { max: number }) {
   const [shown, setShown] = useState(() => Math.floor(Math.random() * (max + 1)))
+  const { style } = useLook()
   useEffect(() => {
     const timer = setInterval(() => setShown(Math.floor(Math.random() * (max + 1))), 70)
     return () => clearInterval(timer)
   }, [max])
+  if (style === "christmas") {
+    // A present being unwrapped: a red box with a gold ribbon, the number shaking inside.
+    return (
+      <div className="xmas-roll relative overflow-hidden rounded-[22px] py-5 text-center">
+        <span aria-hidden className="xmas-roll-ribbon-v" />
+        <span aria-hidden className="xmas-roll-ribbon-h" />
+        <p role="status" className="relative text-xs font-semibold tracking-[0.25em] text-white uppercase">
+          ✦ Estrazione ✦
+        </p>
+        <p
+          aria-hidden
+          className="xmas-roll-number relative font-display text-6xl font-medium tracking-tight text-white tabular-nums"
+        >
+          {shown.toLocaleString("it")}
+        </p>
+      </div>
+    )
+  }
   return (
     <div className="glass-tint space-y-1 py-4 text-center">
       <p role="status" className="kicker">
@@ -571,6 +598,7 @@ export function RollingNumber({ max }: { max: number }) {
 
 /** A result bar that grows from nothing when it appears, and follows later changes. */
 export function GrowingBar({ percent, highlight }: { percent: number; highlight?: boolean }) {
+  const { bars, style } = useLook()
   const [width, setWidth] = useState(0)
   useEffect(() => {
     // Next frame: the bar paints empty first, then the transition grows it.
@@ -582,10 +610,67 @@ export function GrowingBar({ percent, highlight }: { percent: number; highlight?
       <div
         className={cx(
           "h-full rounded-full transition-[width] duration-1000 ease-out motion-reduce:transition-none",
-          highlight ? "bg-pn" : "bg-blue-400/70",
+          // Candy canes at Christmas, their stripes sliding along.
+          style === "christmas" && "animate-stripes",
         )}
-        style={{ width: `${width}%` }}
+        style={{ width: `${width}%`, background: highlight ? bars.mine : bars.other }}
       />
+    </div>
+  )
+}
+
+/** How long a quiz's answer takes to turn over before the verdict. */
+export const FLIP_MS = 2600
+
+/**
+ * The quiz's answer, revealed: a card shakes, turns over and shows it. Mount it only while the
+ * reveal runs (see `useRevealing`). At Christmas the card is a red envelope with a gold seal.
+ */
+export function FlipReveal({ answer }: { answer: string }) {
+  const { style } = useLook()
+  const christmas = style === "christmas"
+  const [flipped, setFlipped] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setFlipped(true), 1100)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <div className="flip-card">
+      <p role="status" className="sr-only">
+        {flipped ? `La risposta è ${answer}` : "Ecco la risposta…"}
+      </p>
+      <div aria-hidden className={cx("flip-card-inner", flipped && "flipped")}>
+        <div
+          className={cx(
+            "flip-card-face flex min-h-32 flex-col items-center justify-center gap-2 rounded-[22px] text-white",
+            !flipped && "animate-card-shake",
+            christmas
+              ? "xmas-roll"
+              : "bg-gradient-to-br from-blue-400 to-pn shadow-[0_20px_40px_-24px_rgb(17_86_174/0.9)]",
+          )}
+        >
+          {christmas ? (
+            <span className="relative flex size-14 items-center justify-center rounded-full bg-[oklch(83%_0.14_85)] text-2xl text-[oklch(47%_0.17_25)] shadow-[inset_0_-3px_6px_rgb(0_0_0/0.2)]">
+              ✦
+            </span>
+          ) : (
+            <span className="font-display text-6xl font-medium">?</span>
+          )}
+          <span className="relative text-xs font-semibold tracking-[0.25em] uppercase">La risposta è…</span>
+        </div>
+        <div
+          className={cx(
+            "flip-card-face flip-card-back flex items-center justify-center rounded-[22px] px-5 text-center",
+            christmas
+              ? "border-[3px] border-[oklch(83%_0.14_85)] bg-[oklch(97%_0.015_240)] text-[oklch(47%_0.17_25)]"
+              : "glass-tint text-pn",
+          )}
+        >
+          <span className="font-display text-3xl leading-tight font-medium tracking-tight text-balance break-words">
+            {answer}
+          </span>
+        </div>
+      </div>
     </div>
   )
 }

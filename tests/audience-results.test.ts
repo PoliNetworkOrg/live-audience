@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { poll } from "../src/activities/poll/definition.ts"
+import { PHONE_BANDS, purchaseInterest } from "../src/activities/purchase-interest/definition.ts"
 import { PHONE_WHEEL_NAMES, wheel } from "../src/activities/wheel/definition.ts"
 import { PHONE_CLOUD_WORDS, wordCloud } from "../src/activities/word-cloud/definition.ts"
 
@@ -43,5 +44,22 @@ describe("live results on phones", () => {
       names: results.names.slice(-PHONE_WHEEL_NAMES),
       winner: "Name 2",
     })
+  })
+
+  it("shows purchase interest only once answers close, with the most chosen price bands", () => {
+    const answers = Array.from({ length: 12 }, (_, index) =>
+      entry(String(index), { buy: true as const, price: index * 10 + 5 }),
+    )
+    const results = purchaseInterest.aggregate({ question: "?" }, [
+      ...answers,
+      entry("x", { buy: false as const }),
+    ])
+    expect(purchaseInterest.audienceResults?.(results, { open: true })).toBeNull()
+    const shared = purchaseInterest.audienceResults?.(results, { open: false }) as typeof results
+    expect(shared.bands).toHaveLength(PHONE_BANDS)
+    expect(shared.bands.map((band) => band.min)).toEqual(
+      [...shared.bands.map((band) => band.min)].sort((a, b) => a - b),
+    )
+    expect(shared.no).toBe(1)
   })
 })

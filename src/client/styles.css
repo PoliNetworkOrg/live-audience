@@ -405,6 +405,148 @@
   animation: bubble-rise 1.8s cubic-bezier(0.3, 0.5, 0.5, 1) both;
 }
 
+/* Lights round the wheel's rim, blinking in turn. */
+@keyframes bulb-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+.animate-bulb {
+  animation: bulb-blink 1.4s ease-in-out infinite;
+}
+/* While the wheel spins, they chase each other fast. */
+.animate-bulb-fast {
+  animation: bulb-blink 0.35s ease-in-out infinite;
+}
+
+/* Candy-cane stripes sliding along a bar. */
+@keyframes stripes-move {
+  to {
+    background-position: 22.6px 0;
+  }
+}
+.animate-stripes {
+  animation: stripes-move 0.9s linear infinite;
+}
+
+/* A card turning over to show what is written on its back (the quiz's answer). */
+.flip-card {
+  perspective: 900px;
+}
+.flip-card-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.9s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.flip-card-inner.flipped {
+  transform: rotateY(180deg);
+}
+.flip-card-face {
+  backface-visibility: hidden;
+}
+.flip-card-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+@keyframes card-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-2.5deg) scale(1.02);
+  }
+  75% {
+    transform: rotate(2.5deg) scale(1.02);
+  }
+}
+.animate-card-shake {
+  animation: card-shake 0.45s ease-in-out infinite;
+}
+
+/* Christmas words: baubles in red, green and gold, each hanging from a little cap. */
+.xmas-word-red,
+.xmas-word-green,
+.xmas-word-gold {
+  position: relative;
+  color: oklch(100% 0 0);
+  box-shadow:
+    inset 0 -3px 6px rgb(0 0 0 / 0.18),
+    inset 0 3px 5px rgb(255 255 255 / 0.35);
+}
+.xmas-word-red {
+  background: oklch(58% 0.2 25);
+}
+.xmas-word-green {
+  background: oklch(48% 0.11 158);
+}
+.xmas-word-gold {
+  background: oklch(83% 0.14 85);
+  color: oklch(20% 0.055 252);
+  outline: 2px solid oklch(100% 0 0);
+}
+.xmas-word-red::before,
+.xmas-word-green::before,
+.xmas-word-gold::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 5px;
+  translate: -50% 0;
+  border-radius: 2px 2px 0 0;
+  background: oklch(70% 0.14 75);
+}
+
+/* The Christmas drum roll: a red present with a gold ribbon, the number shaking inside. */
+.xmas-roll {
+  background: radial-gradient(circle at 30% 20%, oklch(65% 0.2 25), oklch(47% 0.17 25));
+  box-shadow: 0 20px 40px -24px oklch(47% 0.17 25);
+}
+.xmas-roll-ribbon-v,
+.xmas-roll-ribbon-h {
+  position: absolute;
+  background: linear-gradient(90deg, oklch(70% 0.14 75), oklch(83% 0.14 85), oklch(70% 0.14 75));
+}
+.xmas-roll-ribbon-v {
+  inset-block: 0;
+  left: 50%;
+  width: 18px;
+  translate: -50% 0;
+}
+.xmas-roll-ribbon-h {
+  inset-inline: 0;
+  top: 50%;
+  height: 18px;
+  translate: 0 -50%;
+  background: linear-gradient(180deg, oklch(70% 0.14 75), oklch(83% 0.14 85), oklch(70% 0.14 75));
+}
+.xmas-roll-number {
+  text-shadow:
+    0 2px 0 oklch(47% 0.17 25),
+    0 0 18px oklch(83% 0.14 85 / 0.8);
+  animation: card-shake 0.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card-inner {
+    transition: none;
+  }
+  .animate-bulb,
+  .animate-bulb-fast,
+  .animate-stripes,
+  .animate-card-shake,
+  .xmas-roll-number {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-confetti,
   .animate-bubble-rise {

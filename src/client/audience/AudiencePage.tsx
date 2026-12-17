@@ -2,12 +2,14 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { StringLights, WinterBackdrop } from "../../activities/secret-santa/decorations.tsx"
 import { SecretSantaTeasers, useSecretSantas } from "../../activities/secret-santa/ui.tsx"
 import { activityUIs } from "../../activities/ui-registry.ts"
+import type { ThemeId } from "../../shared/themes.ts"
 import { typeLabel } from "../admin/activity-types.ts"
 import { ApiError, api, loginUrl, logout, type Me, useEventStream, useMe } from "../api.ts"
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, MyPlace } from "../audience-ui.tsx"
 import { Backdrop, Orbit, Wordmark } from "../brand.tsx"
 import { Icon } from "../icons.tsx"
 import { cx } from "../ui.tsx"
+import { AudienceTheme } from "./look.ts"
 import { activityName, type ShownActivity } from "./shown.ts"
 
 /** What is on one of the stages this person sees. */
@@ -30,17 +32,18 @@ interface AudienceView {
 const THEME_RECHECK_MS = 60_000
 
 /**
- * Whether the admins picked the Christmas theme (Admin → Impostazioni; see `src/shared/themes.ts`).
+ * The theme the admins picked (Admin → Impostazioni; see `src/shared/themes.ts`).
  * Asked on load and every minute, so phones that stay open follow the switch without a reload.
- * Christmas is the only theme drawn so far: others will read `theme` from the same answer.
+ * The page itself draws Christmas so far; the activities' animations take every theme's look
+ * from `look.ts` (themes not drawn yet look like the default).
  */
-function useChristmas() {
-  const [christmas, setChristmas] = useState(false)
+function useTheme() {
+  const [theme, setTheme] = useState<ThemeId>("default")
   useEffect(() => {
     let cancelled = false
     const check = () => {
-      api<{ christmas: boolean }>("/api/theme")
-        .then((theme) => !cancelled && setChristmas(theme.christmas))
+      api<{ theme: ThemeId }>("/api/theme")
+        .then((answer) => !cancelled && setTheme(answer.theme))
         // Offline or restarting: keep the current look and ask again next time.
         .catch(() => {})
     }
@@ -51,7 +54,7 @@ function useChristmas() {
       clearInterval(timer)
     }
   }, [])
-  return christmas
+  return theme
 }
 
 /**
@@ -73,7 +76,8 @@ function ChristmasScene() {
 export function AudiencePage() {
   const me = useMe()
   const user = me.data?.user
-  const christmas = useChristmas()
+  const theme = useTheme()
+  const christmas = theme === "christmas"
 
   let content: ReactNode
   if (me.loading && !me.data) content = <Spinner />
@@ -81,33 +85,35 @@ export function AudiencePage() {
   else content = <SignedIn me={user} christmas={christmas} />
 
   return (
-    <div className="relative flex min-h-dvh flex-col text-slate-950">
-      {christmas ? <ChristmasScene /> : <Backdrop />}
-      <header
-        className={cx(
-          "relative z-10 flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 tall:pb-3 sm:px-5",
-          christmas
-            ? "tall:pt-[calc(env(safe-area-inset-top)+2.5rem)]"
-            : "tall:pt-[max(1.25rem,env(safe-area-inset-top))]",
-        )}
-      >
-        {/* On the narrowest phones "Live" makes room for the menu. */}
-        <Wordmark suffix="Live" className="shrink-0 max-[22.5rem]:[&>.kicker]:hidden" />
-        {user && <UserMenu user={user} />}
-      </header>
-      <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {/* Signed-in content has separate cards; sign-in keeps its own frosted backdrop. */}
-        <div className="relative">
-          {christmas && !user && (
-            <div
-              aria-hidden
-              className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-white/80 shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-sm"
-            />
+    <AudienceTheme.Provider value={theme}>
+      <div className="relative flex min-h-dvh flex-col text-slate-950">
+        {christmas ? <ChristmasScene /> : <Backdrop />}
+        <header
+          className={cx(
+            "relative z-10 flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 tall:pb-3 sm:px-5",
+            christmas
+              ? "tall:pt-[calc(env(safe-area-inset-top)+2.5rem)]"
+              : "tall:pt-[max(1.25rem,env(safe-area-inset-top))]",
           )}
-          {content}
-        </div>
-      </main>
-    </div>
+        >
+          {/* On the narrowest phones "Live" makes room for the menu. */}
+          <Wordmark suffix="Live" className="shrink-0 max-[22.5rem]:[&>.kicker]:hidden" />
+          {user && <UserMenu user={user} />}
+        </header>
+        <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          {/* Signed-in content has separate cards; sign-in keeps its own frosted backdrop. */}
+          <div className="relative">
+            {christmas && !user && (
+              <div
+                aria-hidden
+                className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-white/80 shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-sm"
+              />
+            )}
+            {content}
+          </div>
+        </main>
+      </div>
+    </AudienceTheme.Provider>
   )
 }
 
