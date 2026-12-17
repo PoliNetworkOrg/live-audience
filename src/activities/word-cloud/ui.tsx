@@ -37,8 +37,8 @@ function Editor({
       <Field
         label={t({ it: "Parole o frasi per persona", en: "Words or phrases per person" })}
         hint={t({
-          it: "Ognuna fino a 60 caratteri. Se una persona la ripete, conta una volta sola.",
-          en: "Each up to 60 characters. Repeated by one person, it counts once.",
+          it: "Da 1 a 10. Ognuna fino a 60 caratteri; se una persona la ripete, conta una volta sola.",
+          en: "From 1 to 10. Each up to 60 characters; repeated by one person, it counts once.",
         })}
       >
         <Input

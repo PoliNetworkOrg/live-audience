@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { splitEmails } from "../src/client/admin/emails.ts"
+import { z } from "zod"
+import { isEmail, splitEmails } from "../src/client/admin/emails.ts"
 
 describe("splitEmails", () => {
   it("splits on spaces, new lines, commas and semicolons, lowercased and without repeats", () => {
@@ -21,5 +22,37 @@ describe("splitEmails", () => {
       emails: ["anna@x.it"],
       rest: ["mario", "luca@", "x@y"],
     })
+  })
+
+  it("reads names without quotes, as Outlook copies them", () => {
+    expect(splitEmails("Rossi, Anna <anna@x.it>; Bianchi, Luca <luca@y.it>")).toEqual({
+      emails: ["anna@x.it", "luca@y.it"],
+      rest: [],
+    })
+  })
+
+  it("drops the full stop of a sentence", () => {
+    expect(splitEmails("Scrivete a anna@polimi.it.").emails).toEqual(["anna@polimi.it"])
+  })
+
+  it("accepts exactly what the server accepts", () => {
+    const samples = [
+      "anna@x.it",
+      "a.b+c@mail.polimi.it",
+      "o'neil@x.it",
+      "a..b@x.it",
+      ".a@x.it",
+      "a.@x.it",
+      "a@x..it",
+      "a@-x.it",
+      "a@x_y.it",
+      "à@x.it",
+      "a!b@x.it",
+      "a@x.i",
+      "a@x.123",
+      "a@x",
+    ]
+    for (const sample of samples)
+      expect([sample, isEmail(sample)]).toEqual([sample, z.email().safeParse(sample).success])
   })
 })

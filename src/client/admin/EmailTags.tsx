@@ -1,8 +1,17 @@
-import { type ClipboardEvent, type KeyboardEvent, useRef, useState } from "react"
+import {
+  type ChangeEvent,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { cx } from "../ui.tsx"
 import { splitEmails } from "./emails.ts"
+
+const SEPARATOR = /[\s,;]$/
 
 /**
  * Email addresses as tags: type one and press space, comma or Enter and it becomes a tag. Pasting a
@@ -13,42 +22,88 @@ export function EmailTags({
   id,
   value,
   onChange,
+  onPendingChange,
   placeholder,
 }: {
   /** For the label: `<Field htmlFor={id}>`. */
   id: string
   value: string[]
   onChange: (emails: string[]) => void
+  /** Whether text that is not a tag yet sits in the field: saving now would leave it out. */
+  onPendingChange?: (pending: boolean) => void
   placeholder?: string
 }) {
   const t = useT()
   const input = useRef<HTMLInputElement>(null)
-  const [text, setText] = useState("")
+  const [text, setTextState] = useState("")
+  // Told in the same update as the text, so a click on Save right after leaving the field sees it.
+  const setText = (next: string) => {
+    setTextState(next)
+    onPendingChange?.(next.trim() !== "")
+  }
   const [invalid, setInvalid] = useState<string[]>([])
+  // Where the caret goes after the field is rewritten, so typing in the middle stays in place.
+  const caret = useRef<number | null>(null)
+  const noteId = `${id}-note`
+  const [announcement, setAnnouncement] = useState("")
 
-  /** Turns the addresses in `typed` into tags and leaves the rest in the field. */
-  const commit = (typed: string, keepTail = false) => {
-    // While typing, the last word may still be growing: only what precedes a separator is done.
-    const tail = keepTail ? (typed.match(/[^\s,;]*$/)?.[0] ?? "") : ""
-    const done = typed.slice(0, typed.length - tail.length)
+  useLayoutEffect(() => {
+    if (caret.current !== null && input.current && document.activeElement === input.current) {
+      input.current.setSelectionRange(caret.current, caret.current)
+    }
+    caret.current = null
+  })
+
+  const pending = text.trim() !== ""
+
+  /** Adds the addresses found in `done` as tags; returns what was not an address. */
+  const take = (done: string) => {
     const { emails, rest } = splitEmails(done)
     const added = emails.filter((email) => !value.includes(email))
-    if (added.length) onChange([...value, ...added])
-    // While typing, a name before an address ("Mario Rossi <…") is not a mistake yet.
-    if (!keepTail || rest.length === 0) setInvalid(rest)
-    const kept = rest.join(" ")
-    setText(keepTail ? (kept ? `${kept} ${tail}` : tail) : kept)
+    if (added.length) {
+      onChange([...value, ...added])
+      setAnnouncement(
+        added.length === 1
+          ? t({ it: `Aggiunta ${added[0]}`, en: `Added ${added[0]}` })
+          : t({ it: `Aggiunte ${added.length} email`, en: `Added ${added.length} emails` }),
+      )
+    }
+    return rest
   }
 
-  const remove = (email: string) => {
-    onChange(value.filter((other) => other !== email))
-    input.current?.focus()
+  /** Enter, blur, paste: everything in the field is done. */
+  const commitAll = (typed: string) => {
+    const rest = take(typed)
+    setInvalid(rest)
+    setText(rest.join(" "))
+  }
+
+  const onInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const typed = event.target.value
+    const at = event.target.selectionStart ?? typed.length
+    const before = typed.slice(0, at)
+    // Typing fixes a mistake: the note comes back only at the next Enter or when leaving the field.
+    setInvalid([])
+    // A separator just typed closes the word before it; the text after the caret stays as it is.
+    // (Phone keyboards often send no key events, so this works from the text alone.)
+    if (!SEPARATOR.test(before)) {
+      setText(typed)
+      return
+    }
+    // Words that are not an address yet (a name before "<…", a typo) stay, to be fixed or completed.
+    const kept = take(before).join(" ")
+    const head = kept ? `${kept} ` : ""
+    const after = typed.slice(at).replace(/^[\s,;]+/, "")
+    caret.current = head.length
+    setText(head + after)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter that confirms a suggestion of an input method is not ours.
+    if (event.nativeEvent.isComposing) return
     if (event.key === "Enter") {
       event.preventDefault()
-      commit(text)
+      commitAll(text)
     } else if (event.key === "Backspace" && text === "" && value.length) {
       // Back over the last tag: it comes back as text, to fix a typo.
       event.preventDefault()
@@ -65,7 +120,13 @@ export function EmailTags({
     const target = event.currentTarget
     const start = target.selectionStart ?? text.length
     const end = target.selectionEnd ?? text.length
-    commit(`${text.slice(0, start)} ${pasted} ${text.slice(end)}`)
+    commitAll(`${text.slice(0, start)} ${pasted} ${text.slice(end)}`)
+  }
+
+  const remove = (email: string) => {
+    onChange(value.filter((other) => other !== email))
+    setAnnouncement(t({ it: `Tolta ${email}`, en: `Removed ${email}` }))
+    input.current?.focus()
   }
 
   return (
@@ -112,21 +173,18 @@ export function EmailTags({
           value={text}
           placeholder={value.length ? "" : placeholder}
           aria-invalid={invalid.length > 0}
-          onChange={(event) => {
-            const typed = event.target.value
-            if (/[\s,;]/.test(typed)) commit(typed, true)
-            else {
-              setText(typed)
-              if (invalid.length && !typed) setInvalid([])
-            }
-          }}
+          aria-describedby={noteId}
+          onChange={onInput}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          onBlur={() => text.trim() && commit(text)}
+          onBlur={() => pending && commitAll(text)}
           className="min-w-[12rem] flex-1 bg-transparent px-1 py-1 text-base text-slate-900 outline-none placeholder:text-slate-400 sm:text-sm"
         />
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+      <div id={noteId} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         {invalid.length > 0 && (
           <span className="text-rose-600">
             {t({
@@ -153,8 +211,11 @@ export function EmailTags({
                       en: `Remove all ${value.length} emails?`,
                     }),
                   )
-                )
+                ) {
                   onChange([])
+                  setAnnouncement(t({ it: "Tolte tutte le email", en: "Removed all emails" }))
+                  input.current?.focus()
+                }
               }}
               className="text-pn hover:underline"
             >

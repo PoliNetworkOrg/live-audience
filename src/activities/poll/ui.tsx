@@ -15,6 +15,7 @@ import { defineActivityUI } from "../ui-types.ts"
 import { type PollConfig, type PollResponse, type PollResults, poll } from "./definition.ts"
 
 function Editor({ config, onChange }: { config: PollConfig; onChange: (config: PollConfig) => void }) {
+  const t = useT()
   const setOption = (index: number, label: string) =>
     onChange({ ...config, options: config.options.map((o, i) => (i === index ? { ...o, label } : o)) })
   const move = (index: number, delta: number) => {
@@ -23,7 +24,6 @@ function Editor({ config, onChange }: { config: PollConfig; onChange: (config: P
     if (moved) options.splice(index + delta, 0, moved)
     onChange({ ...config, options })
   }
-  const t = useT()
   const remove = (index: number) => {
     const options = config.options.filter((_, i) => i !== index)
     onChange({ ...config, options, maxChoices: Math.min(config.maxChoices, Math.max(1, options.length)) })

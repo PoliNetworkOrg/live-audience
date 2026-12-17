@@ -71,3 +71,14 @@ export function typeLabel(type: string, lang: "it" | "en", fallback?: string): s
 export function typeDescription(type: string, lang: "it" | "en", fallback?: string): string | undefined {
   return TYPE_TEXT[type]?.description[lang] ?? fallback
 }
+
+/** The results panel's button that draws or reveals, for the types that have one. */
+const DRAW_TEXT: Record<string, Text> = {
+  "number-lottery": { it: "Estrai il numero", en: "Draw the number" },
+  "memory-quiz": { it: "Rivela la risposta", en: "Reveal the answer" },
+  "number-estimate": { it: "Rivela il numero giusto", en: "Reveal the real number" },
+}
+
+export function drawLabel(type: string, lang: "it" | "en", fallback?: string): string | undefined {
+  return fallback && (DRAW_TEXT[type]?.[lang] ?? fallback)
+}

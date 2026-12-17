@@ -37,16 +37,16 @@ function Editor({
         <Textarea
           value={config.prompt}
           placeholder={t({
-            it: "Indovina il numero che ho in mente!",
-            en: "Guess the number I'm thinking of!",
+            it: "Scegli un numero: vince chi si avvicina di più a quello estratto!",
+            en: "Pick a number: whoever gets closest to the one drawn wins!",
           })}
           onChange={(event) => onChange({ prompt: event.target.value })}
         />
       </Field>
       <p className="text-sm text-slate-500">
         {t({
-          it: "Vince chi si avvicina di più. Se più persone sono alla stessa distanza, il vincitore si estrae a sorte tra loro.",
-          en: "Closest guess wins. If several people are equally close, one winner is drawn at random among them.",
+          it: 'Il numero si estrae a sorte con "Estrai il numero", accanto ai risultati, e vince chi ci è andato più vicino. Se più persone sono alla stessa distanza, il vincitore si estrae tra loro.',
+          en: 'The number is drawn at random with "Draw the number", next to the results, and the closest guess wins. If several people are equally close, one winner is drawn among them.',
         })}
       </p>
     </div>

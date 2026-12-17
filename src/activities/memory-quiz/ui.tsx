@@ -93,12 +93,12 @@ function Editor({
           hint={
             config.answerMode === "order"
               ? t({
-                  it: "Uno per riga, da 2 a 6, nell'ordine in cui li vede il pubblico. Le righe vuote non contano.",
-                  en: "One per line, 2 to 6, in the order the audience sees them. Blank lines are ignored.",
+                  it: "Uno per riga, da 2 a 6, al massimo 32 caratteri ciascuno, nell'ordine in cui li vede il pubblico. Le righe vuote non contano.",
+                  en: "One per line, 2 to 6, up to 32 characters each, in the order the audience sees them. Blank lines are ignored.",
                 })
               : t({
-                  it: "Una per riga, da 2 a 4. Le righe vuote non contano.",
-                  en: "One per line, 2 to 4. Blank lines are ignored.",
+                  it: "Una per riga, da 2 a 4, al massimo 32 caratteri ciascuna. Le righe vuote non contano.",
+                  en: "One per line, 2 to 4, up to 32 characters each. Blank lines are ignored.",
                 })
           }
         >
@@ -126,8 +126,8 @@ function Editor({
       <p className="text-sm text-slate-500">
         {quizScoring(config) === "points"
           ? t({
-              it: "Le risposte restano nascoste finché non le riveli. Ognuna giusta vale fino a 1000 punti, che scendono a 500 nei primi 30 secondi; vince la più veloce.",
-              en: "Answers stay hidden until you reveal them. Each correct one scores up to 1000 points, down to 500 over the first 30 seconds; the fastest wins.",
+              it: "Le risposte restano nascoste finché non le riveli. Ogni risposta giusta vale fino a 1.000 punti, che scendono fino a 500 nei primi 30 secondi; vince la più veloce.",
+              en: "Answers stay hidden until you reveal them. Each correct one scores up to 1,000 points, down to 500 over the first 30 seconds; the fastest wins.",
             })
           : t({
               it: "Vince la prima risposta giusta che arriva al server, e il quiz si chiude subito.",

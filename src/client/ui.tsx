@@ -34,7 +34,8 @@ const buttonVariants = {
 
 /**
  * A button. `icon` makes it a round one for a lone icon: give it a `title` or an `aria-label`.
- * The padding comes from here only, so a `className` cannot fight it.
+ * Its size comes from `icon`, not from a padding in `className`: two paddings on one element would
+ * fight, and the winner depends on the order of the generated CSS.
  */
 export function Button({
   variant = "secondary",

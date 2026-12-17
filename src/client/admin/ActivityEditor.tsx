@@ -7,7 +7,7 @@ import { Icon } from "../icons.tsx"
 import { Button, Card, Field, Input, Select, Tag, Toggle } from "../ui.tsx"
 import { type ActivitySummary, GroupSelect, setActivityArchived, useGroups } from "./ActivityList.tsx"
 import { activitiesResetEvent, controlStage, PageHeader, resetActivity, useStage } from "./AdminLayout.tsx"
-import { typeDescription, typeLabel } from "./activity-types.ts"
+import { drawLabel as drawText, typeDescription, typeLabel } from "./activity-types.ts"
 import { EmailTags } from "./EmailTags.tsx"
 
 const SECRET_SANTA = "secret-santa"
@@ -38,6 +38,9 @@ export function ActivityEditor({ id }: { id: string }) {
   const activities = useApi<ActivitySummary[]>("/api/admin/activities")
   const [draft, setDraft] = useState<Activity | null>(null)
   const [saving, setSaving] = useState(false)
+  // Text in the email field that is not a tag yet, and a key to empty it when the edits go.
+  const [emailsPending, setEmailsPending] = useState(false)
+  const [emailsKey, setEmailsKey] = useState(0)
   const [error, setError] = useState<ApiError | null>(null)
   const [, navigate] = useLocation()
 
@@ -94,6 +97,18 @@ export function ActivityEditor({ id }: { id: string }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify(loaded.data)
 
   const save = async () => {
+    if (emailsPending) {
+      setError(
+        new ApiError(
+          0,
+          t({
+            it: "Nel campo delle email c'è del testo che non è un'email: correggilo o cancellalo.",
+            en: "The email field holds text that is not an email: fix it or delete it.",
+          }),
+        ),
+      )
+      return
+    }
     setSaving(true)
     try {
       const updated = await api<Activity>(`/api/admin/activities/${id}`, {
@@ -349,7 +364,9 @@ export function ActivityEditor({ id }: { id: string }) {
               })}
             >
               <EmailTags
+                key={emailsKey}
                 id="audience-emails"
+                onPendingChange={setEmailsPending}
                 value={draft.audienceEmails}
                 placeholder="mario.rossi@polinetwork.org"
                 onChange={(audienceEmails) => setDraft({ ...draft, audienceEmails })}
@@ -380,11 +397,23 @@ export function ActivityEditor({ id }: { id: string }) {
           </section>
           {error && <ErrorBox error={error} />}
           <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200/80 pt-5">
-            <Button variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
+            <Button
+              variant="primary"
+              disabled={(!dirty && !emailsPending) || saving}
+              onClick={() => void save()}
+            >
               {saving ? t({ it: "Salvataggio…", en: "Saving…" }) : t({ it: "Salva", en: "Save" })}
             </Button>
             {dirty && (
-              <Button variant="ghost" onClick={() => setDraft(loaded.data ?? null)}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setDraft(loaded.data ?? null)
+                  setEmailsKey((key) => key + 1)
+                  setEmailsPending(false)
+                  setError(null)
+                }}
+              >
                 {t({ it: "Annulla modifiche", en: "Discard changes" })}
               </Button>
             )}
@@ -561,7 +590,8 @@ function ResultsPanel({ activity }: { activity: Activity }) {
       setDrawError(e instanceof Error ? e.message : String(e))
     }
   }
-  const drawLabel = ui?.definition.drawLabel
+  const { lang } = useLang()
+  const drawLabel = drawText(activity.type, lang, ui?.definition.drawLabel)
   const decided = Boolean((results?.results as { draw?: unknown } | undefined)?.draw)
 
   return (

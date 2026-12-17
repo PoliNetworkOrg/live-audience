@@ -45,8 +45,8 @@ function Editor({
         <Toggle
           label={t({ it: "Iscrizioni aperte", en: "Sign-ups open" })}
           hint={t({
-            it: "Spento: le chiudi prima. Si chiudono comunque alla data qui sotto e con l'estrazione.",
-            en: "Off: close them early. They also close at the date below and with the draw.",
+            it: "Spegnilo per chiuderle prima. Si chiudono comunque alla data qui sotto e con l'estrazione.",
+            en: "Turn it off to close them early. They also close at the date below and with the draw.",
           })}
           checked={config.signupsOpen}
           onChange={(signupsOpen) => set({ signupsOpen })}

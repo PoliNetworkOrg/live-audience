@@ -64,7 +64,7 @@ function Editor({
       </Field>
       <p className="text-sm text-slate-500">
         {t({
-          it: "Vince chi si avvicina di più. Se più persone sono alla stessa distanza, il vincitore si estrae a sorte tra loro.",
+          it: "Vince chi si avvicina di più alla risposta giusta. Se più persone sono alla stessa distanza, il vincitore si estrae a sorte tra loro.",
           en: "Closest guess wins. If several people are equally close, one winner is drawn at random among them.",
         })}
       </p>
