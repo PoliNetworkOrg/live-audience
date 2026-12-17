@@ -149,11 +149,27 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
 
   // ---- stage control: the same routes for the admin page and for presentations ------------
 
+  /**
+   * Presentations put activities on stages, but never take one off a stage an admin put it on:
+   * moving it would hand it to that stage's audience, which only admins choose. Admins may.
+   */
+  const assertKeyMayMove = (c: { req: { path: string } }, idOrSlug: string, stageId: string) => {
+    if (!c.req.path.startsWith("/api/v1/")) return
+    const activity = store.getActivity(idOrSlug)
+    const current = activity ? store.stageShowing(activity.id) : undefined
+    if (current && current.id !== stageId)
+      throw new StoreError(
+        409,
+        `It is on the stage "${current.name}": clear it there first, or move it from the admin page`,
+      )
+  }
+
   const control = new Hono()
     .get("/stage", (c) => c.json(describeStage(store, store.getStage())))
     /** Put an activity on stage. `status` defaults to "open". */
     .post("/stage", async (c) => {
       const body = await parseBody(c, stageBody)
+      assertKeyMayMove(c, body.activity, MAIN_STAGE)
       return c.json(describeStage(store, store.setStage(body.activity, body.status)))
     })
     .post("/stage/open", (c) => c.json(describeStage(store, store.setStageStatus("open"))))
@@ -174,6 +190,7 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     /** Put an activity on this stage (`{ activity, status }`), taking it off any other. */
     .post("/stages/:id", async (c) => {
       const body = await parseBody(c, stageBody)
+      assertKeyMayMove(c, body.activity, c.req.param("id"))
       return c.json(
         describeOne(store, store.putOnStage(c.req.param("id"), body.activity, body.status, body.from), false),
       )

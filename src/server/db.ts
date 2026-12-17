@@ -110,8 +110,8 @@ const migrations: (string | ((db: Database) => void))[] = [
  * What only some people saw keeps its audience: every distinct "Visible to" (participants of an
  * activity and/or a list of emails) of an activity that is not archived becomes a stage, above the
  * main one, and the activities keep theirs too, so wherever one goes (a slide may still put it on
- * the main stage) only those people see it. Activities in front of people go where they belong: a
- * restricted one on the main stage moves to its own stage, and what was on the home board goes on
+ * the main stage) only those people see it. What was on the stage stays on the main one, which
+ * slides keep driving (its own audience still applies), and what was on the home board goes on
  * its audience's stage, or on a "Bacheca" stage for everybody ("Bacheca Soci" for Soci-only ones),
  * newest first and one per stage; the rest leave the board. A Secret Santa goes on no stage.
  */
@@ -167,7 +167,9 @@ function migrateToStages(db: Database) {
   const emailsOf = (row: Row) => (JSON.parse(row.audience_emails) as string[]).slice().sort()
   const restricted = (row: Row) =>
     row.type !== "secret-santa" && (row.audience_activity_id !== null || emailsOf(row).length > 0)
-  const keyOf = (row: Row) => JSON.stringify([row.audience_activity_id, emailsOf(row)])
+  // Soci-only apart: on the board, people on the list who are not Soci did not even see those.
+  const keyOf = (row: Row) =>
+    JSON.stringify([row.audience_activity_id, emailsOf(row), row.members_only === 1])
 
   const insert = db.prepare(
     "INSERT INTO stages (id, name, position, audience, audience_activity_id, audience_emails, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -190,7 +192,7 @@ function migrateToStages(db: Database) {
         : []),
       ...(emails.length ? [emails.length === 1 ? "1 email" : `${emails.length} email`] : []),
     ]
-    const name = parts.join(" + ")
+    const name = parts.join(" + ") + (row.members_only === 1 ? " (Soci)" : "")
     insert.run(
       id,
       // Names are at most 60 characters, or editing the stage later would fail.
@@ -211,7 +213,8 @@ function migrateToStages(db: Database) {
   const onMain = old.activityId ? byId.get(old.activityId) : undefined
   const staged = onMain?.type === "secret-santa" ? undefined : onMain
   if (staged) {
-    const target = restricted(staged) ? (stageOf.get(keyOf(staged)) as string) : "main"
+    // It stays on the main stage, which slides keep driving: its own audience still applies there.
+    const target = "main"
     place.run(staged.id, old.status === "open" ? "open" : "closed", old.changedAt ?? now, target)
   }
   const board = rows

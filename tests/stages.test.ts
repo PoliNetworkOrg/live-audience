@@ -308,6 +308,27 @@ describe("stages", () => {
     expect(store.getStage().activityId).toBeNull()
   })
 
+  it("never lets a presentation take an activity off a stage an admin put it on", async () => {
+    const { store, poll, app } = setup()
+    const a = poll("a")
+    const soci = store.createStage({ name: "Soci", audience: { kind: "members" } })
+    store.putOnStage(soci.id, a.id, "open")
+    const key = store.getApiKey()
+    const post = (path: string, body: unknown) =>
+      app.request(path, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      })
+    expect((await post("/api/v1/stage", { activity: "a" })).status).toBe(409)
+    expect((await post("/api/v1/stages/main", { activity: "a" })).status).toBe(409)
+    expect(store.stageShowing(a.id)?.id).toBe(soci.id)
+    // On its own stage it still works, and once cleared it may go anywhere.
+    expect((await post(`/api/v1/stages/${soci.id}`, { activity: "a", status: "closed" })).status).toBe(200)
+    store.clearStageOn(soci.id)
+    expect((await post("/api/v1/stage", { activity: "a" })).status).toBe(200)
+  })
+
   it("refuses a move when the activity left the stage the caller saw it on", async () => {
     const { store, poll, call } = setup()
     const a = poll("a")

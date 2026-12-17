@@ -202,7 +202,7 @@ describe("the stages migration", () => {
     db.close()
   })
 
-  it("turns each audience into a stage, keeps restricted activities off the main stage, and empties the board", () => {
+  it("turns each audience into a stage, keeps what was on stage on the main one, and empties the board", () => {
     const db = beforeStages((db) => {
       activity(db, "santa1", { type: "secret-santa", emails: ["kept@x.it"] })
       activity(db, "a2", { source: "santa1" })
@@ -224,13 +224,14 @@ describe("the stages migration", () => {
         activity_id: "a5",
         status: "open",
       }),
+      // a3 was on the board: a2 is on the main stage, where its own audience still applies.
       expect.objectContaining({
         name: 'Iscritti a "Title santa1"',
         audience_activity_id: "santa1",
-        activity_id: "a2",
+        activity_id: "a3",
         status: "open",
       }),
-      expect.objectContaining({ id: "main", activity_id: null }),
+      expect.objectContaining({ id: "main", activity_id: "a2", status: "open" }),
       expect.objectContaining({
         id: "bacheca",
         name: "Bacheca",
@@ -251,6 +252,19 @@ describe("the stages migration", () => {
         .all()
         .map((row) => row.id),
     ).toEqual(["a2", "a3", "a4", "a5", "santa1"])
+    db.close()
+  })
+
+  it("keeps Soci-only board activities apart from public ones with the same audience", () => {
+    const db = beforeStages((db) => {
+      activity(db, "a1", { emails: ["x@x.it"], board: "open", since: 10 })
+      activity(db, "a2", { emails: ["x@x.it"], board: "open", since: 20 })
+      db.exec("UPDATE activities SET members_only = 1 WHERE id = 'a2'")
+    })
+    expect(stages(db).filter((row) => row.id !== "main")).toEqual([
+      expect.objectContaining({ name: "1 email (Soci)", activity_id: "a2" }),
+      expect.objectContaining({ name: "1 email", activity_id: "a1" }),
+    ])
     db.close()
   })
 
