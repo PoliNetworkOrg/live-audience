@@ -129,14 +129,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             </nav>
             <div className="ml-auto flex shrink-0 items-center gap-1 text-sm text-slate-600">
               <ChristmasSwitch />
-              <span className="hidden max-w-40 truncate px-2 xl:inline" title={user.name}>
+              <span className="hidden max-w-40 truncate px-2 2xl:inline" title={user.name}>
                 {user.name}
               </span>
               <Button
                 variant="ghost"
                 className="px-2.5 sm:px-4"
                 onClick={() => void logout()}
-                title="Sign out"
+                title={`Sign out (${user.name})`}
                 aria-label="Sign out"
               >
                 <Icon name="log-out" /> <span className="hidden sm:inline">Sign out</span>
