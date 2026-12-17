@@ -11,6 +11,7 @@ import { Icon } from "../icons.tsx"
 import { cx } from "../ui.tsx"
 import { AudienceTheme } from "./look.ts"
 import { activityName, type ShownActivity } from "./shown.ts"
+import { LockedArt, WaitingArt } from "./waiting.tsx"
 
 /** What is on one of the stages this person sees. */
 interface StageItem extends ShownActivity {
@@ -219,13 +220,7 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
           "rounded-[24px] border border-white bg-white/90 p-6 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
       )}
     >
-      <Centered
-        emblem
-        kicker={leaderboard ? "Tra un gioco e l'altro" : "Ci sei"}
-        title={leaderboard ? "Riprendi fiato" : "Per ora niente a cui rispondere"}
-        text="Tieni aperta questa pagina: le domande compaiono qui appena vengono poste."
-        footer={<ConnectionDot connected={connected} />}
-      />
+      <Waiting between={Boolean(leaderboard)} footer={<ConnectionDot connected={connected} />} />
       {leaderboard && <Leaderboard board={leaderboard} />}
     </div>
   )
@@ -381,11 +376,24 @@ function SignIn() {
   )
 }
 
-/** What people who are not Soci see while a members-only activity is on stage. */
-function SociOnly() {
+/** Nothing to answer: between games (when the leaderboard shows) or before the first. */
+export function Waiting({ between, footer }: { between: boolean; footer?: ReactNode }) {
   return (
     <Centered
-      icon="lock"
+      art={<WaitingArt />}
+      kicker={between ? "Tra un gioco e l'altro" : "Ci sei"}
+      title={between ? "Riprendi fiato" : "Per ora niente a cui rispondere"}
+      text="Tieni aperta questa pagina: le domande compaiono qui appena vengono poste."
+      footer={footer}
+    />
+  )
+}
+
+/** What people who are not Soci see while a members-only activity is on stage. */
+export function SociOnly() {
+  return (
+    <Centered
+      art={<LockedArt />}
       kicker="Solo Soci"
       title="Questa è per i Soci"
       text="A questa possono rispondere solo i Soci di PoliNetwork. Tieni aperta la pagina: il prossimo gioco potrebbe essere aperto a tutti. Se sei Socio, esci e rientra."
@@ -440,7 +448,7 @@ function UserMenu({ user }: { user: Me }) {
 
 function Centered({
   emblem,
-  icon,
+  art,
   kicker,
   title,
   text,
@@ -448,7 +456,8 @@ function Centered({
 }: {
   /** The logo in its glass rings, for the screens people look at the longest. */
   emblem?: boolean
-  icon?: "lock"
+  /** A picture in place of the emblem. */
+  art?: ReactNode
   kicker: string
   title: ReactNode
   text: string
@@ -457,11 +466,7 @@ function Centered({
   return (
     <div className="animate-pop-in text-center">
       {emblem && <Orbit className="mx-auto mb-10 w-52" />}
-      {icon && (
-        <div className="glass mx-auto mb-6 flex size-16 items-center justify-center rounded-full! text-3xl text-sky-700">
-          <Icon name={icon} />
-        </div>
-      )}
+      {art}
       <p className="kicker mb-3">{kicker}</p>
       <h1 className="font-display text-[2.375rem] leading-[1.08] font-medium tracking-tight text-balance text-slate-800">
         {title}

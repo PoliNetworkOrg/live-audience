@@ -11,6 +11,7 @@ import {
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
 import { Icon } from "../../client/icons.tsx"
+import { useSentEffect } from "../../client/sent.tsx"
 import { Bar, Button, Field, Input, shortId, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import { type PollConfig, type PollResponse, type PollResults, poll } from "./definition.ts"
@@ -131,6 +132,7 @@ function Audience({
   const counted = useOneOf(["Voto registrato!", "Voto contato!", "La democrazia ti ringrazia!"])
   const [selected, setSelected] = useState<string[]>(response?.choices ?? [])
   const [saving, setSaving] = useState(false)
+  const sent = useSentEffect()
   const saved = response?.choices ?? []
   const dirty = selected.length !== saved.length || selected.some((id) => !saved.includes(id))
 
@@ -141,6 +143,7 @@ function Audience({
     setSaving(true)
     try {
       await submit({ choices })
+      sent.play("ballot")
     } catch {
       setSelected(saved)
     } finally {
@@ -178,7 +181,8 @@ function Audience({
   }
 
   return (
-    <div className="space-y-3 tall:space-y-4">
+    <div className="relative space-y-3 tall:space-y-4">
+      {sent.effect}
       <Question>{config.question}</Question>
       {!single && open && (
         <Hint>

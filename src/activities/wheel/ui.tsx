@@ -230,6 +230,29 @@ function PhoneWheel({
   )
 }
 
+/** How long the name takes to fly from the button onto the wheel. */
+const FLY_MS = 1300
+
+/** This person's name, flying up from the button into the wheel: a gold tag at Christmas. */
+function FlyingName({ name }: { name: string }) {
+  const christmas = useLook().style === "christmas"
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "animate-name-fly pointer-events-none absolute top-1/2 left-1/2 z-10 flex max-w-48 items-center gap-1.5 px-3.5 py-1.5 font-display text-base font-semibold whitespace-nowrap shadow-lg",
+        christmas
+          ? "rounded-md border-2 border-white text-[oklch(20%_0.055_252)]"
+          : "rounded-full bg-pn text-white",
+      )}
+      style={christmas ? { background: XMAS.gold } : undefined}
+    >
+      {christmas && <span className="size-2 shrink-0 rounded-full bg-white" />}
+      <span className="truncate">{name}</span>
+    </span>
+  )
+}
+
 function Audience({
   config,
   me,
@@ -248,11 +271,20 @@ function Audience({
   live: WheelAudienceResults | null
 }) {
   const [saving, setSaving] = useState(false)
+  const reduced = useReducedMotion()
+  /** When this person joined from this page: their name flies onto the wheel. */
+  const [joinedAt, setJoinedAt] = useState<number | null>(null)
+  useEffect(() => {
+    if (joinedAt === null) return
+    const timer = setTimeout(() => setJoinedAt(null), FLY_MS)
+    return () => clearTimeout(timer)
+  }, [joinedAt])
   const join = async () => {
     if (!open || saving || response) return
     setSaving(true)
     try {
       await submit({})
+      if (!reduced) setJoinedAt(Date.now())
     } catch {
       /* The audience page displays submission errors. */
     } finally {
@@ -270,13 +302,19 @@ function Audience({
   return (
     <div className="space-y-3 tall:space-y-4">
       <Question>{config.prompt}</Question>
-      <PhoneWheel
-        names={names}
-        winnerIndex={winnerIndex}
-        drawnAt={drawnAt}
-        spinning={spinning}
-        mine={response ? me.name : null}
-      />
+      <div className="relative">
+        {/* Not keyed: a remount would restart the wheel's slow turn. */}
+        <div className={joinedAt ? "animate-wheel-gulp" : undefined}>
+          <PhoneWheel
+            names={names}
+            winnerIndex={winnerIndex}
+            drawnAt={drawnAt}
+            spinning={spinning}
+            mine={response ? me.name : null}
+          />
+        </div>
+        {joinedAt && <FlyingName key={joinedAt} name={me.name} />}
+      </div>
       {winner === null && (
         <p className="text-center text-sm text-slate-500">
           {total === 0 ? (

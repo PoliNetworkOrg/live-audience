@@ -10,6 +10,7 @@ import {
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { useT } from "../../client/i18n.tsx"
+import { useSentEffect } from "../../client/sent.tsx"
 import { Field, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -65,6 +66,7 @@ function Audience({
   const [buy, setBuy] = useState<boolean | null>(response?.buy ?? null)
   const [price, setPrice] = useState(response?.buy ? String(response.price) : "")
   const [saving, setSaving] = useState(false)
+  const sent = useSentEffect()
   useEffect(() => {
     setBuy(response?.buy ?? null)
     setPrice(response?.buy ? String(response.price) : "")
@@ -78,6 +80,8 @@ function Audience({
     setSaving(true)
     try {
       await submit(parsed.data)
+      if (parsed.data.buy) sent.play("coin", `${parsed.data.price.toLocaleString("it")} €`)
+      else sent.play("ballot")
     } catch {
       /* The audience page displays errors; preserve the draft. */
     } finally {
@@ -94,7 +98,8 @@ function Audience({
     )
   }
   return (
-    <div className="space-y-3 tall:space-y-4">
+    <div className="relative space-y-3 tall:space-y-4">
+      {sent.effect}
       <Question>{config.question}</Question>
       <div className="grid grid-cols-2 gap-3.5">
         {[true, false].map((value) => (

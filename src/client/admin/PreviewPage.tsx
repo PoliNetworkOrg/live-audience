@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react"
 import { WinterBackdrop } from "../../activities/secret-santa/decorations.tsx"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import { THEMES, type ThemeId } from "../../shared/themes.ts"
+import { SociOnly, Waiting } from "../audience/AudiencePage.tsx"
 import { AudienceTheme } from "../audience/look.ts"
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, useReducedMotion } from "../audience-ui.tsx"
 import { Backdrop } from "../brand.tsx"
@@ -81,6 +82,8 @@ export function PreviewPage() {
           <ClosingScene type="poll" theme={theme} />
           <ClosingScene type="purchase-interest" theme={theme} />
           <LeaderboardScene theme={theme} />
+          <ScreenScene theme={theme} screen="waiting" />
+          <ScreenScene theme={theme} screen="soci" />
         </div>
       </AudienceTheme.Provider>
     </div>
@@ -212,8 +215,8 @@ function WheelScene({ theme }: { theme: ThemeId }) {
       theme={theme}
       title={{ it: "Ruota della fortuna", en: "Wheel of fortune" }}
       what={{
-        it: "La ruota gira piano con i nomi di chi entra, poi parte quando la fai girare dall'admin; si ferma sul vincitore, con coriandoli se sei tu.",
-        en: "The wheel turns slowly with the names of who joins, then spins when the admin draws; it stops on the winner, with confetti if it is you.",
+        it: "La ruota gira piano con i nomi di chi entra (tocca «Entra nella ruota»: il tuo nome ci vola sopra), poi parte quando la fai girare dall'admin; si ferma sul vincitore, con coriandoli se sei tu.",
+        en: "The wheel turns slowly with the names of who joins (tap «Entra nella ruota»: your name flies onto it), then spins when the admin draws; it stops on the winner, with confetti if it is you.",
       }}
       controls={
         <>
@@ -427,8 +430,8 @@ const CLOSING_SCENES = {
   poll: {
     title: { it: "Sondaggio", en: "Poll" },
     what: {
-      it: "Si vota; quando chiudi le risposte le barre crescono fino ai risultati (a righe di zucchero a Natale).",
-      en: "People vote; when answers close the bars grow to the results (candy-striped at Christmas).",
+      it: "Vota: la scheda cade nell'urna (a Natale una letterina nella cassetta rossa). Quando chiudi le risposte le barre crescono fino ai risultati (a righe di zucchero a Natale).",
+      en: "Vote: the ballot drops into the box (at Christmas a letter into the red postbox). When answers close the bars grow to the results (candy-striped at Christmas).",
     },
     config: {
       question: "Quale evento vorresti il prossimo semestre?",
@@ -455,8 +458,8 @@ const CLOSING_SCENES = {
   "purchase-interest": {
     title: { it: "Interesse d'acquisto", en: "Purchase interest" },
     what: {
-      it: "Ognuno dice se comprerebbe e a quanto; alla chiusura crescono le barre delle fasce di prezzo.",
-      en: "Everyone says whether they would buy and for how much; at closing the price bands' bars grow.",
+      it: "Rispondi sì con un prezzo: una moneta cade nel salvadanaio (a Natale nella calza); con no, la scheda nell'urna. Alla chiusura crescono le barre delle fasce di prezzo.",
+      en: "Answer yes with a price: a coin drops into the piggy bank (at Christmas into a stocking); with no, the ballot into the box. At closing the price bands' bars grow.",
     },
     config: { question: "Compreresti la felpa di PoliNetwork?" },
     response: { buy: true, price: 25 },
@@ -574,4 +577,39 @@ const BOARD: LeaderboardView = {
   ],
   me: { rank: 7, points: 610 },
   players: 54,
+}
+
+const SCREENS = {
+  waiting: {
+    title: { it: "In attesa", en: "Waiting" },
+    what: {
+      it: "Quando sul palco non c'è niente: dal logo partono onde di segnale. A Natale un pupazzo di neve saluta.",
+      en: "When nothing is on stage: signal waves go out from the logo. At Christmas a snowman waves.",
+    },
+  },
+  soci: {
+    title: { it: "Solo Soci", en: "Soci only" },
+    what: {
+      it: "Chi non è Socio, durante un'attività riservata: il lucchetto ogni tanto fa clic. A Natale è un regalo chiuso col lucchetto.",
+      en: "People who are not Soci, during a members-only activity: the padlock clicks now and then. At Christmas a present locked with it.",
+    },
+  },
+} as const
+
+/** The screens without an activity. */
+function ScreenScene({ theme, screen }: { theme: ThemeId; screen: keyof typeof SCREENS }) {
+  const [run, setRun] = useState(0)
+  return (
+    <Phone
+      theme={theme}
+      title={SCREENS[screen].title}
+      what={SCREENS[screen].what}
+      controls={<Replay onClick={() => setRun((n) => n + 1)} />}
+    >
+      {/* Inert: the real screen's "Esci" would sign the admin out. */}
+      <div key={run} inert className="py-6">
+        {screen === "waiting" ? <Waiting between={false} /> : <SociOnly />}
+      </div>
+    </Phone>
+  )
 }
