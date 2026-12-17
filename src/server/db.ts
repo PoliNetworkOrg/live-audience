@@ -109,10 +109,11 @@ const migrations: (string | ((db: Database) => void))[] = [
  *
  * What only some people saw keeps its audience: every distinct "Visible to" (participants of an
  * activity and/or a list of emails) of an activity that is not archived becomes a stage, above the
- * main one. Activities in front of people go where they belong: a restricted one on the main stage
- * moves to its own stage (it must not become visible to everybody), and what was on the home board
- * goes on its audience's stage, or on a "Bacheca" stage for everybody, newest first and one per
- * stage; the rest leave the board. Only a Secret Santa keeps its own audience: it lives off stage.
+ * main one, and the activities keep theirs too, so wherever one goes (a slide may still put it on
+ * the main stage) only those people see it. Activities in front of people go where they belong: a
+ * restricted one on the main stage moves to its own stage, and what was on the home board goes on
+ * its audience's stage, or on a "Bacheca" stage for everybody ("Bacheca Soci" for Soci-only ones),
+ * newest first and one per stage; the rest leave the board. A Secret Santa goes on no stage.
  */
 function migrateToStages(db: Database) {
   db.exec(`CREATE TABLE stages (
@@ -153,12 +154,13 @@ function migrateToStages(db: Database) {
     audience_activity_id: string | null
     audience_emails: string
     archived_at: number | null
+    members_only: number
     board_status: string | null
     board_since: number | null
   }
   const rows = db
     .prepare(
-      "SELECT id, title, type, audience_activity_id, audience_emails, archived_at, board_status, board_since FROM activities ORDER BY created_at, id",
+      "SELECT id, title, type, audience_activity_id, audience_emails, archived_at, members_only, board_status, board_since FROM activities ORDER BY created_at, id",
     )
     .all() as Row[]
   const byId = new Map(rows.map((row) => [row.id, row]))
@@ -218,15 +220,25 @@ function migrateToStages(db: Database) {
   for (const row of board) {
     let target = restricted(row) ? stageOf.get(keyOf(row)) : undefined
     if (!target) {
-      target = "bacheca"
-      if (!db.prepare("SELECT 1 FROM stages WHERE id = 'bacheca'").get())
-        insert.run(target, "Bacheca", 1, "everyone", null, "[]", now)
+      // Soci-only ones apart: on the board nobody else even saw them.
+      const members = row.members_only === 1
+      target = members ? "bacheca-soci" : "bacheca"
+      if (!db.prepare("SELECT 1 FROM stages WHERE id = ?").get(target))
+        insert.run(
+          target,
+          members ? "Bacheca Soci" : "Bacheca",
+          members ? 2 : 1,
+          members ? "members" : "everyone",
+          null,
+          "[]",
+          now,
+        )
     }
     place.run(row.id, row.board_status === "open" ? "open" : "closed", row.board_since ?? now, target)
   }
 
-  db.exec(`UPDATE activities SET board_status = NULL, board_since = NULL;
-    UPDATE activities SET audience_activity_id = NULL, audience_emails = '[]' WHERE type <> 'secret-santa';`)
+  // Audiences stay on the activities too: wherever one goes, those outside it still see nothing.
+  db.exec("UPDATE activities SET board_status = NULL, board_since = NULL;")
 }
 
 export type Database = DatabaseSync

@@ -48,7 +48,8 @@ const pollConfig = (question: string) => ({
 })
 
 function setup() {
-  const store = new Store(openDatabase(":memory:"))
+  const db = openDatabase(":memory:")
+  const store = new Store(db)
   const app = createApp({ store, session })
   const call = async (path: string, as?: string, method = "GET", body?: unknown) => {
     const res = await app.request(path, {
@@ -72,7 +73,7 @@ function setup() {
     (await view(as)).stages.map((item: { activity: { id: string } }) => item.activity.id)
   const vote = (as: string, activityId: string) =>
     call("/api/audience/respond", as, "POST", { activityId, response: { choices: ["y"] } })
-  return { store, app, call, poll, view, seen, vote }
+  return { db, store, app, call, poll, view, seen, vote }
 }
 
 describe("stages", () => {
@@ -173,6 +174,7 @@ describe("stages", () => {
     store.events.on("stage", record)
     store.events.on("stages", record)
     store.putOnStage(other.id, a.id, "closed")
+    expect(states.length).toBeGreaterThanOrEqual(2)
     // Never on both, never on neither.
     expect(states.every((ids) => ids.filter((id) => id === a.id).length === 1)).toBe(true)
     expect(store.getStage().activityId).toBeNull()
@@ -256,10 +258,9 @@ describe("stages", () => {
     expect(store.getNamedStage(other.id)?.activityId).toBeNull()
   })
 
-  it("keeps an audience of its own for Secret Santa only", () => {
+  it("gives only a Secret Santa a new audience of its own", () => {
     const { store, poll } = setup()
-    const a = poll("a", { audienceEmails: ["x@example.test"] })
-    expect(a).toMatchObject({ audienceEmails: [], audienceActivityId: null })
+    expect(() => poll("a", { audienceEmails: ["x@example.test"] })).toThrow("Only a Secret Santa")
     const santa = store.createActivity({
       type: "secret-santa",
       title: "Natale",
@@ -267,6 +268,67 @@ describe("stages", () => {
       audienceEmails: ["x@example.test"],
     })
     expect(santa.audienceEmails).toEqual(["x@example.test"])
+  })
+
+  it("keeps applying an audience saved before stages, wherever the activity goes", async () => {
+    const { db, store, poll, seen, vote, call } = setup()
+    const a = poll("a")
+    // As the migration leaves an activity that had a "Visible to".
+    db.prepare("UPDATE activities SET audience_emails = ? WHERE id = ?").run(
+      JSON.stringify(["x@example.test"]),
+      a.id,
+    )
+    // A slide puts it on the main stage, for everybody: still only its own audience sees it.
+    store.setStage(a.slug, "open")
+    expect(await seen("x")).toEqual([a.id])
+    expect(await seen("y")).toEqual([])
+    expect((await vote("y", a.id)).status).toBe(409)
+    // Kept as is, the rest of it saves; changed, it is refused; removed, everybody sees it.
+    expect(store.updateActivity(a.id, { title: "Renamed" }).audienceEmails).toEqual(["x@example.test"])
+    expect(() => store.updateActivity(a.id, { audienceEmails: ["y@example.test"] })).toThrow(
+      "Only a Secret Santa",
+    )
+    store.updateActivity(a.id, { audienceEmails: [] })
+    expect(await seen("y")).toEqual([a.id])
+    expect((await call(`/api/admin/activities/${a.id}`, "admin")).status).toBe(200)
+  })
+
+  it("refuses to act on a stage when something else is on it now", async () => {
+    const { store, poll, call } = setup()
+    const a = poll("a")
+    const b = poll("b")
+    store.setStage(a.id, "open")
+    store.setStage(b.id, "open")
+    expect((await call("/api/admin/stages/main/close", "admin", "POST", { activity: a.id })).status).toBe(409)
+    expect((await call("/api/admin/stages/main/clear", "admin", "POST", { activity: "a" })).status).toBe(409)
+    expect(store.getStage()).toMatchObject({ activityId: b.id, status: "open" })
+    expect((await call("/api/admin/stages/main/close", "admin", "POST", { activity: "b" })).status).toBe(200)
+    // Without it, as slides do, it acts on whatever is there.
+    expect((await call("/api/admin/stages/main/clear", "admin", "POST")).status).toBe(200)
+    expect(store.getStage().activityId).toBeNull()
+  })
+
+  it("shows people who are not Soci only that a Soci-only activity is there, not what it asks", async () => {
+    const { store, poll, view, call } = setup()
+    const a = poll("secret", { membersOnly: true, publicName: "Cena segreta" })
+    store.setStage(a.id, "open")
+    const guest = await view("guest")
+    expect(guest.stages[0]).toMatchObject({ locked: true, activity: { name: null, config: {} } })
+    expect(JSON.stringify(guest)).not.toContain("Question secret")
+    expect((await view("x")).stages[0].activity.config.question).toBe("Question secret?")
+    const res = await call("/api/admin/stages", "admin")
+    expect(res.status).toBe(200)
+  })
+
+  it("keeps stage answers out of any cache", async () => {
+    const { app } = setup()
+    for (const [path, as] of [
+      ["/api/admin/stages", "admin"],
+      ["/api/audience/stage", "x"],
+    ] as const) {
+      const res = await app.request(path, { headers: { "x-test-user": as } })
+      expect(res.headers.get("cache-control")).toBe("no-store")
+    }
   })
 
   it("never puts a Secret Santa on a stage, not even closed", () => {

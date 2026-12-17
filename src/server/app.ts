@@ -37,7 +37,9 @@ const stageAudienceBody = z.discriminatedUnion("kind", [
 const stageNameBody = z.string().trim().min(1, "Give the stage a name").max(60)
 const createStageBody = z.object({ name: stageNameBody, audience: stageAudienceBody })
 const updateStageBody = z.object({ name: stageNameBody.optional(), audience: stageAudienceBody.optional() })
-const orderStagesBody = z.object({ order: z.array(z.string().min(1)).min(1).max(100) })
+const orderStagesBody = z.object({ order: z.array(z.string().min(1)).min(1).max(10_000) })
+/** Optional: the activity the caller sees on the stage, so a stale button does not hit another. */
+const occupantBody = z.object({ activity: z.string().min(1).optional() })
 const createActivityBody = z.object({
   type: z.string(),
   title: z.string().trim().min(1).max(200),
@@ -173,15 +175,18 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         describeOne(store, store.putOnStage(c.req.param("id"), body.activity, body.status), false),
       )
     })
-    .post("/stages/:id/open", (c) =>
-      c.json(describeOne(store, store.setStatusOn(c.req.param("id"), "open"), false)),
-    )
-    .post("/stages/:id/close", (c) =>
-      c.json(describeOne(store, store.setStatusOn(c.req.param("id"), "closed"), false)),
-    )
-    .post("/stages/:id/clear", (c) =>
-      c.json(describeOne(store, store.clearStageOn(c.req.param("id")), false)),
-    )
+    .post("/stages/:id/open", async (c) => {
+      const { activity } = await parseBody(c, occupantBody)
+      return c.json(describeOne(store, store.setStatusOn(c.req.param("id"), "open", activity), false))
+    })
+    .post("/stages/:id/close", async (c) => {
+      const { activity } = await parseBody(c, occupantBody)
+      return c.json(describeOne(store, store.setStatusOn(c.req.param("id"), "closed", activity), false))
+    })
+    .post("/stages/:id/clear", async (c) => {
+      const { activity } = await parseBody(c, occupantBody)
+      return c.json(describeOne(store, store.clearStageOn(c.req.param("id"), activity), false))
+    })
     .get("/activities", (c) => {
       const answers = store.answerCounts()
       return c.json(
@@ -325,6 +330,11 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
   // ---- signed-in routes -------------------------------------------------------------------
 
   app.use("/api/*", session)
+  // Personal answers: per person, and stage audiences with their emails. No cache may keep them.
+  app.use("/api/*", async (c, next) => {
+    await next()
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store")
+  })
 
   app.get("/api/me", (c) => c.json({ user: c.get("user") }))
 
@@ -601,21 +611,25 @@ function audienceView(store: Store, user: SessionUser) {
     stages: store.stagesFor(user).flatMap(({ stage, activity }) => {
       const shown = store.toAudienceActivity(activity)
       if (!shown) return []
+      const locked = activity.membersOnly && !isMember(user)
       return [
         {
           /** Which stage, to keep showing it: its name stays with the admins. */
           stage: stage.id,
           status: stage.status,
           changedAt: stage.changedAt,
-          activity: shown,
+          // Locked: what it asks stays with the Soci, the phone only says why it cannot be seen.
+          activity: locked ? { ...shown, name: null, config: {} } : shown,
           /** Reserved to Soci, and this person is not one: they see why, not the activity. */
-          locked: activity.membersOnly && !isMember(user),
-          myResponse: store.getResponse(activity.id, user.id),
-          outcome: store.getAudienceOutcome(activity.id, user.id),
+          locked,
+          myResponse: locked ? null : store.getResponse(activity.id, user.id),
+          outcome: locked ? null : store.getAudienceOutcome(activity.id, user.id),
         },
       ]
     }),
     leaderboard: store.getShowLeaderboard() ? store.getAudienceLeaderboard(user.id) : null,
+    /** For pages still open from before stages, which read it: they show the idle screen until reloaded. */
+    board: [],
   }
 }
 
@@ -627,11 +641,20 @@ function stageOf(store: Store, activityId: string) {
 
 /** Every stage, in order. With `emails` the listed addresses come along: admins only. */
 function describeStages(store: Store, emails: boolean) {
-  const answers = store.answerCounts()
-  return store.listStages().map((stage) => describeOne(store, stage, emails, answers))
+  const stages = store.listStages()
+  // Only what is on a stage: counting every answer ever given would grow with the history.
+  const answers = store.answerCountsFor(
+    stages.flatMap((stage) => (stage.activityId ? [stage.activityId] : [])),
+  )
+  return stages.map((stage) => describeOne(store, stage, emails, answers))
 }
 
-function describeOne(store: Store, stage: NamedStage, emails: boolean, answers = store.answerCounts()) {
+function describeOne(
+  store: Store,
+  stage: NamedStage,
+  emails: boolean,
+  answers = store.answerCountsFor(stage.activityId ? [stage.activityId] : []),
+) {
   const activity = stage.activityId ? store.getActivity(stage.activityId) : undefined
   const { audience } = stage
   const source =

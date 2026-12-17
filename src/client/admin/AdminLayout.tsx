@@ -68,14 +68,19 @@ export function useStageOf(activityId: string) {
   return useStages()?.find((stage) => stage.activity?.id === activityId) ?? null
 }
 
-/** Puts an activity on a stage (taking it off any other), or opens, closes or empties one. */
+/**
+ * Puts an activity on a stage (taking it off any other), or opens, closes or empties one. Give
+ * `shown`, the activity the button was drawn for: if another admin changed the stage meanwhile,
+ * the server refuses instead of acting on something else.
+ */
 export async function controlStage(
   stageId: string,
   action: "open" | "close" | "clear" | { activity: string; status: "open" | "closed" },
+  shown?: string,
 ) {
   const path = `/api/admin/stages/${encodeURIComponent(stageId)}`
   return typeof action === "string"
-    ? api<StageSummary>(`${path}/${action}`, { method: "POST" })
+    ? api<StageSummary>(`${path}/${action}`, { body: shown ? { activity: shown } : {} })
     : api<StageSummary>(path, { body: action })
 }
 
@@ -624,10 +629,13 @@ function StageLine({
           </Link>
         ) : (
           <span className="truncate text-slate-500">
-            {t({
-              it: "niente: il pubblico vede la schermata d'attesa",
-              en: "nothing: the audience sees the idle screen",
-            })}
+            {/* With other stages, its audience may still see something from them. */}
+            {label
+              ? t({ it: "vuoto", en: "empty" })
+              : t({
+                  it: "niente: il pubblico vede la schermata d'attesa",
+                  en: "nothing: the audience sees the idle screen",
+                })}
           </span>
         )}
         {activity && (
@@ -646,11 +654,14 @@ function StageLine({
           </span>
           <span className="ml-auto flex flex-wrap items-center gap-1.5">
             {open ? (
-              <Button onClick={() => void act(() => controlStage(stage.id, "close"))}>
+              <Button onClick={() => void act(() => controlStage(stage.id, "close", activity.id))}>
                 <Icon name="lock" /> {t({ it: "Chiudi risposte", en: "Close answers" })}
               </Button>
             ) : (
-              <Button variant="success" onClick={() => void act(() => controlStage(stage.id, "open"))}>
+              <Button
+                variant="success"
+                onClick={() => void act(() => controlStage(stage.id, "open", activity.id))}
+              >
                 <Icon name="play" /> {t({ it: "Apri risposte", en: "Open answers" })}
               </Button>
             )}
@@ -662,11 +673,14 @@ function StageLine({
                 it: `Azzera le risposte di ${activity.title}`,
                 en: `Reset the answers of ${activity.title}`,
               })}
-              onClick={() => void resetActivity(activity)}
+              onClick={() => void act(() => resetActivity(activity))}
             >
               <Icon name="rotate-ccw" />
             </Button>
-            <Button variant="ghost" onClick={() => void act(() => controlStage(stage.id, "clear"))}>
+            <Button
+              variant="ghost"
+              onClick={() => void act(() => controlStage(stage.id, "clear", activity.id))}
+            >
               {t({ it: "Svuota", en: "Clear" })}
             </Button>
           </span>

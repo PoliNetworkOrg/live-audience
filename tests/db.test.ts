@@ -146,7 +146,7 @@ describe("the stages migration", () => {
   function beforeStages(setup: (db: DatabaseSync) => void) {
     const path = tempPath()
     const db = openDatabase(path)
-    db.exec("DROP TABLE stages; PRAGMA user_version = 8;")
+    db.exec("DROP TABLE stages; DELETE FROM settings WHERE key = 'presentation'; PRAGMA user_version = 8;")
     db.exec("INSERT INTO presentations (id, slug, title, created_at) VALUES ('talk', 'talk', 'Talk', 1)")
     setup(db)
     db.close()
@@ -242,14 +242,28 @@ describe("the stages migration", () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM activities WHERE board_status IS NOT NULL").get()).toEqual({
       n: 0,
     })
-    // Only the Secret Santa keeps an audience of its own.
+    // Activities keep their audience too: wherever they go, only those people see them.
     expect(
       db
         .prepare(
-          "SELECT id, audience_activity_id, audience_emails FROM activities WHERE audience_emails <> '[]' OR audience_activity_id IS NOT NULL",
+          "SELECT id FROM activities WHERE audience_emails <> '[]' OR audience_activity_id IS NOT NULL ORDER BY id",
         )
-        .all(),
-    ).toEqual([{ id: "santa1", audience_activity_id: null, audience_emails: '["kept@x.it"]' }])
+        .all()
+        .map((row) => row.id),
+    ).toEqual(["a2", "a3", "a4", "a5", "santa1"])
+    db.close()
+  })
+
+  it("puts Soci-only board activities on a board for Soci", () => {
+    const db = beforeStages((db) => {
+      activity(db, "a1", { board: "open", since: 10 })
+      activity(db, "a2", { board: "open", since: 20 })
+      db.exec("UPDATE activities SET members_only = 1 WHERE id = 'a2'")
+    })
+    expect(stages(db).filter((row) => row.id !== "main")).toEqual([
+      expect.objectContaining({ id: "bacheca", audience: "everyone", activity_id: "a1" }),
+      expect.objectContaining({ id: "bacheca-soci", audience: "members", activity_id: "a2" }),
+    ])
     db.close()
   })
 

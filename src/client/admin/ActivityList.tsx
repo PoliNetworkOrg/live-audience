@@ -51,9 +51,12 @@ export interface GroupSummary {
 /** Every activity, reloaded when the stage changes or answers are reset. */
 export function useActivities() {
   const activities = useApi<ActivitySummary[]>("/api/admin/activities")
-  // What is on which stage, open or closed: answer counts alone do not reload the list.
+  // What is on which stage, open or closed, and stage names. Answers alone do not reload the
+  // list, but answers reset to none (from another tab too) do.
   const changedAt = useStages()
-    ?.map((stage) => `${stage.id}:${stage.activity?.id}:${stage.status}`)
+    ?.map(
+      (stage) => `${stage.id}:${stage.name}:${stage.activity?.id}:${stage.status}:${stage.answered === 0}`,
+    )
     .join()
   const seen = useRef(changedAt)
   const { reload } = activities
@@ -127,7 +130,8 @@ export function ActivityRows({
 }) {
   const t = useT()
   const { lang } = useLang()
-  const several = (useStages()?.length ?? 1) > 1
+  const stages = useStages()
+  const several = (stages?.length ?? 1) > 1
   const [error, setError] = useState<string | null>(null)
   return (
     <Card flush className="divide-y divide-slate-200/80">
@@ -142,7 +146,9 @@ export function ActivityRows({
         </p>
       )}
       {activities.map((a) => {
-        const stage = a.stage
+        // The live stages, not the list's copy: another admin may have moved it since it loaded.
+        const live = stages?.find((s) => s.activity?.id === a.id)
+        const stage = stages ? (live ? { id: live.id, name: live.name, status: live.status } : null) : a.stage
         const label = typeLabel(a.type, lang, types.find((type) => type.type === a.type)?.label)
         const act = async (action: () => Promise<unknown>) => {
           try {

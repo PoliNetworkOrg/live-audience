@@ -99,7 +99,7 @@ export function ApiPage() {
               <td>POST /api/v1/stage/presentation</td>
               <td>
                 Body <code>{'{ "presentation": "<slug>" | null }'}</code>: start or end a presentation.
-                Putting one of its activities on stage starts it too
+                Putting one of its activities on the main stage starts it too (other stages do not)
               </td>
             </tr>
             <tr>
@@ -116,7 +116,10 @@ export function ApiPage() {
             </tr>
             <tr>
               <td>POST /api/v1/stages/:id/open · /close · /clear</td>
-              <td>Open, close or empty one stage</td>
+              <td>
+                Open, close or empty one stage. Optional body <code>{'{ "activity": "<slug>" }'}</code>:
+                refused (409) if something else is on it now
+              </td>
             </tr>
             <tr>
               <td>GET /api/v1/activities</td>

@@ -213,6 +213,8 @@ export function ActivityEditor({ id }: { id: string }) {
                         ? { countsToLeaderboard: saved.countsToLeaderboard }
                         : {}
                   setDraft({ ...draft, type, config, ...scoring })
+                  // The email field goes or comes back empty: unfinished text in it goes too.
+                  setEmailsPending(false)
                 }}
                 options={[
                   ...(activityUIs[saved.type] ? [] : [{ value: saved.type, label: saved.type }]),
@@ -291,6 +293,20 @@ export function ActivityEditor({ id }: { id: string }) {
                   onChange={(e) => setDraft({ ...draft, publicName: e.target.value || null })}
                 />
               </Field>
+            )}
+            {!ownAudience && (draft.audienceActivityId !== null || draft.audienceEmails.length > 0) && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-400/15 px-4 py-3 text-sm text-amber-900">
+                <Icon name="lock" className="size-4 shrink-0" />
+                <span className="mr-auto min-w-0 flex-1">
+                  {t({
+                    it: `La vedono solo: ${legacyAudience(draft, activities.data ?? [])}. È una restrizione di prima dei palchi: vale su qualsiasi palco. Toglila per usare solo il pubblico del palco.`,
+                    en: `Only seen by: ${legacyAudience(draft, activities.data ?? [])}. A restriction from before stages: it applies on any stage. Remove it to use the stage's audience alone.`,
+                  })}
+                </span>
+                <Button onClick={() => setDraft({ ...draft, audienceActivityId: null, audienceEmails: [] })}>
+                  {t({ it: "Togli la restrizione", en: "Remove the restriction" })}
+                </Button>
+              </div>
             )}
             {ownAudience && (
               <Field
@@ -463,7 +479,8 @@ function StageControls({ activityId }: { activityId: string }) {
   if (!stages) return null
   const act = async (stageId: string, action: Parameters<typeof controlStage>[1]) => {
     try {
-      await controlStage(stageId, action)
+      // On its stage, the buttons are for this activity: refused if something else took its place.
+      await controlStage(stageId, action, typeof action === "string" ? activityId : undefined)
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -500,38 +517,68 @@ function StageControls({ activityId }: { activityId: string }) {
       </>
     )
   }
-  const chosen = stages.find((stage) => stage.id === target) ?? stages.find((stage) => stage.main)
-  if (!chosen) return null
+  // Deleted by another admin meanwhile: never fall back to another audience by itself.
+  const chosen = stages.find((stage) => stage.id === target)
   return (
     <>
       {failed}
-      {stages.length > 1 && (
+      {(stages.length > 1 || !chosen) && (
         <Select
           className="w-56"
-          value={chosen.id}
+          value={chosen?.id ?? ""}
           onChange={setTarget}
-          options={stages.map((stage) => ({
-            value: stage.id,
-            label: stage.name,
-            description: stageDescription(stage),
-          }))}
+          options={[
+            ...(chosen
+              ? []
+              : [
+                  {
+                    value: "",
+                    label: t({ it: "Il palco scelto non c'è più", en: "The chosen stage is gone" }),
+                  },
+                ]),
+            ...stages.map((stage) => ({
+              value: stage.id,
+              label: stage.name,
+              description: stageDescription(stage),
+            })),
+          ]}
         />
       )}
       <Button
-        onClick={() => void act(chosen.id, { activity: activityId, status: "closed" })}
-        title={replaces(chosen)}
+        disabled={!chosen}
+        onClick={() => chosen && void act(chosen.id, { activity: activityId, status: "closed" })}
+        title={chosen && replaces(chosen)}
       >
         {t({ it: "Mostra (chiusa)", en: "Show (closed)" })}
       </Button>
       <Button
         variant="success"
-        onClick={() => void act(chosen.id, { activity: activityId, status: "open" })}
-        title={replaces(chosen)}
+        disabled={!chosen}
+        onClick={() => chosen && void act(chosen.id, { activity: activityId, status: "open" })}
+        title={chosen && replaces(chosen)}
       >
         <Icon name="play" /> {t({ it: "Mostra e apri", en: "Show & open" })}
       </Button>
     </>
   )
+}
+
+/** "Iscritti a X + 3 email": the audience an activity kept from before stages. */
+function legacyAudience(activity: Activity, all: ActivitySummary[]) {
+  const source = activity.audienceActivityId
+    ? all.find((a) => a.id === activity.audienceActivityId)
+    : undefined
+  const n = activity.audienceEmails.length
+  return [
+    activity.audienceActivityId
+      ? source
+        ? tr({ it: `iscritti a "${source.title}"`, en: `participants of "${source.title}"` })
+        : tr({ it: "iscritti a un'attività eliminata", en: "participants of a deleted activity" })
+      : null,
+    n === 0 ? null : n === 1 ? "1 email" : tr({ it: `${n} email`, en: `${n} emails` }),
+  ]
+    .filter(Boolean)
+    .join(" + ")
 }
 
 /** Who sees a stage and what is on it, under its name in the picker. */

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "wouter"
 import { ApiError, api } from "../api.ts"
 import { useT } from "../i18n.tsx"
@@ -39,11 +39,23 @@ export function StagesPage() {
   const [editing, setEditing] = useState<StageSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  // Archived activities, by themselves or with their group, are left out of every choice.
+  // Archived activities, by themselves or with their group, are left out of every choice: none is
+  // offered until both lists are in.
   const archivedGroups = new Set((groups.data ?? []).filter((g) => g.archived).map((g) => g.id))
-  const usable = (activities.data ?? []).filter(
-    (a) => !a.archived && !(a.presentationId !== null && archivedGroups.has(a.presentationId)),
-  )
+  const usable = groups.data
+    ? (activities.data ?? []).filter(
+        (a) => !a.archived && !(a.presentationId !== null && archivedGroups.has(a.presentationId)),
+      )
+    : []
+  // Each open form is a session: a save or a load that ends late must not close a newer one.
+  const session = useRef(0)
+  const begin = () => ++session.current
+  // The order the server last accepted, until the stream brings it: quick clicks build on it.
+  const accepted = useRef<string[] | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new list from the stream replaces it
+  useEffect(() => {
+    accepted.current = null
+  }, [stages])
 
   /** Runs `action`, showing what went wrong; tells whether it worked. */
   const act = async (action: () => Promise<unknown>) => {
@@ -56,12 +68,18 @@ export function StagesPage() {
       return false
     }
   }
-  const move = (index: number, by: -1 | 1) => {
+  const move = (id: string, by: -1 | 1) => {
     if (!stages) return
-    const order = stages.map((stage) => stage.id)
-    const [moved] = order.splice(index, 1)
-    order.splice(index + by, 0, moved as string)
-    void act(() => api("/api/admin/stages", { method: "PUT", body: { order } }))
+    const order = [...(accepted.current ?? stages.map((stage) => stage.id))]
+    const index = order.indexOf(id)
+    if (index < 0 || index + by < 0 || index + by >= order.length) return
+    order.splice(index, 1)
+    order.splice(index + by, 0, id)
+    accepted.current = order
+    void act(async () => {
+      const saved = await api<StageSummary[]>("/api/admin/stages", { method: "PUT", body: { order } })
+      accepted.current = saved.map((stage) => stage.id)
+    })
   }
   const remove = (stage: StageSummary) => {
     const message = stage.activity
@@ -81,7 +99,13 @@ export function StagesPage() {
         title={t({ it: "Chi vede cosa", en: "Who sees what" })}
       >
         {!creating && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              begin()
+              setCreating(true)
+            }}
+          >
             <Icon name="plus" /> {t({ it: "Nuovo palco", en: "New stage" })}
           </Button>
         )}
@@ -99,10 +123,14 @@ export function StagesPage() {
           </h2>
           <StageForm
             activities={usable}
-            onCancel={() => setCreating(false)}
-            onSave={async (body) => {
-              await api("/api/admin/stages", { body })
+            onCancel={() => {
+              begin()
               setCreating(false)
+            }}
+            onSave={async (body) => {
+              const mine = session.current
+              await api("/api/admin/stages", { body })
+              if (session.current === mine) setCreating(false)
             }}
           />
         </Card>
@@ -120,10 +148,14 @@ export function StagesPage() {
                 <StageForm
                   stage={editing}
                   activities={usable}
-                  onCancel={() => setEditing(null)}
-                  onSave={async (body) => {
-                    await api(`/api/admin/stages/${encodeURIComponent(stage.id)}`, { method: "PATCH", body })
+                  onCancel={() => {
+                    begin()
                     setEditing(null)
+                  }}
+                  onSave={async (body) => {
+                    const mine = session.current
+                    await api(`/api/admin/stages/${encodeURIComponent(stage.id)}`, { method: "PATCH", body })
+                    if (session.current === mine) setEditing(null)
                   }}
                 />
               ) : (
@@ -149,7 +181,7 @@ export function StagesPage() {
                       disabled={index === 0}
                       aria-label={t({ it: `Sposta su ${stage.name}`, en: `Move ${stage.name} up` })}
                       title={t({ it: "Più in alto: lo vede per primo", en: "Higher: seen first" })}
-                      onClick={() => move(index, -1)}
+                      onClick={() => move(stage.id, -1)}
                     >
                       <Icon name="arrow-up" />
                     </Button>
@@ -158,7 +190,7 @@ export function StagesPage() {
                       icon
                       disabled={index === (stages?.length ?? 0) - 1}
                       aria-label={t({ it: `Sposta giù ${stage.name}`, en: `Move ${stage.name} down` })}
-                      onClick={() => move(index, 1)}
+                      onClick={() => move(stage.id, 1)}
                     >
                       <Icon name="arrow-down" />
                     </Button>
@@ -166,8 +198,9 @@ export function StagesPage() {
                       variant="ghost"
                       onClick={() =>
                         void act(async () => {
+                          const mine = begin()
                           const all = await api<StageSummary[]>("/api/admin/stages")
-                          setEditing(all.find((s) => s.id === stage.id) ?? null)
+                          if (session.current === mine) setEditing(all.find((s) => s.id === stage.id) ?? null)
                         })
                       }
                     >
@@ -216,7 +249,8 @@ function OnStage({
     picked &&
     // The choice stays when the server refuses, to fix and retry.
     void act(() => controlStage(stage.id, { activity: picked.id, status })).then(
-      (done) => done && setChoice(""),
+      // Cleared only if it still holds what was sent: a newer choice stays.
+      (done) => done && setChoice((current) => (current === picked.id ? "" : current)),
     )
   const { activity } = stage
   const open = stage.status === "open"
@@ -246,11 +280,14 @@ function OnStage({
           </span>
           <span className="ml-auto flex flex-wrap items-center gap-1.5">
             {open ? (
-              <Button onClick={() => void act(() => controlStage(stage.id, "close"))}>
+              <Button onClick={() => void act(() => controlStage(stage.id, "close", activity.id))}>
                 <Icon name="lock" /> {t({ it: "Chiudi risposte", en: "Close answers" })}
               </Button>
             ) : (
-              <Button variant="success" onClick={() => void act(() => controlStage(stage.id, "open"))}>
+              <Button
+                variant="success"
+                onClick={() => void act(() => controlStage(stage.id, "open", activity.id))}
+              >
                 <Icon name="play" /> {t({ it: "Apri risposte", en: "Open answers" })}
               </Button>
             )}
@@ -262,11 +299,14 @@ function OnStage({
                 it: `Azzera le risposte di ${activity.title}`,
                 en: `Reset the answers of ${activity.title}`,
               })}
-              onClick={() => void resetActivity(activity)}
+              onClick={() => void act(() => resetActivity(activity))}
             >
               <Icon name="rotate-ccw" />
             </Button>
-            <Button variant="ghost" onClick={() => void act(() => controlStage(stage.id, "clear"))}>
+            <Button
+              variant="ghost"
+              onClick={() => void act(() => controlStage(stage.id, "clear", activity.id))}
+            >
               {t({ it: "Svuota", en: "Clear" })}
             </Button>
           </span>
@@ -433,7 +473,12 @@ function StageForm({
                   name={`audience-${id}`}
                   className="mt-1 accent-[var(--color-pn)]"
                   checked={draft.kind === option.kind}
-                  onChange={() => setDraft({ ...draft, kind: option.kind })}
+                  onChange={() => {
+                    setDraft({ ...draft, kind: option.kind })
+                    // The email field goes or comes back empty: unfinished text in it goes too.
+                    setEmailsPending(false)
+                    setError(null)
+                  }}
                 />
                 <span className="space-y-0.5">
                   <span className="block text-sm font-medium text-slate-800">{option.label}</span>
