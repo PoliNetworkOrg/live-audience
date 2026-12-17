@@ -4,7 +4,7 @@ import { api, useApi } from "../api.ts"
 import { tr, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, Card, Field, Input, Select, Tag } from "../ui.tsx"
-import { activitiesResetEvent, controlStage, resetActivity, useStage } from "./AdminLayout.tsx"
+import { activitiesResetEvent, controlStage, MAIN_STAGE, resetActivity, useStages } from "./AdminLayout.tsx"
 import { typeDescription, typeLabel } from "./activity-types.ts"
 
 export interface ActivitySummary {
@@ -25,8 +25,8 @@ export interface ActivitySummary {
   /** How many emails may see it too. */
   audienceEmailCount: number
   restricted: boolean
-  /** On the home board, open or closed; null: not there. */
-  board: "open" | "closed" | null
+  /** The stage it is on, with answers open or closed; null: on none. */
+  stage: { id: string; name: string; status: "open" | "closed" } | null
   countsToLeaderboard: boolean
 }
 
@@ -51,7 +51,13 @@ export interface GroupSummary {
 /** Every activity, reloaded when the stage changes or answers are reset. */
 export function useActivities() {
   const activities = useApi<ActivitySummary[]>("/api/admin/activities")
-  const changedAt = useStage()?.changedAt
+  // What is on which stage, open or closed, and stage names. Answers alone do not reload the
+  // list, but answers reset to none (from another tab too) do.
+  const changedAt = useStages()
+    ?.map(
+      (stage) => `${stage.id}:${stage.name}:${stage.activity?.id}:${stage.status}:${stage.answered === 0}`,
+    )
+    .join()
   const seen = useRef(changedAt)
   const { reload } = activities
   useEffect(() => {
@@ -124,7 +130,8 @@ export function ActivityRows({
 }) {
   const t = useT()
   const { lang } = useLang()
-  const stage = useStage()
+  const stages = useStages()
+  const several = (stages?.length ?? 1) > 1
   const [error, setError] = useState<string | null>(null)
   return (
     <Card flush className="divide-y divide-slate-200/80">
@@ -139,7 +146,9 @@ export function ActivityRows({
         </p>
       )}
       {activities.map((a) => {
-        const onStage = stage?.activity?.id === a.id
+        // The live stages, not the list's copy: another admin may have moved it since it loaded.
+        const live = stages?.find((s) => s.activity?.id === a.id)
+        const stage = stages ? (live ? { id: live.id, name: live.name, status: live.status } : null) : a.stage
         const label = typeLabel(a.type, lang, types.find((type) => type.type === a.type)?.label)
         const act = async (action: () => Promise<unknown>) => {
           try {
@@ -168,12 +177,6 @@ export function ActivityRows({
                 <code className="min-w-0 font-mono break-all">{a.slug}</code>
                 {a.membersOnly && <Tag>{t({ it: "Solo Soci", en: "Soci only" })}</Tag>}
                 {a.restricted && <Tag>{audienceLabel(a)}</Tag>}
-                {a.board && (
-                  <Tag tone={a.board === "open" ? "live" : "warn"}>
-                    {t({ it: "in home", en: "on home" })} ·{" "}
-                    {a.board === "open" ? t({ it: "aperta", en: "open" }) : t({ it: "chiusa", en: "closed" })}
-                  </Tag>
-                )}
                 {!a.countsToLeaderboard && a.type !== "secret-santa" && (
                   <Tag>{t({ it: "Fuori classifica", en: "Off the leaderboard" })}</Tag>
                 )}
@@ -182,10 +185,13 @@ export function ActivityRows({
             </div>
             {!readOnly && (
               <div className="flex shrink-0 items-center justify-end gap-1.5">
-                {onStage && (
-                  <Tag tone={stage?.status === "open" ? "live" : "warn"} className="mr-auto sm:mr-0">
-                    {t({ it: "sul palco", en: "on stage" })} ·{" "}
-                    {stage?.status === "open"
+                {stage && (
+                  <Tag tone={stage.status === "open" ? "live" : "warn"} className="mr-auto max-w-56 sm:mr-0">
+                    <span className="truncate">
+                      {several ? stage.name : t({ it: "sul palco", en: "on stage" })}
+                    </span>{" "}
+                    ·{" "}
+                    {stage.status === "open"
                       ? t({ it: "aperta", en: "open" })
                       : t({ it: "chiusa", en: "closed" })}
                   </Tag>
@@ -216,13 +222,26 @@ export function ActivityRows({
                 {/* Secret Santa runs off stage, from the home page. */}
                 {a.type !== "secret-santa" && (
                   <Button
-                    variant={onStage ? "secondary" : "success"}
-                    disabled={onStage && stage?.status === "open"}
-                    onClick={() => void act(() => controlStage({ activity: a.id, status: "open" }))}
-                    title={t({
-                      it: "Mette l'attività sul palco con le risposte aperte",
-                      en: "Puts the activity on stage with answers open",
-                    })}
+                    variant={stage ? "secondary" : "success"}
+                    disabled={stage?.status === "open"}
+                    onClick={() =>
+                      void act(() =>
+                        controlStage(stage?.id ?? MAIN_STAGE, {
+                          activity: a.id,
+                          status: "open",
+                          // Refused if another admin moved it since this row was drawn.
+                          from: stage?.id ?? null,
+                        }),
+                      )
+                    }
+                    title={
+                      stage
+                        ? t({ it: "Apre le risposte", en: "Opens answers" })
+                        : t({
+                            it: "La mette sul palco principale con le risposte aperte",
+                            en: "Puts it on the main stage with answers open",
+                          })
+                    }
                   >
                     <Icon name="play" /> {t({ it: "Apri", en: "Open" })}
                   </Button>

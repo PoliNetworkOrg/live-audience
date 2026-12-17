@@ -74,7 +74,7 @@ export function GroupList() {
         {active.map((group) => {
           const own = (activities.data ?? []).filter((a) => a.presentationId === group.id && !a.archived)
           const answers = own.reduce((sum, a) => sum + a.answers, 0)
-          const live = stage?.activity && own.some((a) => a.id === stage.activity?.id)
+          const live = own.some((a) => a.stage !== null)
           return (
             // The whole row is the link to the group.
             <Link

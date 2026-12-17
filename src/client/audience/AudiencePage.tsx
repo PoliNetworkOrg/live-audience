@@ -7,18 +7,22 @@ import { CountsToLeaderboard, Leaderboard, type LeaderboardView, MyPlace } from 
 import { Backdrop, Orbit, Wordmark } from "../brand.tsx"
 import { Icon } from "../icons.tsx"
 import { cx } from "../ui.tsx"
-import { ActivityCards, activityName, type ShownActivity } from "./ActivityCards.tsx"
+import { activityName, type ShownActivity } from "./shown.ts"
 
-interface AudienceStage {
-  status: "open" | "closed"
+/** What is on one of the stages this person sees. */
+interface StageItem extends ShownActivity {
+  /** The stage's id: its name stays with the admins. */
+  stage: string
   changedAt: number
-  activity: ShownActivity["activity"] | null
-  myResponse: unknown
-  outcome: ShownActivity["outcome"]
-  /** The running presentation's points, if one is running. */
+  /** Reserved to Soci, and this person is not one: they see why, not the activity. */
+  locked: boolean
+}
+
+/** Everything this person sees, first the stage that comes first. */
+interface AudienceView {
+  stages: StageItem[]
+  /** The running presentation's points, if one is running and shown. */
   leaderboard: LeaderboardView | null
-  /** What else this person can answer right now, open alongside the stage. */
-  board: Omit<ShownActivity, "live">[]
 }
 
 /** How often an open page asks which theme the admins picked. */
@@ -119,97 +123,75 @@ function SignedIn({ me, christmas }: { me: Me; christmas: boolean }) {
 }
 
 function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolean; christmas?: boolean }) {
-  const [stage, setStage] = useState<AudienceStage | null>(null)
-  // With several things to answer, the one opened from its card.
+  const [view, setView] = useState<AudienceView | null>(null)
+  // The stage picked from the "Also for you" row; the first one otherwise.
   const [selected, setSelected] = useState<string | null>(null)
   const connected = useEventStream("/api/audience/events", {
-    stage: (data: AudienceStage) => setStage(data),
+    stage: (data: AudienceView) => setView(data),
   })
 
-  const stageUI = stage?.activity && activityUIs[stage.activity.type]
-  const locked = Boolean(stage?.activity?.membersOnly && !me.canParticipate && !me.isAdmin)
-  const items: ShownActivity[] = stage
-    ? [
-        ...(stage.activity && stageUI && !locked
-          ? [
-              {
-                activity: stage.activity,
-                status: stage.status,
-                myResponse: stage.myResponse,
-                outcome: stage.outcome,
-                live: true,
-              },
-            ]
-          : []),
-        ...stage.board
-          .filter((item) => activityUIs[item.activity.type])
-          .map((item) => ({ ...item, live: false })),
-      ]
-    : []
-  const only = items.length === 1 ? items[0] : undefined
-  const shown = items.find((item) => item.activity.id === selected) ?? only
+  const items = (view?.stages ?? []).filter((item) => activityUIs[item.activity.type])
+  const first = items[0]
+  const shown = items.find((item) => item.stage === selected) ?? first
 
-  // The one thing to answer stays open when a second one arrives: no lost typing.
-  const onlyId = only?.activity.id
+  // Something new on the first stage comes to the front, even over another one picked before.
+  const firstKey = first ? `${first.stage}:${first.activity.id}` : null
+  const seenFirst = useRef<string | null>(null)
   useEffect(() => {
-    if (onlyId) setSelected(onlyId)
-  }, [onlyId])
+    if (firstKey && firstKey !== seenFirst.current) setSelected(null)
+    seenFirst.current = firstKey
+  }, [firstKey])
 
-  // Whatever the presenter puts on stage comes to the front, even from the list of cards.
-  const stageId = stage?.activity?.id ?? null
-  const seenStage = useRef<string | null>(null)
-  useEffect(() => {
-    if (stageId && stageId !== seenStage.current) setSelected(stageId)
-    seenStage.current = stageId
-  }, [stageId])
+  if (!view) return <Spinner />
+  const leaderboard = view.leaderboard
+  const others = items.filter((item) => item !== shown)
+  const row = others.length > 0 && (
+    <AlsoForYou items={others} christmas={christmas} onPick={(item) => setSelected(item.stage)} />
+  )
 
-  if (!stage) return <Spinner />
-
-  if (shown) {
+  if (shown && !shown.locked) {
     return (
-      <ActivityView
-        key={shown.activity.id}
-        me={me}
-        shown={shown}
-        connected={connected}
-        leaderboard={stage.leaderboard}
-        christmas={christmas}
-        onBack={items.length > 1 ? () => setSelected(null) : undefined}
-        onSaved={setStage}
-      />
+      <div className="space-y-5">
+        <ActivityView
+          key={shown.activity.id}
+          me={me}
+          shown={shown}
+          connected={connected}
+          leaderboard={leaderboard}
+          christmas={christmas}
+          onSaved={setView}
+        />
+        {row}
+      </div>
     )
   }
 
-  if (items.length > 1) {
+  if (shown?.locked && !santa) {
     return (
-      <div className="space-y-6">
-        <div className="flex justify-end">
-          <ConnectionDot connected={connected} />
+      <div className="space-y-5">
+        <div
+          key={shown.activity.id}
+          className={cx(
+            "space-y-10",
+            christmas &&
+              "rounded-[24px] border border-white bg-white/90 p-6 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
+          )}
+        >
+          <SociOnly />
+          {leaderboard && <Leaderboard board={leaderboard} />}
         </div>
-        <ActivityCards items={items} christmas={christmas} onOpen={setSelected} />
-        {stage.leaderboard && <Leaderboard board={stage.leaderboard} />}
+        {row}
       </div>
     )
   }
 
-  if (stage.activity && stageUI && locked) {
-    if (santa) return stage.leaderboard ? <Leaderboard board={stage.leaderboard} /> : null
+  if (santa)
     return (
-      <div
-        key={stage.activity.id}
-        className={cx(
-          "space-y-10",
-          christmas &&
-            "rounded-[24px] border border-white bg-white/90 p-6 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)]",
-        )}
-      >
-        <SociOnly />
-        {stage.leaderboard && <Leaderboard board={stage.leaderboard} />}
+      <div className="space-y-5">
+        {leaderboard && <Leaderboard board={leaderboard} />}
+        {row}
       </div>
     )
-  }
-
-  if (santa) return stage.leaderboard ? <Leaderboard board={stage.leaderboard} /> : null
   return (
     <div
       className={cx(
@@ -220,24 +202,64 @@ function Live({ me, santa = false, christmas = false }: { me: Me; santa?: boolea
     >
       <Centered
         emblem
-        kicker={stage.leaderboard ? "Between games" : "You're in"}
-        title={stage.leaderboard ? "Catch your breath" : "Nothing to answer right now"}
+        kicker={leaderboard ? "Between games" : "You're in"}
+        title={leaderboard ? "Catch your breath" : "Nothing to answer right now"}
         text="Keep this page open: questions show up here as soon as the presenter asks them."
         footer={<ConnectionDot connected={connected} />}
       />
-      {stage.leaderboard && <Leaderboard board={stage.leaderboard} />}
+      {leaderboard && <Leaderboard board={leaderboard} />}
     </div>
   )
 }
 
-/** One activity, answered right here; `onBack` returns to the cards when there are several. */
+/** The other stages this person sees, one tap away: small chips, never a wall of cards. */
+function AlsoForYou({
+  items,
+  christmas,
+  onPick,
+}: {
+  items: StageItem[]
+  christmas: boolean
+  onPick: (item: StageItem) => void
+}) {
+  return (
+    <nav
+      aria-label="Also for you"
+      className={cx(
+        "flex flex-wrap items-center gap-2",
+        christmas && "rounded-[20px] border border-white bg-white/85 px-4 py-3",
+      )}
+    >
+      <span className="kicker mr-1">Also for you</span>
+      {items.map((item) => {
+        const open = item.status === "open" && !item.locked
+        return (
+          <button
+            key={item.stage}
+            type="button"
+            onClick={() => onPick(item)}
+            className="glass flex max-w-full min-w-0 items-center gap-2 rounded-full! px-3.5 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-white active:scale-[0.98]"
+          >
+            <span
+              aria-hidden
+              className={cx("size-2 shrink-0 rounded-full", open ? "bg-emerald-500" : "bg-slate-300")}
+            />
+            <span className="truncate">{activityName(item)}</span>
+            <span className="sr-only">{open ? "(open)" : "(closed)"}</span>
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
+
+/** One activity, answered right here. */
 export function ActivityView({
   me,
   shown,
   connected,
   leaderboard,
   christmas,
-  onBack,
   onSaved,
 }: {
   me: Me
@@ -245,8 +267,7 @@ export function ActivityView({
   connected: boolean
   leaderboard: LeaderboardView | null
   christmas: boolean
-  onBack?: () => void
-  onSaved: (stage: AudienceStage) => void
+  onSaved: (view: AudienceView) => void
 }) {
   const [error, setError] = useState<string | null>(null)
   const ui = activityUIs[shown.activity.type]
@@ -254,7 +275,7 @@ export function ActivityView({
   const open = shown.status === "open"
   const submit = async (response: unknown) => {
     try {
-      const saved = await api<{ response: unknown; stage: AudienceStage }>("/api/audience/respond", {
+      const saved = await api<{ response: unknown; stage: AudienceView }>("/api/audience/respond", {
         body: { activityId: shown.activity.id, response },
       })
       onSaved(saved.stage)
@@ -274,24 +295,11 @@ export function ActivityView({
           "rounded-[24px] border-[1.5px] border-white bg-white/90 p-5 shadow-[0_20px_50px_-30px_rgb(17_86_174/0.35)] backdrop-blur-sm sm:p-6",
       )}
     >
-      {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-full py-1 pr-3 text-sm font-medium text-pn"
-        >
-          <Icon name="arrow-left" className="size-4 shrink-0" />
-          <span className="truncate">All activities</span>
-        </button>
-      )}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           {christmas && <span className="kicker">{ui.definition.label}</span>}
           <StatusPill open={open} christmas={christmas} />
         </div>
-        {onBack && !shown.live && (
-          <span className="min-w-0 truncate text-xs font-medium text-slate-500">{activityName(shown)}</span>
-        )}
         <ConnectionDot connected={connected} />
       </div>
       <CountsToLeaderboard.Provider value={shown.activity.countsToLeaderboard}>

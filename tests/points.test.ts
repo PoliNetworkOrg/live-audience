@@ -189,6 +189,6 @@ describe("points", () => {
     store.setShowLeaderboard(true)
     const phone = await (await app.request("/api/audience/stage")).json()
     expect(phone.leaderboard).toMatchObject({ title: "Talk", me: { rank: 1 }, players: 1 })
-    expect(phone.outcome.points).toBe(phone.leaderboard.top[0].points)
+    expect(phone.stages[0].outcome.points).toBe(phone.leaderboard.top[0].points)
   })
 })

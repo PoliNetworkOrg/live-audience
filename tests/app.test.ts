@@ -120,8 +120,12 @@ describe("a word cloud, driven by a presentation", () => {
       { text: "felpa", count: 1 },
     ])
     expect(await (await call("/api/audience/stage", { as: "socio" })).json()).toMatchObject({
-      activity: { type: "word-cloud", config: { prompt: "Your ideas?" } },
-      myResponse: { words: ["sticker"] },
+      stages: [
+        {
+          activity: { type: "word-cloud", config: { prompt: "Your ideas?" } },
+          myResponse: { words: ["sticker"] },
+        },
+      ],
     })
     await call("/api/v1/stage/close", { key, method: "POST" })
     expect((await respond("socio", ["felpa"])).status).toBe(409)
@@ -168,8 +172,7 @@ describe("wheel entries", () => {
     await call("/api/v1/stage/close", { key, method: "POST" })
     expect((await join("socio")).status).toBe(409)
     expect(await (await call("/api/audience/stage", { as: "socio" })).json()).toMatchObject({
-      status: "closed",
-      myResponse: {},
+      stages: [{ status: "closed", myResponse: {} }],
     })
     await call("/api/v1/activities/fortune-wheel/reset", { key, method: "POST" })
     expect(store.getResults(id).results).toMatchObject({ totalParticipants: 0, names: [] })
@@ -201,12 +204,12 @@ describe("access", () => {
       call("/api/audience/respond", { as, body: { activityId: id, response: { choices: ["a"] } } })
     // Open to everyone by default.
     expect(await (await call("/api/audience/stage", { as: "guest" })).json()).toMatchObject({
-      activity: { id, membersOnly: false, countsToLeaderboard: true },
+      stages: [{ activity: { id, membersOnly: false, countsToLeaderboard: true }, locked: false }],
     })
     expect((await vote("guest")).status).toBe(200)
     await call("/api/admin/activities/dinner", { as: "admin", method: "PATCH", body: { membersOnly: true } })
     expect(await (await call("/api/audience/stage", { as: "guest" })).json()).toMatchObject({
-      activity: { id, membersOnly: true },
+      stages: [{ activity: { id, membersOnly: true }, locked: true }],
     })
     expect((await vote("guest")).status).toBe(403)
     expect((await vote("socio")).status).toBe(200)
@@ -293,7 +296,9 @@ describe("a poll, driven by a presentation", () => {
     expect(await opened.json()).toMatchObject({ status: "open", activity: { slug: "dinner" } })
 
     const stage = await (await call("/api/audience/stage", { as: "socio" })).json()
-    expect(stage).toMatchObject({ status: "open", activity: { id, type: "poll" }, myResponse: null })
+    expect(stage).toMatchObject({
+      stages: [{ status: "open", activity: { id, type: "poll" }, myResponse: null }],
+    })
 
     expect((await vote("socio", ["a"])).status).toBe(200)
     expect((await vote("socio", ["b"])).status).toBe(200) // changing your mind replaces the vote
@@ -466,7 +471,7 @@ describe("groups", () => {
 describe("archiving", () => {
   const admin = (path: string, body?: unknown, method?: string) => call(path, { as: "admin", body, method })
 
-  it("takes an activity off stage and the board, keeps it there, and restores it", async () => {
+  it("takes an activity off its stage, keeps it off, and restores it", async () => {
     const poll = await createPoll()
     store.setStage(poll.id, "open")
     const archived = await admin(`/api/admin/activities/${poll.id}/archive`, { archived: true })
@@ -474,7 +479,8 @@ describe("archiving", () => {
     expect((await archived.json()).archivedAt).toEqual(expect.any(Number))
     expect(store.getStage().activityId).toBeNull()
     expect((await admin("/api/admin/stage", { activity: poll.id })).status).toBe(409)
-    expect((await admin(`/api/admin/activities/${poll.id}/board`, { status: "open" })).status).toBe(409)
+    const other = store.createStage({ name: "Altro", audience: { kind: "everyone" } })
+    expect((await admin(`/api/admin/stages/${other.id}`, { activity: poll.id })).status).toBe(409)
     const listed = (await (await admin("/api/admin/activities")).json()) as {
       id: string
       archived: boolean
@@ -490,17 +496,18 @@ describe("archiving", () => {
     ).toBe(403)
   })
 
-  it("archives a group with its activities: off stage, off the board, no longer running", async () => {
+  it("archives a group with its activities: off every stage, no longer running", async () => {
     const talk = store.createPresentation({ title: "Talk", slug: "talk" })
     const onStage = store.createActivity({ type: "poll", title: "A", slug: "a", presentationId: talk.id })
-    const onBoard = store.createActivity({ type: "poll", title: "B", slug: "b", presentationId: talk.id })
+    const elsewhere = store.createActivity({ type: "poll", title: "B", slug: "b", presentationId: talk.id })
+    const other = store.createStage({ name: "Altro", audience: { kind: "everyone" } })
     store.setStage(onStage.id, "closed")
-    store.setBoard(onBoard.id, "closed")
+    store.putOnStage(other.id, elsewhere.id, "closed")
     expect(store.getStage().presentationId).toBe(talk.id)
     const res = await admin(`/api/admin/presentations/${talk.id}/archive`, { archived: true })
     expect(await res.json()).toMatchObject({ archivedAt: expect.any(Number) })
     expect(store.getStage()).toMatchObject({ activityId: null, presentationId: null })
-    expect(store.getActivity(onBoard.id)?.board).toBeNull()
+    expect(store.getNamedStage(other.id)?.activityId).toBeNull()
     expect(store.isArchived(store.requireActivity(onStage.id))).toBe(true)
     expect(() => store.setStage(onStage.id, "open")).toThrow(/archived/)
     expect(() => store.setStagePresentation(talk.id)).toThrow(/archived/)

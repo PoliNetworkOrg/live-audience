@@ -7,16 +7,42 @@ import { activityDefinitions } from "../activities/registry.ts"
 import { READY_THEMES, type ThemeId } from "../shared/themes.ts"
 import type { AuthVariables, SessionUser } from "./auth.ts"
 import { sse, throttleByKey } from "./sse.ts"
-import { GROUP_MODES, isRestricted, type Stage, type Store, StoreError } from "./store.ts"
+import {
+  GROUP_MODES,
+  isRestricted,
+  MAIN_STAGE,
+  type NamedStage,
+  type Stage,
+  type Store,
+  StoreError,
+} from "./store.ts"
 
 type AppEnv = { Variables: AuthVariables }
 
 const stageBody = z.object({
   activity: z.string().min(1),
   status: z.enum(["open", "closed"]).default("open"),
+  /** Optional: the stage the caller saw the activity on (null: none), refused if it moved since. */
+  from: z.string().min(1).nullable().optional(),
 })
 const stagePresentationBody = z.object({ presentation: z.string().min(1).nullable() })
-const boardBody = z.object({ status: z.enum(["open", "closed"]).nullable() })
+const stageAudienceBody = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("everyone") }),
+  z.object({ kind: z.literal("members") }),
+  z.object({
+    kind: z.literal("people"),
+    /** The activity whose participants see the stage, by id or slug. */
+    activity: z.string().min(1).nullable().default(null),
+    emails: z.array(z.email().max(320)).max(2000).default([]),
+  }),
+])
+const stageNameBody = z.string().trim().min(1, "Give the stage a name").max(60)
+const createStageBody = z.object({ name: stageNameBody, audience: stageAudienceBody })
+const updateStageBody = z.object({ name: stageNameBody.optional(), audience: stageAudienceBody.optional() })
+// No count limit: every stage must be listed, however many were created or migrated.
+const orderStagesBody = z.object({ order: z.array(z.string().min(1)).min(1) })
+/** Optional: the activity the caller sees on the stage, so a stale button does not hit another. */
+const occupantBody = z.object({ activity: z.string().min(1).optional() })
 const createActivityBody = z.object({
   type: z.string(),
   title: z.string().trim().min(1).max(200),
@@ -123,11 +149,34 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
 
   // ---- stage control: the same routes for the admin page and for presentations ------------
 
+  /**
+   * Presentations run only the stages for everybody: those for a narrower audience are the
+   * admins', so a slide can neither show something there nor release what an admin put there and
+   * hand it to everybody. From one stage for everybody to another, moving widens nothing.
+   */
+  const viaKey = (c: { req: { path: string } }) => c.req.path.startsWith("/api/v1/")
+  const assertKeyMayRun = (c: { req: { path: string } }, stageId: string) => {
+    if (viaKey(c) && store.requireNamedStage(stageId).audience.kind !== "everyone")
+      throw new StoreError(409, "Only admins run a stage for a narrower audience than everybody")
+  }
+  const assertKeyMayMove = (c: { req: { path: string } }, idOrSlug: string, stageId: string) => {
+    assertKeyMayRun(c, stageId)
+    if (!viaKey(c)) return
+    const activity = store.getActivity(idOrSlug)
+    const current = activity ? store.stageShowing(activity.id) : undefined
+    if (current && current.id !== stageId && current.audience.kind !== "everyone")
+      throw new StoreError(
+        409,
+        `It is on the stage "${current.name}", for a narrower audience: an admin moves it from there`,
+      )
+  }
+
   const control = new Hono()
     .get("/stage", (c) => c.json(describeStage(store, store.getStage())))
     /** Put an activity on stage. `status` defaults to "open". */
     .post("/stage", async (c) => {
       const body = await parseBody(c, stageBody)
+      assertKeyMayMove(c, body.activity, MAIN_STAGE)
       return c.json(describeStage(store, store.setStage(body.activity, body.status)))
     })
     .post("/stage/open", (c) => c.json(describeStage(store, store.setStageStatus("open"))))
@@ -142,6 +191,31 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
       const body = await parseBody(c, z.object({ showLeaderboard: z.boolean() }))
       store.setShowLeaderboard(body.showLeaderboard)
       return c.json(describeStage(store, store.getStage()))
+    })
+    /** Every stage in order, with what is on it. Audiences as counts: emails never leave. */
+    .get("/stages", (c) => c.json(describeStages(store, false)))
+    /** Put an activity on this stage (`{ activity, status }`), taking it off any other. */
+    .post("/stages/:id", async (c) => {
+      const body = await parseBody(c, stageBody)
+      assertKeyMayMove(c, body.activity, c.req.param("id"))
+      return c.json(
+        describeOne(store, store.putOnStage(c.req.param("id"), body.activity, body.status, body.from), false),
+      )
+    })
+    .post("/stages/:id/open", async (c) => {
+      const { activity } = await parseBody(c, occupantBody)
+      assertKeyMayRun(c, c.req.param("id"))
+      return c.json(describeOne(store, store.setStatusOn(c.req.param("id"), "open", activity), false))
+    })
+    .post("/stages/:id/close", async (c) => {
+      const { activity } = await parseBody(c, occupantBody)
+      assertKeyMayRun(c, c.req.param("id"))
+      return c.json(describeOne(store, store.setStatusOn(c.req.param("id"), "closed", activity), false))
+    })
+    .post("/stages/:id/clear", async (c) => {
+      const { activity } = await parseBody(c, occupantBody)
+      assertKeyMayRun(c, c.req.param("id"))
+      return c.json(describeOne(store, store.clearStageOn(c.req.param("id"), activity), false))
     })
     .get("/activities", (c) => {
       const answers = store.answerCounts()
@@ -158,7 +232,6 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
             audienceActivityId,
             audienceEmails,
             publicName,
-            board,
             countsToLeaderboard,
             archivedAt,
           } = activity
@@ -170,9 +243,9 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
             publicName,
             config,
             membersOnly,
-            /** On the home board, with answers open or closed; null: not there. */
-            board: board?.status ?? null,
-            // Who may see it, as a slug and a count: never who they are.
+            /** The stage it is on, with answers open or closed; null: on none. */
+            stage: stageOf(store, id),
+            // Secret Santa only: who may see it, as a slug and a count, never who they are.
             audienceActivity: audienceActivityId
               ? (store.getActivity(audienceActivityId)?.slug ?? null)
               : null,
@@ -204,23 +277,17 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .get("/presentations/:id/leaderboard", (c) => c.json(store.getLeaderboard(c.req.param("id"))))
     .get("/activities/:id/results", (c) => c.json(store.getResults(c.req.param("id"))))
     .post("/activities/:id/draw", (c) => c.json(store.drawActivity(c.req.param("id"))))
-    /** Puts an activity on the home board, alongside the stage (`{ status: "open" | "closed" }`), or takes it off (`null`). */
-    .post("/activities/:id/board", async (c) => {
-      const body = await parseBody(c, boardBody)
-      const activity = store.setBoard(c.req.param("id"), body.status)
-      return c.json({ id: activity.id, slug: activity.slug, board: activity.board?.status ?? null })
-    })
     .post("/activities/:id/reset", (c) => {
       store.resetResponses(c.req.param("id"))
       return c.json(store.getResults(c.req.param("id")))
     })
     /**
-     * Live feed: `stage` whenever the stage changes, `results` whenever an activity's results
+     * Live feed: `stage` whenever the main stage changes, `results` whenever an activity's results
      * change (at most a few times per second). Pass ?activity=<slug> to receive results for
-     * that activity only; otherwise you get results for whatever is on stage. `leaderboard`
-     * follows the current presentation's points. `audience` counts who has the audience page
-     * open and who answered what is on stage. `board` lists the activities on the home board with
-     * their status whenever it changes.
+     * that activity only; otherwise you get results for whatever is on the main stage.
+     * `leaderboard` follows the current presentation's points. `audience` counts who has the
+     * audience page open and who answered what is on the main stage. `stages` lists every stage
+     * (as `GET /stages`) whenever one changes or its answers do.
      */
     .get("/events", (c) => {
       const only = c.req.query("activity")
@@ -250,33 +317,36 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
           if (onlyId ? id === onlyId : id === store.getStage().activityId) results.call(id)
           if (id === store.getStage().activityId) audience.call("")
         }
-        const onBoard = () =>
-          send(
-            "board",
-            store.listBoard().map(({ id, slug, board }) => ({ id, slug, status: board?.status ?? "closed" })),
-          )
+        const stages = throttleByKey(250, () => send("stages", describeStages(store, false)))
+        const onStages = () => stages.call("")
+        const onStageResults = (id: string) => {
+          if (store.stageShowing(id)) stages.call("")
+        }
         const stage = store.getStage()
         send("stage", describeStage(store, stage))
         const initial = onlyId ?? stage.activityId
         if (initial) send("results", store.getResults(initial))
         if (stage.presentationId) send("leaderboard", store.getLeaderboard(stage.presentationId))
         send("audience", store.getAudienceCounts())
-        // Also on reconnecting: what changed meanwhile is not missed, empty board included.
-        onBoard()
+        // Also on reconnecting: what changed meanwhile is not missed.
+        send("stages", describeStages(store, false))
         store.events.on("stage", onStage)
         store.events.on("results", onResults)
+        store.events.on("results", onStageResults)
         store.events.on("leaderboard", onLeaderboard)
         store.events.on("presence", onPresence)
-        store.events.on("board", onBoard)
+        store.events.on("stages", onStages)
         return () => {
           results.cancel()
           leaderboard.cancel()
           audience.cancel()
+          stages.cancel()
           store.events.off("stage", onStage)
           store.events.off("results", onResults)
+          store.events.off("results", onStageResults)
           store.events.off("leaderboard", onLeaderboard)
           store.events.off("presence", onPresence)
-          store.events.off("board", onBoard)
+          store.events.off("stages", onStages)
         }
       })
     })
@@ -290,6 +360,11 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
   // ---- signed-in routes -------------------------------------------------------------------
 
   app.use("/api/*", session)
+  // Personal answers: per person, and stage audiences with their emails. No cache may keep them.
+  app.use("/api/*", async (c, next) => {
+    await next()
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store")
+  })
 
   app.get("/api/me", (c) => c.json({ user: c.get("user") }))
 
@@ -304,8 +379,9 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
       const user = c.get("user") as SessionUser
       const body = await parseBody(c, respondBody)
       const target = store.getActivity(body.activityId)
-      // Hidden from this person: answered as for anything closed, so it does not even tell it exists.
-      if (target && !store.canSee(target, user))
+      // Not on a stage this person sees: answered as for anything closed, so it does not even tell
+      // it exists.
+      if (target && !store.stagesFor(user).some(({ activity }) => activity.id === target.id))
         throw new StoreError(409, "This activity is not accepting answers right now")
       if (target?.membersOnly && !isMember(user))
         throw new HTTPException(403, { message: "This one is reserved to Soci" })
@@ -316,28 +392,32 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .get("/events", (c) => {
       const user = c.get("user") as SessionUser
       return sse(c, (send) => {
-        const onStage = () => send("stage", audienceView(store, user))
+        const update = () => send("stage", audienceView(store, user))
+        // A change often fires both `stage` and `stages`: one update per tick is enough.
+        const changed = throttleByKey(0, update)
+        const onStage = () => changed.call("")
         // Points only matter to phones for the presentation running now.
         const onLeaderboard = (id: string) => {
           if (id === store.getStage().presentationId) onStage()
         }
-        // Someone signing up to (or leaving) the activity whose participants alone see what is on
-        // stage or on the board may now see it, or no longer. Answers arrive in bursts: coalesced.
-        const visibilityChanged = throttleByKey(250, onStage)
+        // Someone signing up to (or leaving) the activity whose participants alone see a stage may
+        // now see it, or no longer. Answers arrive in bursts: coalesced.
+        const visibilityChanged = throttleByKey(250, update)
         const onVisibility = () => visibilityChanged.call("")
-        onStage()
+        update()
         const leave = store.join(user.id)
         store.events.on("stage", onStage)
+        store.events.on("stages", onStage)
         store.events.on("leaderboard", onLeaderboard)
         store.events.on("visibility", onVisibility)
-        store.events.on("board", onStage)
         return () => {
           leave()
+          changed.cancel()
           visibilityChanged.cancel()
           store.events.off("stage", onStage)
+          store.events.off("stages", onStage)
           store.events.off("leaderboard", onLeaderboard)
           store.events.off("visibility", onVisibility)
-          store.events.off("board", onStage)
         }
       })
     })
@@ -498,6 +578,30 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     })
     .get("/api-key", (c) => c.json({ apiKey: store.getApiKey() }))
     .post("/api-key", (c) => c.json({ apiKey: store.regenerateApiKey() }))
+    // Stages with their emails, for editing them: admins only, never through the API key.
+    .get("/stages", (c) => c.json(describeStages(store, true)))
+    .post("/stages", async (c) => {
+      const body = await parseBody(c, createStageBody)
+      const stage = store.createStage({ name: body.name, audience: toAudience(body.audience) })
+      return c.json(describeOne(store, stage, true), 201)
+    })
+    .put("/stages", async (c) => {
+      const body = await parseBody(c, orderStagesBody)
+      store.orderStages(body.order)
+      return c.json(describeStages(store, true))
+    })
+    .patch("/stages/:id", async (c) => {
+      const body = await parseBody(c, updateStageBody)
+      const stage = store.updateStage(c.req.param("id"), {
+        name: body.name,
+        audience: body.audience ? toAudience(body.audience) : undefined,
+      })
+      return c.json(describeOne(store, stage, true))
+    })
+    .delete("/stages/:id", (c) => {
+      store.deleteStage(c.req.param("id"))
+      return c.body(null, 204)
+    })
     .route("/", control)
   app.route("/api/admin", admin)
 
@@ -528,35 +632,93 @@ function describeStage(store: Store, stage: Stage) {
   }
 }
 
-/** The stage as one audience member sees it, with their own answer if they gave one. */
+/**
+ * What one audience member sees: the stages in their audience with something on them, first the
+ * one that comes first (phones show it, and the others a tap away), each with their own answer.
+ */
 function audienceView(store: Store, user: SessionUser) {
-  const stage = store.getAudienceStage()
-  const onStage = stage.activity ? store.getActivity(stage.activity.id) : undefined
-  // Reserved to the participants of another activity: everybody else sees an empty stage.
-  if (onStage && !store.canSee(onStage, user)) stage.activity = null
   return {
-    ...stage,
-    myResponse: stage.activity ? store.getResponse(stage.activity.id, user.id) : null,
-    outcome: stage.activity ? store.getAudienceOutcome(stage.activity.id, user.id) : null,
+    stages: store.stagesFor(user).flatMap(({ stage, activity }) => {
+      const shown = store.toAudienceActivity(activity)
+      if (!shown) return []
+      const locked = activity.membersOnly && !isMember(user)
+      return [
+        {
+          /** Which stage, to keep showing it: its name stays with the admins. */
+          stage: stage.id,
+          status: stage.status,
+          changedAt: stage.changedAt,
+          // Locked: what it asks stays with the Soci, the phone only says why it cannot be seen.
+          activity: locked ? { ...shown, name: null, config: {} } : shown,
+          /** Reserved to Soci, and this person is not one: they see why, not the activity. */
+          locked,
+          myResponse: locked ? null : store.getResponse(activity.id, user.id),
+          outcome: locked ? null : store.getAudienceOutcome(activity.id, user.id),
+        },
+      ]
+    }),
     leaderboard: store.getShowLeaderboard() ? store.getAudienceLeaderboard(user.id) : null,
-    // What else this person can answer right now, alongside the stage.
-    board: store
-      .listBoard()
-      .filter((activity) => store.canSee(activity, user) && (!activity.membersOnly || isMember(user)))
-      .flatMap((activity) => {
-        const shown = store.toAudienceActivity(activity)
-        return shown && activity.board
-          ? [
-              {
-                status: activity.board.status,
-                activity: shown,
-                myResponse: store.getResponse(activity.id, user.id),
-                outcome: store.getAudienceOutcome(activity.id, user.id),
-              },
-            ]
-          : []
-      }),
+    /** For pages still open from before stages, which read it: they show the idle screen until reloaded. */
+    board: [],
   }
+}
+
+/** The stage `activityId` is on, as activity lists show it. */
+function stageOf(store: Store, activityId: string) {
+  const stage = store.stageShowing(activityId)
+  return stage ? { id: stage.id, name: stage.name, status: stage.status } : null
+}
+
+/** Every stage, in order. With `emails` the listed addresses come along: admins only. */
+function describeStages(store: Store, emails: boolean) {
+  const stages = store.listStages()
+  // Only what is on a stage: counting every answer ever given would grow with the history.
+  const answers = store.answerCountsFor(
+    stages.flatMap((stage) => (stage.activityId ? [stage.activityId] : [])),
+  )
+  return stages.map((stage) => describeOne(store, stage, emails, answers))
+}
+
+function describeOne(
+  store: Store,
+  stage: NamedStage,
+  emails: boolean,
+  answers = store.answerCountsFor(stage.activityId ? [stage.activityId] : []),
+) {
+  const activity = stage.activityId ? store.getActivity(stage.activityId) : undefined
+  const { audience } = stage
+  const source =
+    audience.kind === "people" && audience.activityId ? store.getActivity(audience.activityId) : undefined
+  return {
+    id: stage.id,
+    name: stage.name,
+    main: stage.id === MAIN_STAGE,
+    audience:
+      audience.kind === "people"
+        ? {
+            kind: audience.kind,
+            activity: source ? { id: source.id, slug: source.slug, title: source.title } : null,
+            /** Its activity was deleted: only the emails see the stage. */
+            activityDeleted: audience.activityId !== null && !source,
+            emailCount: audience.emails.length,
+            ...(emails ? { emails: audience.emails } : {}),
+          }
+        : { kind: audience.kind },
+    status: stage.status,
+    changedAt: stage.changedAt,
+    activity: activity
+      ? { id: activity.id, slug: activity.slug, type: activity.type, title: activity.title }
+      : null,
+    /** How many answered what is on it. */
+    answered: activity ? (answers.get(activity.id) ?? 0) : 0,
+  }
+}
+
+/** A stage audience from the HTTP body: the activity is given by id or slug. */
+function toAudience(body: z.infer<typeof stageAudienceBody>) {
+  return body.kind === "people"
+    ? { kind: body.kind, activityId: body.activity, emails: body.emails }
+    : { kind: body.kind }
 }
 
 /** The audience theme, plus `christmas` for pages that only know the older on/off switch. */
