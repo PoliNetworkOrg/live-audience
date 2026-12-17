@@ -222,6 +222,8 @@ function WheelScene({ theme }: { theme: ThemeId }) {
   }
   const spin = () => {
     const winner = youWin ? ME.name : (NAMES[Math.floor(Math.random() * 9)] as string)
+    // Spinning again: a fresh wheel, or it would only nudge from where the last spin stopped.
+    if (draw) setRun((n) => n + 1)
     setDraw({ winner, drawnAt: Date.now() })
   }
   return (

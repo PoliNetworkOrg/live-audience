@@ -124,12 +124,13 @@ function PhoneWheel({
         look={look}
         className="absolute -top-4 left-1/2 z-10 w-8 -translate-x-1/2 drop-shadow-[0_3px_4px_rgb(0_0_0/0.3)]"
       />
-      <div className="rounded-full">
+      {/* The shadow stays on the wrapper: on the turning wheel it would swing round with it. */}
+      <div className="rounded-full drop-shadow-[0_18px_30px_rgb(17_86_174/0.35)]">
         <svg
           ref={wheelRef}
           aria-hidden
           viewBox="-110 -110 220 220"
-          className="block w-full drop-shadow-[0_18px_30px_rgb(17_86_174/0.35)]"
+          className="block w-full"
           // No transform while idle: the loop above owns it then.
           style={
             winnerIndex === null
@@ -261,6 +262,11 @@ function Audience({
   const winner = outcome?.draw.winner.name ?? live?.winner ?? null
   const drawnAt = outcome?.draw.drawnAt
   const spinning = useRevealing(winner === null ? undefined : drawnAt, SPIN_MS + 400)
+  // The first draw spins on from the slow turn; another one without a reset seen in between (missed
+  // while offline) gets a fresh wheel, or it would only nudge from where the last spin stopped.
+  const firstDraw = useRef(drawnAt)
+  if (drawnAt === undefined || firstDraw.current === undefined) firstDraw.current = drawnAt
+  const wheelKey = drawnAt === firstDraw.current ? "first" : String(drawnAt)
   // The winner is always on the phone's wheel, even if they joined long before the latest names.
   const names = [...(live?.names ?? [])]
   if (winner !== null && !names.includes(winner)) names.splice(0, names.length ? 1 : 0, winner)
@@ -273,6 +279,7 @@ function Audience({
         {/* Not keyed: a remount would restart the wheel's slow turn. */}
         <div className={joinedAt ? "animate-wheel-gulp" : undefined}>
           <PhoneWheel
+            key={wheelKey}
             names={names}
             winnerIndex={winnerIndex}
             drawnAt={drawnAt}

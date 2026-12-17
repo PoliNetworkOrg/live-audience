@@ -374,9 +374,19 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
 
   // Live results for phones (words arriving, people joining the wheel): worked out at most once a
   // second per activity, however many phones show it, then forwarded to each of them.
-  const phoneResults = new EventEmitter<{ changed: [activityId: string] }>()
+  type PhoneResults = { activityId: string; results: unknown }
+  const phoneResults = new EventEmitter<{ changed: [update: PhoneResults] }>()
   phoneResults.setMaxListeners(0)
-  const phoneResultsTick = throttleByKey(1000, (activityId) => phoneResults.emit("changed", activityId))
+  const phoneResultsTick = throttleByKey(1000, (activityId) => {
+    const activity = store.getActivity(activityId)
+    const stage = store.stageShowing(activityId)
+    // Off stage, no phone shows it: the stage update that took it off says so.
+    if (!activity || !stage) return
+    phoneResults.emit("changed", {
+      activityId,
+      results: store.getAudienceResults(activity, stage.status === "open"),
+    })
+  })
   store.events.on("results", (activityId) => {
     if (phoneResults.listenerCount("changed") > 0) phoneResultsTick.call(activityId)
   })
@@ -421,15 +431,17 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
         const visibilityChanged = throttleByKey(250, update)
         const onVisibility = () => visibilityChanged.call("")
         // Only the results, not the whole view: the phone merges them into what it shows.
-        const onResults = (activityId: string) => {
-          if (!shownIds.has(activityId)) return
-          const activity = store.getActivity(activityId)
-          const stage = store.stageShowing(activityId)
-          if (!activity || !stage) return
-          send("results", {
-            activityId,
-            results: store.getAudienceResults(activity, stage.status === "open"),
-          })
+        const onResults = (update: PhoneResults) => {
+          if (!shownIds.has(update.activityId)) return
+          // `shownIds` comes from the last view, which may lag behind a change of audience: check
+          // again that this person still sees it, unlocked, before sending what it holds.
+          const still = store
+            .stagesFor(user)
+            .some(
+              ({ activity }) =>
+                activity.id === update.activityId && !(activity.membersOnly && !isMember(user)),
+            )
+          if (still) send("results", update)
         }
         update()
         const leave = store.join(user.id)

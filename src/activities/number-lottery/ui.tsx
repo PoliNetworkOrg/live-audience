@@ -8,6 +8,7 @@ import {
   SubmitButton,
   useOneOf,
   useRevealing,
+  useSawUndecided,
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
@@ -72,6 +73,7 @@ function Audience({
   open: boolean
   submit: (response: NumberLotteryResponse) => Promise<void>
 }) {
+  const sawUndecided = useSawUndecided(outcome !== null)
   const [number, setNumber] = useState(response ? String(response.number) : "")
   const [saving, setSaving] = useState(false)
   useEffect(() => {
@@ -122,7 +124,12 @@ function Audience({
         </Hint>
       )}
       {outcome ? (
-        <LotteryReveal {...outcome} mine={response?.number} reveal={config.reveal} />
+        <LotteryReveal
+          {...outcome}
+          mine={response?.number}
+          reveal={config.reveal}
+          sawUndecided={sawUndecided}
+        />
       ) : !open ? (
         response ? (
           <Verdict tone="info" icon="hourglass" title="Numeri bloccati">
@@ -143,10 +150,18 @@ function Audience({
 }
 
 /** The drum roll first, if the draw just happened; then the verdict. */
-function LotteryReveal({ reveal, ...props }: Parameters<typeof LotteryVerdict>[0] & { reveal?: Reveal }) {
-  const revealing = useRevealing(props.draw.drawnAt, MAGIC_MS)
+function LotteryReveal({
+  reveal,
+  sawUndecided,
+  ...props
+}: Parameters<typeof LotteryVerdict>[0] & { reveal?: Reveal; sawUndecided: boolean }) {
+  const revealing = useRevealing(props.draw.drawnAt, MAGIC_MS, sawUndecided)
   return revealing ? (
-    <MagicReveal kind={revealFor(reveal, props.draw.drawnAt)} value={String(props.draw.number)} />
+    <MagicReveal
+      key={props.draw.drawnAt}
+      kind={revealFor(reveal, props.draw.drawnAt)}
+      value={String(props.draw.number)}
+    />
   ) : (
     <LotteryVerdict {...props} />
   )

@@ -19,17 +19,23 @@ const VALUE_AT = 2700
 export function MagicReveal({ kind, value }: { kind: RevealKind; value: string }) {
   const look = useLook()
   return (
-    <div className="relative mx-auto h-64 w-full max-w-xs" aria-hidden>
-      {kind === "bag" ? (
-        <Bag look={look} value={value} />
-      ) : kind === "cards" ? (
-        <Cards look={look} value={value} />
-      ) : (
-        <Potion look={look} value={value} />
-      )}
-      {/* Where the value ends up in each reveal: the sparkles fly off from there. */}
-      <Sparkles look={look} top={kind === "bag" ? 76 : kind === "cards" ? 96 : 70} />
-    </div>
+    <>
+      {/* The animation says nothing to screen readers: this does, until the verdict replaces it. */}
+      <p role="status" className="sr-only">
+        Estrazione in corso…
+      </p>
+      <div className="relative mx-auto h-64 w-full max-w-xs" aria-hidden>
+        {kind === "bag" ? (
+          <Bag look={look} value={value} />
+        ) : kind === "cards" ? (
+          <Cards look={look} value={value} />
+        ) : (
+          <Potion look={look} value={value} />
+        )}
+        {/* Where the value ends up in each reveal: the sparkles fly off from there. */}
+        <Sparkles look={look} top={kind === "bag" ? 76 : kind === "cards" ? 96 : 70} />
+      </div>
+    </>
   )
 }
 
@@ -84,8 +90,9 @@ function Cards({ look, value }: { look: Look; value: string }) {
             {
               ...back,
               "--dx": `${index % 2 ? 70 : -70}px`,
+              "--tilt": `${index % 2 ? 7 : -7}deg`,
               "--fan": `${(index - 2) * 16}deg`,
-              animationDelay: `${index * 60}ms`,
+              "--stagger": `${index * 60}ms`,
               top: `${-index * 2}px`,
             } as CSSProperties
           }

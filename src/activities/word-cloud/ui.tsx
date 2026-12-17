@@ -59,11 +59,6 @@ function Editor({
 type CloudWord = { text: string; count: number }
 type LiveCloudResults = { totalRespondents: number; words: CloudWord[] }
 
-/**
- * Everyone's words, as on the big screen: each new word bubbles in, and bubbles again whenever
- * someone else writes it too. This person's own words are filled in blue.
- */
-/** Colours of the plain cloud, picked per word so a word keeps its colour as the cloud grows. */
 /** A pill's colours, for its CSS. */
 function pillPaint(paint: Paint): CSSProperties {
   return { background: paint.fill, color: paint.text }
@@ -73,6 +68,19 @@ function hash(text: string) {
   let value = 0
   for (const char of text) value = (value * 31 + (char.codePointAt(0) ?? 0)) >>> 0
   return value
+}
+
+/** While answers are open the cloud sits above the box: only this many, so it stays small. */
+const OPEN_CLOUD_WORDS = 12
+
+/**
+ * The words to draw: phones get only the most repeated ones, fewer still while answers are open,
+ * so this person's own may be missing. They are added, smallest, so everyone always finds theirs.
+ */
+function withOwn(words: CloudWord[], mine: Set<string>, open: boolean): CloudWord[] {
+  const top = open ? words.slice(0, OPEN_CLOUD_WORDS) : words
+  const shown = new Set(top.map((word) => word.text))
+  return [...top, ...[...mine].filter((text) => !shown.has(text)).map((text) => ({ text, count: 1 }))]
 }
 
 /** Most repeated first in, most repeated in the middle: the words alternate sides as they go. */
@@ -106,7 +114,8 @@ function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>
         pills
           ? "gap-x-1.5 gap-y-2.5 rounded-[24px] border-[1.5px] border-white bg-white/85 p-3"
           : "gap-x-3 gap-y-1 px-2 py-3",
-        big ? "min-h-40 tall:min-h-52" : "h-28 tall:h-36",
+        // Grows rather than clips: every word drawn, the person's own included, stays visible.
+        big ? "min-h-40 tall:min-h-52" : "min-h-28 tall:min-h-36",
       )}
     >
       {Particles ? (
@@ -249,7 +258,6 @@ function Audience({
     JSON.stringify(parsed.success ? parsed.data.words : entries.map(normalizeWord)) !==
     JSON.stringify(response?.words ?? [])
   const mine = new Set((response?.words ?? []).map(normalizeWord))
-  const shownWords = new Set(live?.words.map((word) => word.text))
 
   const send = async () => {
     if (!open || saving || !parsed.success) return
@@ -267,7 +275,7 @@ function Audience({
   return (
     <div className="space-y-3 tall:space-y-4">
       <Question>{config.prompt}</Question>
-      {live && <LiveCloud words={live.words} mine={mine} big={!open} />}
+      {live && <LiveCloud words={withOwn(live.words, mine, open)} mine={mine} big={!open} />}
       {open && (
         <label className="block space-y-2.5">
           <Hint>
@@ -299,20 +307,11 @@ function Audience({
       {!open ? (
         response ? (
           <Verdict tone="info" icon="cloud" title="Le tue parole sono nella nuvola">
-            {!live ? (
-              "Riesci a trovarle sullo schermo?"
-            ) : response.words.every((word) => shownWords.has(normalizeWord(word))) ? (
-              pills ? (
-                "Sono quelle col simbolo davanti."
-              ) : (
-                "Sono quelle evidenziate."
-              )
-            ) : (
-              // The phone shows only the most repeated words: theirs may not be among them.
-              <>
-                Le tue: <b>{response.words.join(", ")}</b>. Cercale sullo schermo grande!
-              </>
-            )}
+            {!live
+              ? "Riesci a trovarle sullo schermo?"
+              : pills
+                ? "Sono quelle col simbolo davanti."
+                : "Sono quelle evidenziate."}
           </Verdict>
         ) : (
           <Verdict tone="info" icon="lock" title="Risposte chiuse">

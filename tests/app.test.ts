@@ -136,6 +136,73 @@ describe("a word cloud, driven by a presentation", () => {
     expect(await readResults()).toEqual({ prompt: "Your ideas?", totalRespondents: 0, words: [] })
     expect(await answers()).toBe(0)
   })
+
+  it("streams new words to the phones that may see them, and to no one else", async () => {
+    const { id } = await (
+      await call("/api/admin/activities", {
+        as: "admin",
+        body: {
+          type: "word-cloud",
+          title: "Live",
+          slug: "live-words",
+          membersOnly: true,
+          presentationId: groupId(),
+        },
+      })
+    ).json()
+    await call("/api/v1/stage", { key: store.getApiKey(), body: { activity: "live-words" } })
+    /** A phone's event stream, and the `results` events it got within `ms`. */
+    const phone = async (as: string) => {
+      const controller = new AbortController()
+      const res = await app.request("/api/audience/events", {
+        headers: { "x-test-user": as },
+        signal: controller.signal,
+      })
+      const reader = (res.body as ReadableStream<Uint8Array>).getReader()
+      const decoder = new TextDecoder()
+      let text = ""
+      // A read still waiting when time runs out is kept for next time: dropping it loses its chunk.
+      let pending: Promise<ReadableStreamReadResult<Uint8Array>> | null = null
+      const results = async (ms: number) => {
+        const deadline = Date.now() + ms
+        while (Date.now() < deadline) {
+          pending ??= reader.read()
+          const chunk = await Promise.race([
+            pending,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), deadline - Date.now())),
+          ])
+          if (!chunk) continue
+          pending = null
+          if (!chunk.done) text += decoder.decode(chunk.value, { stream: true })
+        }
+        return [...text.matchAll(/event: results\ndata: (.*)\n/g)].map((m) => JSON.parse(m[1] as string))
+      }
+      const close = async () => {
+        controller.abort()
+        await reader.cancel().catch(() => {})
+      }
+      return { results, close }
+    }
+    const socio = await phone("socio")
+    const guest = await phone("guest")
+    try {
+      // Let both streams send their first view, so each knows what it shows.
+      await Promise.all([socio.results(50), guest.results(50)])
+      await call("/api/audience/respond", {
+        as: "admin",
+        body: { activityId: id, response: { words: ["felpa"] } },
+      })
+      // At most one update a second, so wait a little longer than that.
+      const [seen, hidden] = await Promise.all([socio.results(1500), guest.results(1500)])
+      expect(seen).toEqual([
+        { activityId: id, results: { totalRespondents: 1, words: [{ text: "felpa", count: 1 }] } },
+      ])
+      // Soci only: the guest's phone shows a padlock, not the words.
+      expect(hidden).toEqual([])
+    } finally {
+      await Promise.all([socio.close(), guest.close()])
+    }
+  })
 })
 
 describe("wheel entries", () => {
