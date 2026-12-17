@@ -213,8 +213,10 @@ export function ActivityEditor({ id }: { id: string }) {
                         ? { countsToLeaderboard: saved.countsToLeaderboard }
                         : {}
                   setDraft({ ...draft, type, config, ...scoring })
-                  // The email field goes or comes back empty: unfinished text in it goes too.
+                  // The email field goes or comes back empty: unfinished text in it goes too, with
+                  // any error about it.
                   setEmailsPending(false)
+                  setError(null)
                 }}
                 options={[
                   ...(activityUIs[saved.type] ? [] : [{ value: saved.type, label: saved.type }]),
