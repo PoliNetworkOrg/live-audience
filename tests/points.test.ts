@@ -123,9 +123,13 @@ describe("points", () => {
     store.setStagePresentation(null)
     expect(store.getAudienceLeaderboard("a")).toBeNull()
     store.setStagePresentation("welcome")
+    // Every activity belongs to a group: one with activities is not deleted.
+    expect(() => store.deletePresentation(talk.id)).toThrow(/still has/)
+    store.deleteActivity(estimate.id)
+    for (const other of store.listActivities())
+      if (other.presentationId === talk.id) store.deleteActivity(other.id)
     store.deletePresentation(talk.id)
     expect(store.getStage().presentationId).toBeNull()
-    expect(store.getActivity(estimate.id)?.presentationId).toBeNull()
   })
 
   it("leave the leaderboard while their activity does not count towards it", () => {
@@ -185,6 +189,6 @@ describe("points", () => {
     store.setShowLeaderboard(true)
     const phone = await (await app.request("/api/audience/stage")).json()
     expect(phone.leaderboard).toMatchObject({ title: "Talk", me: { rank: 1 }, players: 1 })
-    expect(phone.outcome.points).toBe(phone.leaderboard.top[0].points)
+    expect(phone.stages[0].outcome.points).toBe(phone.leaderboard.top[0].points)
   })
 })

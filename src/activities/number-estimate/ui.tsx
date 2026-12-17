@@ -9,6 +9,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
+import { useT } from "../../client/i18n.tsx"
 import { cx, Field, Input, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -26,15 +27,31 @@ function Editor({
   config: NumberEstimateConfig
   onChange: (config: NumberEstimateConfig) => void
 }) {
+  const t = useT()
   return (
     <div className="space-y-6">
-      <Field label="Prompt">
+      <Field
+        label={t({ it: "Domanda", en: "Question" })}
+        hint={t({
+          it: "Si risponde con un numero da 0 a 1.000.000.",
+          en: "Answered with a number from 0 to 1,000,000.",
+        })}
+      >
         <Textarea
           value={config.prompt}
+          placeholder={t({
+            it: "Quante caramelle ci sono nel barattolo?",
+            en: "How many sweets are in the jar?",
+          })}
           onChange={(event) => onChange({ ...config, prompt: event.target.value })}
         />
       </Field>
-      <Field label="Correct number (hidden from participants)">
+      <Field
+        label={t({
+          it: "Risposta giusta (il pubblico non la vede)",
+          en: "Correct number (hidden from participants)",
+        })}
+      >
         <Input
           type="number"
           min={0}
@@ -46,7 +63,10 @@ function Editor({
         />
       </Field>
       <p className="text-sm text-slate-500">
-        Closest guess wins. If several people are equally close, one winner is drawn at random among them.
+        {t({
+          it: "Vince chi si avvicina di più alla risposta giusta. Se più persone sono alla stessa distanza, il vincitore si estrae a sorte tra loro.",
+          en: "Closest guess wins. If several people are equally close, one winner is drawn at random among them.",
+        })}
       </p>
     </div>
   )

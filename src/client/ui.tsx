@@ -32,16 +32,24 @@ const buttonVariants = {
     "bg-emerald-600 text-white shadow-[0_10px_24px_-12px_rgb(5_150_105/0.7)] hover:bg-emerald-700 disabled:bg-emerald-600/40 disabled:shadow-none",
 }
 
+/**
+ * A button. `icon` makes it a round one for a lone icon: give it a `title` or an `aria-label`.
+ * Its size comes from `icon`, not from a padding in `className`: two paddings on one element would
+ * fight, and the winner depends on the order of the generated CSS.
+ */
 export function Button({
   variant = "secondary",
+  icon = false,
   className,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof buttonVariants }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof buttonVariants; icon?: boolean }) {
   return (
     <button
       type="button"
+      aria-label={icon ? (props["aria-label"] ?? props.title) : props["aria-label"]}
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition disabled:cursor-not-allowed [&>svg]:size-4",
+        "inline-flex items-center justify-center gap-1.5 rounded-full text-sm font-medium whitespace-nowrap transition disabled:cursor-not-allowed [&>svg]:size-4",
+        icon ? "size-9 shrink-0" : "px-4 py-1.5",
         buttonVariants[variant],
         className,
       )}
@@ -52,15 +60,21 @@ export function Button({
 
 /** Inputs, textareas and selects: a white field with a visible border, also on the white cards. */
 const fieldBase =
-  "w-full min-w-0 rounded-xl border-[1.5px] border-slate-200 bg-white px-3 py-2 text-slate-900 shadow-[inset_0_1px_2px_rgb(17_86_174/0.06)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-400 focus:ring-4 focus:ring-blue-400/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+  "min-w-0 max-w-full rounded-xl border-[1.5px] border-slate-200 bg-white px-3 py-2 text-slate-900 shadow-[inset_0_1px_2px_rgb(17_86_174/0.06)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-400 focus:ring-4 focus:ring-blue-400/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
 
 /**
- * The field classes plus `className`. Small text unless `className` picks a size: two text sizes on
- * one element would fight, and the winner depends on the order of the generated CSS (16px avoids
- * iOS zooming in on focus).
+ * The field classes plus `className`. Full width and small text unless `className` picks its own:
+ * two widths or text sizes on one element would fight, and the winner depends on the order of the
+ * generated CSS (16px avoids iOS zooming in on focus).
  */
 export function fieldClass(className?: string) {
-  return cx(fieldBase, !/(^|\s)text-(xs|sm|base|lg|xl)(\s|$)/.test(className ?? "") && "text-sm", className)
+  const given = className ?? ""
+  return cx(
+    fieldBase,
+    !/(^|\s)w-\S+/.test(given) && "w-full",
+    !/(^|\s)text-(xs|sm|base|lg|xl)(\s|$)/.test(given) && "text-sm",
+    className,
+  )
 }
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
@@ -257,7 +271,32 @@ export function Select({
   )
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+/**
+ * A label, its control and an explanation underneath. The label wraps the control, unless
+ * `htmlFor` names it: then the control may hold buttons of its own (a label forwards its clicks to
+ * the first button or field inside it).
+ */
+export function Field({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string
+  hint?: ReactNode
+  htmlFor?: string
+  children: ReactNode
+}) {
+  if (htmlFor)
+    return (
+      <div className="space-y-2">
+        <label htmlFor={htmlFor} className="label-caps block">
+          {label}
+        </label>
+        {children}
+        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+      </div>
+    )
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed as children
     <label className="block space-y-2">

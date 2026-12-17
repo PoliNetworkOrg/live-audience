@@ -8,6 +8,7 @@ import {
   SubmitButton,
   Verdict,
 } from "../../client/audience-ui.tsx"
+import { useT } from "../../client/i18n.tsx"
 import { Field, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -24,14 +25,24 @@ function Editor({
   config: PurchaseConfig
   onChange: (config: PurchaseConfig) => void
 }) {
+  const t = useT()
   return (
     <div className="space-y-6">
-      <Field label="Question">
-        <Textarea value={config.question} onChange={(event) => onChange({ question: event.target.value })} />
+      <Field label={t({ it: "Domanda", en: "Question" })}>
+        <Textarea
+          value={config.question}
+          placeholder={t({
+            it: "Compreresti una felpa PoliNetwork?",
+            en: "Would you buy a PoliNetwork hoodie?",
+          })}
+          onChange={(event) => onChange({ question: event.target.value })}
+        />
       </Field>
       <p className="text-sm text-slate-500">
-        Yes requires a price in whole euros. Results use €10 bands: 0–10, 11–20, 21–30… No responses form one
-        separate bar.
+        {t({
+          it: "Chi risponde sì indica il prezzo massimo, in euro interi. I risultati sono a fasce di 10 €: 0–10, 11–20, 21–30… I no formano una barra a parte.",
+          en: "Yes requires a price in whole euros. Results use €10 bands: 0–10, 11–20, 21–30… No responses form one separate bar.",
+        })}
       </p>
     </div>
   )

@@ -45,7 +45,8 @@ Alla scadenza di conferma parte l'ultimo avviso; i non confermati hanno tempo fi
 mezzanotte dello stesso giorno in Europe/Rome. Da mezzanotte vengono rimossi e il ciclo
 viene ricucito. Non impostare una scadenza passata per un evento che deve ancora iniziare.
 
-La modalità Natale si attiva dall'interruttore nell'intestazione admin e vale per la home di tutti.
+La modalità Natale si attiva da Admin → Impostazioni → Tema del pubblico (Natale) e vale per la
+home di tutti.
 La pagina Secret Santa mantiene sempre il suo tema. L'estrazione del gadget resta sospesa:
 si raccolgono soltanto le adesioni.
 

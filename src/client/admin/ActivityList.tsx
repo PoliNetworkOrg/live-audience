@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation } from "wouter"
 import { api, useApi } from "../api.ts"
+import { tr, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, Card, Field, Input, Select, Tag } from "../ui.tsx"
-import {
-  activitiesResetEvent,
-  controlStage,
-  PageHeader,
-  resetActivity,
-  resetPresentation,
-  useStage,
-} from "./AdminLayout.tsx"
+import { activitiesResetEvent, controlStage, MAIN_STAGE, resetActivity, useStages } from "./AdminLayout.tsx"
+import { typeDescription, typeLabel } from "./activity-types.ts"
 
 export interface ActivitySummary {
   id: string
   slug: string
   type: string
   title: string
-  /** Slug of the presentation it belongs to. */
+  /** Slug of the group it belongs to. */
   presentation: string | null
+  presentationId: string | null
+  /** Archived by itself (its group may be archived too: see `GroupSummary.archived`). */
+  archived: boolean
   /** How many people answered. */
   answers: number
   membersOnly: boolean
@@ -27,8 +25,8 @@ export interface ActivitySummary {
   /** How many emails may see it too. */
   audienceEmailCount: number
   restricted: boolean
-  /** On the home board, open or closed; null: not there. */
-  board: "open" | "closed" | null
+  /** The stage it is on, with answers open or closed; null: on none. */
+  stage: { id: string; name: string; status: "open" | "closed" } | null
   countsToLeaderboard: boolean
 }
 
@@ -38,16 +36,28 @@ export interface ActivityType {
   description: string
 }
 
-export interface PresentationSummary {
+/** How a group runs: from slides through the API, or live from this admin page. */
+export type GroupMode = "presentation" | "live"
+
+/** A group of activities ("presentation" in the API and in the database). */
+export interface GroupSummary {
   id: string
   slug: string
   title: string
+  mode: GroupMode
+  archived: boolean
 }
 
 /** Every activity, reloaded when the stage changes or answers are reset. */
 export function useActivities() {
   const activities = useApi<ActivitySummary[]>("/api/admin/activities")
-  const changedAt = useStage()?.changedAt
+  // What is on which stage, open or closed, and stage names. Answers alone do not reload the
+  // list, but answers reset to none (from another tab too) do.
+  const changedAt = useStages()
+    ?.map(
+      (stage) => `${stage.id}:${stage.name}:${stage.activity?.id}:${stage.status}:${stage.answered === 0}`,
+    )
+    .join()
   const seen = useRef(changedAt)
   const { reload } = activities
   useEffect(() => {
@@ -63,103 +73,91 @@ export function useActivities() {
   return activities
 }
 
-/** "3 answers", or nothing when nobody answered. */
+/** Every group, archived ones included (lists filter them out). */
+export function useGroups() {
+  const groups = useApi<GroupSummary[]>("/api/admin/presentations")
+  const { reload } = groups
+  useEffect(() => {
+    window.addEventListener(activitiesResetEvent, reload)
+    return () => window.removeEventListener(activitiesResetEvent, reload)
+  }, [reload])
+  return groups
+}
+
+/** "3 risposte", or nothing when nobody answered. */
 export function answerCount(answers: number) {
-  return answers === 0 ? null : `${answers} ${answers === 1 ? "answer" : "answers"}`
+  if (answers === 0) return null
+  return answers === 1
+    ? tr({ it: "1 risposta", en: "1 answer" })
+    : tr({ it: `${answers} risposte`, en: `${answers} answers` })
 }
 
-export function ActivityList() {
-  const activities = useActivities()
-  const types = useApi<ActivityType[]>("/api/admin/types")
-  const presentations = useApi<PresentationSummary[]>("/api/admin/presentations")
-  const groups = [
-    ...(presentations.data ?? []).map((p) => ({
-      presentation: p as PresentationSummary | null,
-      key: p.slug,
-    })),
-    { presentation: null, key: null },
-  ]
-    .map((group) => ({
-      ...group,
-      activities: activities.data?.filter((a) => a.presentation === group.key) ?? [],
-    }))
-    .filter((group) => group.presentation || group.activities.length > 0)
-
-  return (
-    <div className="space-y-10">
-      <PageHeader kicker="Live admin" title="Activities" />
-      {types.data && presentations.data && (
-        <NewActivity types={types.data} presentations={presentations.data} />
-      )}
-      {activities.data?.length === 0 && <p className="text-sm text-slate-500">No activities yet.</p>}
-      {groups.map((group) => (
-        <section key={group.key ?? ""} className="space-y-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
-            <h2 className="mr-auto min-w-0 font-headline text-lg text-slate-800">
-              {group.presentation ? (
-                <Link
-                  href={`/presentations/${group.presentation.id}`}
-                  className="group inline-flex items-center gap-2 hover:text-pn"
-                >
-                  {group.presentation.title}
-                  <Icon
-                    name="arrow-right"
-                    className="size-4 text-sky-700 transition group-hover:translate-x-0.5"
-                  />
-                </Link>
-              ) : (
-                <span className="text-slate-500">Not in a presentation</span>
-              )}
-            </h2>
-            {group.presentation && (
-              <PresentationResetButton presentation={group.presentation} onReset={activities.reload} />
-            )}
-          </div>
-          <ActivityRows activities={group.activities} types={types.data ?? []} onReset={activities.reload} />
-        </section>
-      ))}
-    </div>
+/** The name of a group mode, with an icon. */
+export function GroupModeTag({ mode }: { mode: GroupMode }) {
+  const t = useT()
+  return mode === "presentation" ? (
+    <Tag>
+      <Icon name="presentation" /> {t({ it: "Presentazione", en: "Presentation" })}
+    </Tag>
+  ) : (
+    <Tag>
+      <Icon name="zap" /> {t({ it: "Dal vivo", en: "Live" })}
+    </Tag>
   )
 }
 
-/** Clears every answer of a presentation's activities, e.g. between two rehearsals. */
-export function PresentationResetButton({
-  presentation,
-  onReset,
-}: {
-  presentation: PresentationSummary
-  onReset: () => void
-}) {
-  return (
-    <Button
-      variant="ghost"
-      title="Delete every answer, draw and point of its activities"
-      onClick={async () => {
-        if (await resetPresentation(presentation)) onReset()
-      }}
-    >
-      <Icon name="rotate-ccw" /> Reset answers
-    </Button>
-  )
+/** Archives an activity, or restores it; lists follow. */
+export async function setActivityArchived(activity: { id: string }, archived: boolean) {
+  await api(`/api/admin/activities/${activity.id}/archive`, { body: { archived } })
+  window.dispatchEvent(new Event(activitiesResetEvent))
 }
 
 export function ActivityRows({
   activities,
   types,
   onReset,
+  empty,
+  readOnly = false,
 }: {
   activities: ActivitySummary[]
   types: ActivityType[]
   /** Called after an activity's answers were reset from its row. */
   onReset: () => void
+  /** What to say when there is nothing to list. */
+  empty?: string
+  /** No buttons: the activities of an archived group cannot be used until it is restored. */
+  readOnly?: boolean
 }) {
-  const stage = useStage()
+  const t = useT()
+  const { lang } = useLang()
+  const stages = useStages()
+  const several = (stages?.length ?? 1) > 1
+  const [error, setError] = useState<string | null>(null)
   return (
     <Card flush className="divide-y divide-slate-200/80">
-      {activities.length === 0 && <p className="px-6 py-5 text-sm text-slate-500">No activities yet.</p>}
+      {activities.length === 0 && (
+        <p className="px-6 py-5 text-sm text-slate-500">
+          {empty ?? t({ it: "Ancora nessuna attività.", en: "No activities yet." })}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="px-6 py-3 text-sm text-rose-600">
+          {error}
+        </p>
+      )}
       {activities.map((a) => {
-        const onStage = stage?.activity?.id === a.id
-        const label = types.find((t) => t.type === a.type)?.label ?? a.type
+        // The live stages, not the list's copy: another admin may have moved it since it loaded.
+        const live = stages?.find((s) => s.activity?.id === a.id)
+        const stage = stages ? (live ? { id: live.id, name: live.name, status: live.status } : null) : a.stage
+        const label = typeLabel(a.type, lang, types.find((type) => type.type === a.type)?.label)
+        const act = async (action: () => Promise<unknown>) => {
+          try {
+            await action()
+            setError(null)
+          } catch (e) {
+            setError(e instanceof Error ? e.message : String(e))
+          }
+        }
         return (
           // Title and tags on top, buttons underneath on phones; side by side from `sm` up.
           <div
@@ -177,41 +175,79 @@ export function ActivityRows({
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-500">
                 <Tag>{label}</Tag>
                 <code className="min-w-0 font-mono break-all">{a.slug}</code>
-                {a.membersOnly && <Tag>Soci only</Tag>}
+                {a.membersOnly && <Tag>{t({ it: "Solo Soci", en: "Soci only" })}</Tag>}
                 {a.restricted && <Tag>{audienceLabel(a)}</Tag>}
-                {a.board && <Tag tone={a.board === "open" ? "live" : "warn"}>on home · {a.board}</Tag>}
-                {!a.countsToLeaderboard && <Tag>Off the leaderboard</Tag>}
+                {!a.countsToLeaderboard && a.type !== "secret-santa" && (
+                  <Tag>{t({ it: "Fuori classifica", en: "Off the leaderboard" })}</Tag>
+                )}
                 {answerCount(a.answers) && <span>· {answerCount(a.answers)}</span>}
               </div>
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-2">
-              {onStage && (
-                <Tag tone={stage?.status === "open" ? "live" : "warn"} className="mr-auto sm:mr-0">
-                  on stage · {stage?.status}
-                </Tag>
-              )}
-              <Button
-                variant="ghost"
-                className="px-2.5"
-                title="Reset answers"
-                aria-label={`Reset the answers of ${a.title}`}
-                onClick={async () => {
-                  if (await resetActivity(a)) onReset()
-                }}
-              >
-                <Icon name="rotate-ccw" />
-              </Button>
-              {/* Secret Santa runs off stage, from the home page. */}
-              {a.type !== "secret-santa" && (
+            {!readOnly && (
+              <div className="flex shrink-0 items-center justify-end gap-1.5">
+                {stage && (
+                  <Tag tone={stage.status === "open" ? "live" : "warn"} className="mr-auto max-w-56 sm:mr-0">
+                    <span className="truncate">
+                      {several ? stage.name : t({ it: "sul palco", en: "on stage" })}
+                    </span>{" "}
+                    ·{" "}
+                    {stage.status === "open"
+                      ? t({ it: "aperta", en: "open" })
+                      : t({ it: "chiusa", en: "closed" })}
+                  </Tag>
+                )}
                 <Button
-                  variant={onStage ? "secondary" : "success"}
-                  disabled={onStage && stage?.status === "open"}
-                  onClick={() => void controlStage({ activity: a.id, status: "open" })}
+                  variant="ghost"
+                  className="px-2.5"
+                  title={t({ it: "Azzera risposte", en: "Reset answers" })}
+                  aria-label={t({
+                    it: `Azzera le risposte di ${a.title}`,
+                    en: `Reset the answers of ${a.title}`,
+                  })}
+                  onClick={async () => {
+                    if (await resetActivity(a)) onReset()
+                  }}
                 >
-                  <Icon name="play" /> Open
+                  <Icon name="rotate-ccw" />
                 </Button>
-              )}
-            </div>
+                <Button
+                  variant="ghost"
+                  className="px-2.5"
+                  title={t({ it: "Archivia: la nasconde dalle liste", en: "Archive: hides it from lists" })}
+                  aria-label={t({ it: `Archivia ${a.title}`, en: `Archive ${a.title}` })}
+                  onClick={() => void act(() => setActivityArchived(a, true))}
+                >
+                  <Icon name="archive" />
+                </Button>
+                {/* Secret Santa runs off stage, from the home page. */}
+                {a.type !== "secret-santa" && (
+                  <Button
+                    variant={stage ? "secondary" : "success"}
+                    disabled={stage?.status === "open"}
+                    onClick={() =>
+                      void act(() =>
+                        controlStage(stage?.id ?? MAIN_STAGE, {
+                          activity: a.id,
+                          status: "open",
+                          // Refused if another admin moved it since this row was drawn.
+                          from: stage?.id ?? null,
+                        }),
+                      )
+                    }
+                    title={
+                      stage
+                        ? t({ it: "Apre le risposte", en: "Opens answers" })
+                        : t({
+                            it: "La mette sul palco principale con le risposte aperte",
+                            en: "Puts it on the main stage with answers open",
+                          })
+                    }
+                  >
+                    <Icon name="play" /> {t({ it: "Apri", en: "Open" })}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         )
       })}
@@ -229,30 +265,23 @@ export function slugify(text: string) {
     .slice(0, 60)
 }
 
-export function NewActivity({
-  types,
-  presentations,
-  presentationId = null,
-}: {
-  types: ActivityType[]
-  presentations: PresentationSummary[]
-  /** Preselected presentation, e.g. on a presentation's page. */
-  presentationId?: string | null
-}) {
+/** Creates an activity in `groupId`: every activity belongs to a group. */
+export function NewActivity({ types, groupId }: { types: ActivityType[]; groupId: string }) {
+  const t = useT()
+  const { lang } = useLang()
   const [, navigate] = useLocation()
-  const [type, setType] = useState(types[0]?.type ?? "")
+  const [type, setType] = useState(
+    types.find((option) => option.type === "poll")?.type ?? types[0]?.type ?? "",
+  )
   const [title, setTitle] = useState("")
   const [slug, setSlug] = useState<string | null>(null)
-  const [presentation, setPresentation] = useState(presentationId ?? "")
   const [error, setError] = useState<string | null>(null)
   const effectiveSlug = slug ?? slugify(title)
-  // Secret Santa runs off stage for weeks and belongs to no presentation.
-  const ungrouped = type === "secret-santa"
 
   const create = async () => {
     try {
       const created = await api<{ id: string }>("/api/admin/activities", {
-        body: { type, title, slug: effectiveSlug, presentationId: ungrouped ? null : presentation || null },
+        body: { type, title, slug: effectiveSlug, presentationId: groupId },
       })
       navigate(`/activities/${created.id}`)
     } catch (e) {
@@ -261,48 +290,59 @@ export function NewActivity({
   }
 
   return (
-    <Card className="@container">
+    <Card className="@container space-y-4">
+      <h3 className="font-headline text-slate-800">{t({ it: "Nuova attività", en: "New activity" })}</h3>
       <form
-        className="grid items-end gap-x-4 gap-y-5 @lg:grid-cols-2 @4xl:grid-cols-[13rem_1fr_1fr_12rem_auto]"
+        className="grid items-start gap-x-4 gap-y-5 @lg:grid-cols-2 @4xl:grid-cols-[14rem_1fr_1fr_auto]"
         onSubmit={(e) => {
           e.preventDefault()
           void create()
         }}
       >
-        <Field label="Type">
+        <Field label={t({ it: "Tipo", en: "Type" })}>
           <Select
             value={type}
             onChange={setType}
-            options={types.map((t) => ({ value: t.type, label: t.label, description: t.description }))}
+            options={types.map((option) => ({
+              value: option.type,
+              label: typeLabel(option.type, lang, option.label),
+              description: typeDescription(option.type, lang, option.description),
+            }))}
           />
         </Field>
-        <Field label="Title (admin only)">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dinner poll" />
+        <Field
+          label={t({ it: "Nome", en: "Name" })}
+          hint={t({ it: "Lo vedete solo voi admin.", en: "Only admins see it." })}
+        >
+          <Input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t({ it: "Sondaggio cena", en: "Dinner poll" })}
+          />
         </Field>
-        <Field label="Slug (used by the API)">
-          <Input value={effectiveSlug} onChange={(e) => setSlug(e.target.value)} placeholder="dinner-poll" />
-        </Field>
-        <Field label="Presentation">
-          {ungrouped ? (
-            <Input value="None: runs on its own" disabled readOnly />
-          ) : (
-            <PresentationSelect
-              presentations={presentations}
-              value={presentation}
-              onChange={setPresentation}
-            />
-          )}
+        <Field
+          label={t({ it: "Codice per le slide", en: "Code for the slides" })}
+          hint={t({
+            it: "Le slide e l'API la chiamano così. Si compila da solo.",
+            en: "Slides and the API call it this. Filled in for you.",
+          })}
+        >
+          <Input
+            value={effectiveSlug}
+            onChange={(e) => setSlug(e.target.value)}
+            placeholder={t({ it: "sondaggio-cena", en: "dinner-poll" })}
+          />
         </Field>
         <Button
           type="submit"
           variant="primary"
           disabled={!title.trim() || !effectiveSlug}
-          className="py-2 @lg:col-span-2 @lg:justify-self-start @4xl:col-span-1"
+          className="py-2 @lg:col-span-2 @lg:justify-self-start @4xl:col-span-1 @4xl:mt-6"
         >
-          <Icon name="plus" /> Create
+          <Icon name="plus" /> {t({ it: "Crea", en: "Create" })}
         </Button>
       </form>
-      {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
+      {error && <p className="text-sm text-rose-600">{error}</p>}
     </Card>
   )
 }
@@ -310,27 +350,41 @@ export function NewActivity({
 /** Who sees a restricted activity, in a few words. */
 function audienceLabel(a: ActivitySummary): string {
   const n = a.audienceEmailCount
-  const emails = n > 0 ? `${n} ${n === 1 ? "email" : "emails"}` : null
-  if (a.audienceActivity) return `Only ${a.audienceActivity} participants${emails ? ` + ${emails}` : ""}`
-  if (emails) return `Only ${emails}`
-  return "Hidden: source deleted"
+  const emails = n === 0 ? null : n === 1 ? "1 email" : tr({ it: `${n} email`, en: `${n} emails` })
+  if (a.audienceActivity)
+    return tr({
+      it: `Solo iscritti a ${a.audienceActivity}${emails ? ` + ${emails}` : ""}`,
+      en: `Only ${a.audienceActivity} participants${emails ? ` + ${emails}` : ""}`,
+    })
+  if (emails) return tr({ it: `Solo ${emails}`, en: `Only ${emails}` })
+  return tr({ it: "Nascosta: origine eliminata", en: "Hidden: source deleted" })
 }
 
-/** Picks a presentation by id; "" means none. */
-export function PresentationSelect({
-  presentations,
+/** Picks a group by id. Archived groups are left out, except the one already chosen. */
+export function GroupSelect({
+  groups,
   value,
   onChange,
 }: {
-  presentations: PresentationSummary[]
+  groups: GroupSummary[]
   value: string
   onChange: (id: string) => void
 }) {
+  const t = useT()
   return (
     <Select
       value={value}
       onChange={onChange}
-      options={[{ value: "", label: "None" }, ...presentations.map((p) => ({ value: p.id, label: p.title }))]}
+      options={groups
+        .filter((group) => !group.archived || group.id === value)
+        .map((group) => ({
+          value: group.id,
+          label: group.archived ? `${group.title} (${t({ it: "archiviato", en: "archived" })})` : group.title,
+          description:
+            group.mode === "presentation"
+              ? t({ it: "Presentazione", en: "Presentation" })
+              : t({ it: "Dal vivo", en: "Live" }),
+        }))}
     />
   )
 }

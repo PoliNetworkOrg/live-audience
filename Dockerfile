@@ -21,12 +21,13 @@ ENV NODE_ENV=production \
     PORT=8787 \
     DATABASE_PATH=/data/live-audience.db
 # The server is TypeScript run directly by Node (type stripping): no server build step, and it
-# only reaches src/server and src/activities.
+# only reaches src/server, src/activities and src/shared (tests/server-imports.test.ts checks it).
 COPY package.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist/client ./dist/client
 COPY src/server ./src/server
 COPY src/activities ./src/activities
+COPY src/shared ./src/shared
 RUN mkdir /data && chown node:node /data
 VOLUME /data
 USER node

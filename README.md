@@ -2,21 +2,33 @@
 
 Live audience interaction (polls, word clouds, a prize wheel, a number lottery and memory quizzes) for PoliNetwork presentations.
 
-- **Audience page** (`/`): people sign in with their PoliNetwork account and see whatever is "on stage", usually nothing. When the presenter opens an activity it appears there, live. Everyone can play, except in activities marked **Soci only**. An activity set **Visible to** the participants of another one (Admin, activity page; typically a Secret Santa, for an attendance poll) and/or to a list of emails shows only to the people signed up there or signed in with one of those emails (the IdP's `email` claim, case-insensitive; only an address the IdP marks verified, `email_verified`, counts): everybody else, admins included, sees an empty stage, and phones update as people sign up or withdraw. Deleting that other activity hides it from everybody but the listed emails.
-- **Home board**: besides the one stage, admins can **Open on home** any number of activities (Admin, activity page, or `POST /api/v1/activities/:slug/board`), each open or closed on its own until taken off. Together with **Visible to**, different people answer different things at once. Someone with more than one thing to answer gets a card per activity (in Christmas mode with the Secret Santa card's garland and snow), named by its **Name shown to the audience** or else its question or prompt; with only one it opens straight away. Whatever the presenter puts on stage comes to the front. An activity is on the stage or on the board, never both: putting it on stage takes it off the board. Draws and reveals work on board games too and close them there. Every activity fits one phone screen: once answers close the verdict comes first, and the right answer and the person's own one wait behind "Show" buttons.
-- **Admin page** (`/admin`): create and edit activities, group them into presentations, put them on stage by hand, preview results and leaderboards, manage the API key. Reserved to an IdP permission.
+- **Audience page** (`/`): people sign in with their PoliNetwork account and see whatever is on the stages they are in, usually nothing. When an admin or the slides put an activity on a stage it appears there, live. Everyone in the stage's audience can see it; only Soci see and answer activities marked **Soci only**. Someone in several audiences sees the highest stage's activity, and the others as chips under it ("Also for you"), named by their **Name shown to the audience** or else their question or prompt; something new on the highest stage comes back to the front. Every activity fits one phone screen: once answers close the verdict comes first, and the right answer and the person's own one wait behind "Show" buttons.
+- **Stages** (Admin → Palchi): each stage shows one activity at a time to its own audience: **everyone**, **Soci only**, or **chosen people** (the participants of an activity, typically a Secret Santa, and/or a list of emails). An email counts only when the IdP marks it verified (`email_verified`), case-insensitive; participants see the stage as soon as they sign up or answer, and deleting the activity leaves only the emails. Stages are in priority order (up/down arrows; new ones go on top). The **main stage** is for everyone, cannot be deleted and is the one the slides and `/api/v1/stage` drive. An activity is on one stage at a time: putting it on another moves it. Draws and reveals work on any stage and close it there. An activity that had a **Visible to** before stages keeps it: wherever it goes, only those people see it (Admin shows it, and can remove it); only a Secret Santa takes a new one. Soci-only activities show people who are not Soci only that something is there, never what it asks.
+- **Admin page** (`/admin`): groups first, then their activities; put them on stage by hand, preview results and leaderboards, archive what is finished, manage the API key. Reserved to an IdP permission.
+- **Settings** (Admin → Impostazioni): the audience **theme** for everyone (`GET /api/theme` gives `{ theme, christmas }`; admins `PUT /api/admin/theme` with `{ theme }`, or the older `{ christmas }`). Themes are listed in `src/shared/themes.ts`; those not drawn yet show as coming soon and cannot be picked. Also the admin's **language**: Italian by default, English on request, remembered per browser.
 - **Presentation API** (`/api/v1`): one global API key lets an HTML presentation open/close activities as slides change and read live results to draw its own charts.
 - **Secret Santa** (off stage, no points): anyone signed in (only Soci when it is marked **Soci only**) writes a letter on the Christmas-themed `/secret-santa` page. The admin sets sign-up and draw dates. After the gift draw, letters cannot be edited; each participant sees only their own recipient and confirms when they have bought or prepared the gift. At the optional confirmation deadline, unconfirmed participants receive a final warning and can still confirm until midnight of that calendar day in Europe/Rome. At midnight they are removed and the gift cycle is rewired, with removal/reassignment emails. Confirmations of reassigned participants stay valid. Gadget participation is collected, but its draw and winner reveal are currently suspended. Private matches, confirmations and contact details never leave through the presentation API key.
 
-There is exactly one stage, so exactly one presentation at a time: no join codes, no QR codes. Signing in is the ticket.
+There is one running presentation at a time: no join codes, no QR codes. Signing in is the ticket.
 
-## Presentations and points
+## Groups, presentations and points
 
-A **presentation** groups the activities of one talk (Admin → Presentations). Games score
-points, and the points of a presentation's activities add up to its leaderboard. Putting one
-of its activities on stage makes it the running presentation; it stays running when the stage
+Every activity belongs to a **group** (called a *presentation* in the API and the database, so slide
+decks keep working). A group runs as a **presentation**, from slides through the API with its
+leaderboard between activities, or **live**, from the admin page; only presentation groups become
+the running presentation. Activities without a group when this was introduced moved to a live
+group named "Generale". A group with activities cannot be deleted: archive it instead.
+
+**Archiving** a group or an activity (Admin; `POST /api/admin/presentations/:id/archive` or
+`/api/admin/activities/:id/archive` with `{ archived }`) hides it from lists and pickers and takes
+it off its stage; it cannot go back on one until restored from Admin → Archivio.
+Answers and points are kept. An archived Secret Santa is paused: off the home page, no sign-ups,
+and its draws, deadlines and emails wait until it is restored.
+
+Games score points, and the points of a group's activities add up to its leaderboard. Putting
+an activity of a presentation group on the main stage makes it the running presentation (other stages leave it be); it stays running when the stage
 is cleared, until another one starts or it is ended (Admin, or `POST /api/v1/stage/presentation`).
-While one runs, enable **Mostra leaderboard** in the admin stage bar to show its top 3 and each person’s place between activities. This switch starts off, persists across restarts and updates connected phones immediately; it only controls visibility, so scores and presentation results keep working while hidden.
+While one runs, enable **Mostra classifica** in the admin stage bar to show its top 3 and each person’s place between activities. This switch starts off, persists across restarts and updates connected phones immediately; it only controls visibility, so scores and presentation results keep working while hidden.
 
 Points are decided when a game is (its draw or reveal), saved, and deleted with its answers:
 up to 1000 per activity, times the answer's accuracy, losing up to half of that over the first
@@ -184,16 +196,18 @@ Plain HTTP: `Authorization: Bearer <key>` (or `?key=`, which `EventSource` needs
 | `POST /api/v1/stage` | `{ "activity": "<slug>", "status": "open" \| "closed" }`, status defaults to open |
 | `POST /api/v1/stage/open` · `/close` · `/clear` | |
 | `POST /api/v1/stage/leaderboard` | `{ "showLeaderboard": true \| false }`: show or hide rankings on audience phones; defaults to false |
-| `POST /api/v1/activities/:slug/board` | `{ "status": "open" \| "closed" \| null }`: open or close it on the home board, alongside the stage, or take it off (null). Not for Secret Santa, nor for what is on stage |
+| `GET /api/v1/stages` | Every stage, highest first: `[{ id, name, main, audience: { kind: "everyone" \| "members" \| "people", activity?, activityDeleted?, emailCount? }, status, changedAt, activity, answered }]`. The emails never leave |
+| `POST /api/v1/stages/:id` | `{ "activity": "<slug>", "status": "open" \| "closed", "from"?: "<stage id>" \| null }`: put it on that stage, taking it off any other. `main` is the main stage. With `from` (the stage you saw it on, null for none) it is refused (409) if it moved meanwhile. Through the API key only stages for everyone can be used (here, in `/open` · `/close` · `/clear` and in `POST /stage`), and an activity on a stage for a narrower audience cannot be taken from there: those stages are run by admins |
+| `POST /api/v1/stages/:id/open` · `/close` · `/clear` | Optional `{ "activity": "<slug>" }`: refused (409) if something else is on that stage now, so a stale button never acts on the wrong activity |
 | `POST /api/v1/stage/presentation` | `{ "presentation": "<slug>" \| null }`: start or end a presentation |
-| `GET /api/v1/activities` | Every activity with its config, `membersOnly`, `restricted`, `audienceActivity` (slug of the activity whose participants see it), `audienceEmailCount` (how many listed emails see it too; the emails never leave), `publicName`, `board` (`"open"`, `"closed"` or null), `countsToLeaderboard` and how many answered it |
+| `GET /api/v1/activities` | Every activity with its config, `membersOnly`, `restricted`, `audienceActivity` (slug of the activity whose participants see it), `audienceEmailCount` (how many listed emails see it too; the emails never leave; these three are a Secret Santa's), `publicName`, `stage` (`{ id, name, status }` or null), `countsToLeaderboard` and how many answered it |
 | `GET /api/v1/activities/:slug/results` | `{ id, slug, type, title, results }` |
 | `POST /api/v1/activities/:slug/reset` | Delete all answers |
 | `POST /api/v1/activities/:slug/draw` | Draw a lottery, reveal a real number or a quiz; outcome, winner and points persist |
 | `GET /api/v1/audience` | `{ connected, answered, activity }`: people with the audience page open (several tabs count once), and answers to the activity on stage (`activity` is its slug, null with nothing on stage) |
 | `GET /api/v1/presentations` | Every presentation |
 | `GET /api/v1/presentations/:slug/leaderboard` | `{ id, slug, title, leaderboard: [{ rank, name, points }] }`, best first, ties share a rank |
-| `GET /api/v1/events[?activity=<slug>]` | SSE: `stage` events, `results` for what is on stage (or for that activity), `leaderboard` for the running presentation, `audience` (as `GET /audience`) whenever people connect, leave or answer, `board` (`[{ id, slug, status }]`) whenever the home board changes |
+| `GET /api/v1/events[?activity=<slug>]` | SSE: `stage` events, `results` for what is on stage (or for that activity), `leaderboard` for the running presentation, `audience` (as `GET /audience`) whenever people connect, leave or answer, `stages` (as `GET /stages`) whenever a stage changes or answers to what is on one do |
 
 Poll results look like `{ question, totalVoters, options: [{ id, label, votes, percent }] }`. Results never include who answered.
 

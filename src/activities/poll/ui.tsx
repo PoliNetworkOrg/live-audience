@@ -8,12 +8,14 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
+import { useT } from "../../client/i18n.tsx"
 import { Icon } from "../../client/icons.tsx"
 import { Bar, Button, Field, Input, shortId, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import { type PollConfig, type PollResponse, type PollResults, poll } from "./definition.ts"
 
 function Editor({ config, onChange }: { config: PollConfig; onChange: (config: PollConfig) => void }) {
+  const t = useT()
   const setOption = (index: number, label: string) =>
     onChange({ ...config, options: config.options.map((o, i) => (i === index ? { ...o, label } : o)) })
   const move = (index: number, delta: number) => {
@@ -29,41 +31,56 @@ function Editor({ config, onChange }: { config: PollConfig; onChange: (config: P
 
   return (
     <div className="space-y-6">
-      <Field label="Question">
+      <Field
+        label={t({ it: "Domanda", en: "Question" })}
+        hint={t({
+          it: "Quella che il pubblico legge sul telefono.",
+          en: "What the audience reads on their phones.",
+        })}
+      >
         <Textarea
           value={config.question}
           onChange={(e) => onChange({ ...config, question: e.target.value })}
-          placeholder="What should we order for dinner?"
+          placeholder={t({ it: "Cosa ordiniamo per cena?", en: "What should we order for dinner?" })}
         />
       </Field>
       <div className="space-y-3">
-        <span className="label-caps block">Options</span>
+        <span className="label-caps block">{t({ it: "Risposte tra cui scegliere", en: "Options" })}</span>
         {config.options.map((option, index) => (
-          <div key={option.id} className="flex items-center gap-2">
+          <div key={option.id} className="flex items-center gap-1 sm:gap-2">
             <span className="w-6 shrink-0 text-right font-display text-sm text-slate-400 tabular-nums">
               {index + 1}
             </span>
             <Input
               value={option.label}
               onChange={(e) => setOption(index, e.target.value)}
-              placeholder={`Option ${index + 1}`}
+              placeholder={t({ it: `Risposta ${index + 1}`, en: `Option ${index + 1}` })}
+              aria-label={t({ it: `Risposta ${index + 1}`, en: `Option ${index + 1}` })}
             />
-            <Button variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} title="Move up">
+            <Button
+              variant="ghost"
+              icon
+              disabled={index === 0}
+              onClick={() => move(index, -1)}
+              title={t({ it: "Sposta su", en: "Move up" })}
+            >
               <Icon name="arrow-up" />
             </Button>
             <Button
               variant="ghost"
+              icon
               disabled={index === config.options.length - 1}
               onClick={() => move(index, 1)}
-              title="Move down"
+              title={t({ it: "Sposta giù", en: "Move down" })}
             >
               <Icon name="arrow-down" />
             </Button>
             <Button
               variant="ghost"
+              icon
               disabled={config.options.length <= 2}
               onClick={() => remove(index)}
-              title="Remove"
+              title={t({ it: "Togli", en: "Remove" })}
             >
               <Icon name="x" />
             </Button>
@@ -73,10 +90,16 @@ function Editor({ config, onChange }: { config: PollConfig; onChange: (config: P
           disabled={config.options.length >= 12}
           onClick={() => onChange({ ...config, options: [...config.options, { id: shortId(), label: "" }] })}
         >
-          <Icon name="plus" /> Add option
+          <Icon name="plus" /> {t({ it: "Aggiungi risposta", en: "Add option" })}
         </Button>
       </div>
-      <Field label="Choices per person" hint="1 for a classic poll, more to let people pick several options.">
+      <Field
+        label={t({ it: "Risposte per persona", en: "Choices per person" })}
+        hint={t({
+          it: "1 per un sondaggio classico, di più per lasciar scegliere più risposte.",
+          en: "1 for a classic poll, more to let people pick several options.",
+        })}
+      >
         <Input
           type="number"
           min={1}

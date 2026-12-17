@@ -9,6 +9,7 @@ import {
   useOneOf,
   Verdict,
 } from "../../client/audience-ui.tsx"
+import { useT } from "../../client/i18n.tsx"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
 import { defineActivityUI } from "../ui-types.ts"
 import {
@@ -26,13 +27,27 @@ function Editor({
   config: NumberLotteryConfig
   onChange: (config: NumberLotteryConfig) => void
 }) {
+  const t = useT()
   return (
     <div className="space-y-6">
-      <Field label="Prompt">
-        <Textarea value={config.prompt} onChange={(event) => onChange({ prompt: event.target.value })} />
+      <Field
+        label={t({ it: "Domanda", en: "Question" })}
+        hint={t({ it: "Ognuno sceglie un numero da 0 a 100.", en: "Everyone picks a number from 0 to 100." })}
+      >
+        <Textarea
+          value={config.prompt}
+          placeholder={t({
+            it: "Scegli un numero: vince chi si avvicina di più a quello estratto!",
+            en: "Pick a number: whoever gets closest to the one drawn wins!",
+          })}
+          onChange={(event) => onChange({ prompt: event.target.value })}
+        />
       </Field>
       <p className="text-sm text-slate-500">
-        Closest guess wins. If several people are equally close, one winner is drawn at random among them.
+        {t({
+          it: 'Il numero si estrae a sorte con "Estrai il numero", accanto ai risultati, e vince chi ci è andato più vicino. Se più persone sono alla stessa distanza, il vincitore si estrae tra loro.',
+          en: 'The number is drawn at random with "Draw the number", next to the results, and the closest guess wins. If several people are equally close, one winner is drawn among them.',
+        })}
       </p>
     </div>
   )
