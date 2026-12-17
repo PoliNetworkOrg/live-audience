@@ -245,6 +245,7 @@ function LeaderboardPanel({ presentation }: { presentation: PresentationSummary 
   const board = useApi<Leaderboard>(`/api/admin/presentations/${presentation.id}/leaderboard`)
   // Live while it is the running presentation; otherwise points only change through this page.
   const { setData } = board
+  // Live while it is the running presentation, through the event stream AdminLayout passes on.
   useEffect(() => {
     const follow = (event: Event) => {
       const data = (event as CustomEvent<Leaderboard & { id: string }>).detail

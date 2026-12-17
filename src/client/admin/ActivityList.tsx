@@ -164,7 +164,7 @@ export function ActivityRows({
           // Title and tags on top, buttons underneath on phones; side by side from `sm` up.
           <div
             key={a.id}
-            className="flex flex-col gap-3 px-4 py-4 transition hover:bg-white/50 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+            className="flex flex-col gap-3 px-4 py-4 transition first:rounded-t-[20px] last:rounded-b-[20px] hover:bg-white/50 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
           >
             <div className="min-w-0 flex-1 space-y-1.5">
               <Link

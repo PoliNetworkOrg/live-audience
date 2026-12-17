@@ -103,12 +103,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         <Backdrop calm />
         {/* Sticky only on wide screens: on a phone it would cover half of the page. */}
         <header className="relative z-20 px-4 pt-4 lg:sticky lg:top-0">
-          <div className="glass-solid mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 rounded-3xl! py-2 pr-2 pl-4 lg:flex-nowrap lg:rounded-full!">
+          <div className="glass-solid mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 rounded-3xl! py-2 pr-2 pl-4 xl:flex-nowrap xl:rounded-full!">
             <Link href="/" className="shrink-0">
               <Wordmark suffix="Live admin" />
             </Link>
-            {/* Below the logo on phones, scrolling sideways if it must; beside it on wide screens. */}
-            <nav className="-mx-1 order-last flex w-full gap-1 overflow-x-auto px-1 pb-0.5 text-sm lg:order-none lg:w-auto lg:overflow-visible lg:pb-0">
+            {/* Below the logo up to `xl`, scrolling sideways if it must; beside it on wide screens. */}
+            <nav className="-mx-1 order-last flex w-full gap-1 overflow-x-auto px-1 pb-0.5 text-sm xl:order-none xl:w-auto xl:overflow-visible xl:pb-0">
               <NavLink href="/" icon="list">
                 Activities
               </NavLink>
