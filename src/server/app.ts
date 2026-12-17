@@ -4,6 +4,7 @@ import { cors } from "hono/cors"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { activityDefinitions } from "../activities/registry.ts"
+import { isReadyTheme, type ThemeId } from "../themes.ts"
 import type { AuthVariables, SessionUser } from "./auth.ts"
 import { sse, throttleByKey } from "./sse.ts"
 import { isRestricted, type Stage, type Store, StoreError } from "./store.ts"
@@ -43,7 +44,11 @@ const presentationBody = z.object({
   title: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(80),
 })
-const themeBody = z.object({ christmas: z.boolean() })
+// `theme` picks one of the ready themes; `{ christmas }` is the older on/off switch, still accepted.
+const themeBody = z.union([
+  z.object({ theme: z.string().refine(isReadyTheme, "Unknown or unfinished theme") }),
+  z.object({ christmas: z.boolean() }),
+])
 const respondBody = z.object({ activityId: z.string(), response: z.unknown() })
 const santaAdminEdit = z.object({
   revision: z.string().regex(/^[a-f0-9]{64}$/),
@@ -274,7 +279,7 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
   app.get("/api/me", (c) => c.json({ user: c.get("user") }))
 
   // Public: the sign-in screen is themed too.
-  app.get("/api/theme", (c) => c.json({ christmas: store.getTheme() === "christmas" }))
+  app.get("/api/theme", (c) => c.json(describeTheme(store.getTheme())))
 
   // Anyone with a PoliNetwork account may play; activities marked members only take Soci alone.
   const audience = new Hono<AppEnv>()
@@ -465,7 +470,8 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     )
     .put("/theme", async (c) => {
       const body = await parseBody(c, themeBody)
-      return c.json({ christmas: store.setTheme(body.christmas ? "christmas" : "default") === "christmas" })
+      const theme = "theme" in body ? (body.theme as ThemeId) : body.christmas ? "christmas" : "default"
+      return c.json(describeTheme(store.setTheme(theme)))
     })
     .get("/api-key", (c) => c.json({ apiKey: store.getApiKey() }))
     .post("/api-key", (c) => c.json({ apiKey: store.regenerateApiKey() }))
@@ -528,4 +534,9 @@ function audienceView(store: Store, user: SessionUser) {
           : []
       }),
   }
+}
+
+/** The audience theme, plus `christmas` for pages that only know the older on/off switch. */
+function describeTheme(theme: ThemeId) {
+  return { theme, christmas: theme === "christmas" }
 }

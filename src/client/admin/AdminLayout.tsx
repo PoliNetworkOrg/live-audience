@@ -1,7 +1,8 @@
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react"
+import { createContext, type ReactNode, useContext, useState } from "react"
 import { Link, useRoute } from "wouter"
 import { api, loginUrl, logout, useEventStream, useMe } from "../api.ts"
 import { Backdrop, Wordmark } from "../brand.tsx"
+import { tr, useT } from "../i18n.tsx"
 import { Icon, type IconName } from "../icons.tsx"
 import { Button, Card, cx, Tag } from "../ui.tsx"
 
@@ -46,7 +47,15 @@ export const leaderboardEvent = "admin-leaderboard"
 
 /** Deletes every answer, draw and point of an activity once confirmed; tells whether it did. */
 export async function resetActivity(activity: { id: string; title: string }) {
-  if (!confirm(`Delete every answer and point of "${activity.title}"?`)) return false
+  if (
+    !confirm(
+      tr({
+        it: `Cancellare tutte le risposte e i punti di "${activity.title}"?`,
+        en: `Delete every answer and point of "${activity.title}"?`,
+      }),
+    )
+  )
+    return false
   await api(`/api/admin/activities/${activity.id}/reset`, { method: "POST" })
   window.dispatchEvent(new Event(activitiesResetEvent))
   return true
@@ -54,13 +63,22 @@ export async function resetActivity(activity: { id: string; title: string }) {
 
 /** The same for every activity of a presentation: a fresh start for its leaderboard. */
 export async function resetPresentation(presentation: { id: string; title: string }) {
-  if (!confirm(`Delete every answer and point of every activity in "${presentation.title}"?`)) return false
+  if (
+    !confirm(
+      tr({
+        it: `Cancellare tutte le risposte e i punti di ogni attività di "${presentation.title}"?`,
+        en: `Delete every answer and point of every activity in "${presentation.title}"?`,
+      }),
+    )
+  )
+    return false
   await api(`/api/admin/presentations/${presentation.id}/reset`, { method: "POST" })
   window.dispatchEvent(new Event(activitiesResetEvent))
   return true
 }
 
 export function AdminLayout({ children }: { children: ReactNode }) {
+  const t = useT()
   const me = useMe()
   const user = me.data?.user
   const [stage, setStage] = useState<StageInfo | null>(null)
@@ -86,12 +104,18 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         <Backdrop calm />
         <Card flush className="relative max-w-md space-y-4 p-8">
           <p className="kicker">Live admin</p>
-          <p className="font-display text-2xl font-medium tracking-tight text-slate-800">Not an admin</p>
-          <p className="text-slate-600">
-            You are signed in as <b className="font-semibold text-slate-800">{user.name}</b>, but you are not
-            an admin of this app. Ask for the admin permission in the PoliNetwork IdP.
+          <p className="font-display text-2xl font-medium tracking-tight text-slate-800">
+            {t({ it: "Non sei admin", en: "Not an admin" })}
           </p>
-          <Button onClick={() => void logout()}>Sign out</Button>
+          <p className="text-slate-600">
+            {t({ it: "Hai fatto l'accesso come", en: "You are signed in as" })}{" "}
+            <b className="font-semibold text-slate-800">{user.name}</b>
+            {t({
+              it: ", ma non sei admin di questa app. Chiedi il permesso di admin nell'IdP di PoliNetwork.",
+              en: ", but you are not an admin of this app. Ask for the admin permission in the PoliNetwork IdP.",
+            })}
+          </p>
+          <Button onClick={() => void logout()}>{t({ it: "Esci", en: "Sign out" })}</Button>
         </Card>
       </div>
     )
@@ -110,13 +134,16 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             {/* Below the logo up to `xl`, scrolling sideways if it must; beside it on wide screens. */}
             <nav className="-mx-1 order-last flex w-full gap-1 overflow-x-auto px-1 pb-0.5 text-sm xl:order-none xl:w-auto xl:overflow-visible xl:pb-0">
               <NavLink href="/" icon="list">
-                Activities
+                {t({ it: "Attività", en: "Activities" })}
               </NavLink>
               <NavLink href="/presentations" icon="layers">
-                Presentations
+                {t({ it: "Presentazioni", en: "Presentations" })}
               </NavLink>
               <NavLink href="/api" icon="key">
                 API
+              </NavLink>
+              <NavLink href="/settings" icon="settings">
+                {t({ it: "Impostazioni", en: "Settings" })}
               </NavLink>
               <a
                 href="/"
@@ -124,11 +151,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 rel="noreferrer"
                 className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 whitespace-nowrap text-slate-600 transition hover:bg-white hover:text-pn"
               >
-                Audience page <Icon name="external-link" className="size-3.5" />
+                {t({ it: "Pagina del pubblico", en: "Audience page" })}{" "}
+                <Icon name="external-link" className="size-3.5" />
               </a>
             </nav>
             <div className="ml-auto flex shrink-0 items-center gap-1 text-sm text-slate-600">
-              <ChristmasSwitch />
               <span className="hidden max-w-40 truncate px-2 2xl:inline" title={user.name}>
                 {user.name}
               </span>
@@ -136,10 +163,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 variant="ghost"
                 className="px-2.5 sm:px-4"
                 onClick={() => void logout()}
-                title={`Sign out (${user.name})`}
-                aria-label="Sign out"
+                title={`${t({ it: "Esci", en: "Sign out" })} (${user.name})`}
+                aria-label={t({ it: "Esci", en: "Sign out" })}
               >
-                <Icon name="log-out" /> <span className="hidden sm:inline">Sign out</span>
+                <Icon name="log-out" />{" "}
+                <span className="hidden sm:inline">{t({ it: "Esci", en: "Sign out" })}</span>
               </Button>
             </div>
           </div>
@@ -181,81 +209,6 @@ export function PageHeader({
       </div>
       {children && <div className="flex flex-wrap items-center gap-2.5">{children}</div>}
     </div>
-  )
-}
-
-/**
- * Switches the audience page (and its sign-in screen) to the Christmas scene for everyone. Saved
- * as soon as it is flipped; open phones pick it up within a minute.
- */
-function ChristmasSwitch() {
-  const [on, setOn] = useState<boolean | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: loadAttempt retries the initial request
-  useEffect(() => {
-    let cancelled = false
-    setError(null)
-    api<{ christmas: boolean }>("/api/theme")
-      .then(({ christmas }) => !cancelled && setOn(christmas))
-      .catch(() => !cancelled && setError("Could not load"))
-    return () => {
-      cancelled = true
-    }
-  }, [loadAttempt])
-
-  const toggle = async () => {
-    if (on === null || saving) return
-    const next = !on
-    setOn(next)
-    setSaving(true)
-    setError(null)
-    try {
-      setOn(
-        (await api<{ christmas: boolean }>("/api/admin/theme", { method: "PUT", body: { christmas: next } }))
-          .christmas,
-      )
-    } catch (e) {
-      setOn(!next)
-      setError(e instanceof Error ? e.message : "Not saved")
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const status = saving ? "Saving…" : error ? "Not saved" : null
-  return (
-    <span className="flex items-center gap-2">
-      {status && (
-        <span
-          role={error ? "alert" : "status"}
-          title={error ?? undefined}
-          className={cx("text-xs", error ? "font-medium text-rose-600" : "text-slate-500")}
-        >
-          {status}
-        </span>
-      )}
-      {on === null && error && (
-        <button
-          type="button"
-          onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-          className="text-xs underline"
-        >
-          Retry
-        </button>
-      )}
-      <SwitchButton
-        checked={on ?? false}
-        busy={saving}
-        disabled={on === null || saving}
-        onClick={() => void toggle()}
-        title="Shows the snowy Christmas scene on the audience page and its sign-in screen"
-      >
-        <span className="sm:hidden">Natale</span>
-        <span className="hidden sm:inline">Modalità Natale</span>
-      </SwitchButton>
-    </span>
   )
 }
 
@@ -326,6 +279,7 @@ function NavLink({ href, icon, children }: { href: string; icon: IconName; child
 }
 
 function StageBar({ stage, counts }: { stage: StageInfo | null; counts: AudienceCounts | null }) {
+  const t = useT()
   const [savingLeaderboard, setSavingLeaderboard] = useState(false)
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null)
   const toggleLeaderboard = async () => {
@@ -337,7 +291,9 @@ function StageBar({ stage, counts }: { stage: StageInfo | null; counts: Audience
         body: { showLeaderboard: !stage.showLeaderboard },
       })
     } catch (error) {
-      setLeaderboardError(error instanceof Error ? error.message : "Could not save")
+      setLeaderboardError(
+        error instanceof Error ? error.message : t({ it: "Non salvato", en: "Could not save" }),
+      )
     } finally {
       setSavingLeaderboard(false)
     }
@@ -359,7 +315,7 @@ function StageBar({ stage, counts }: { stage: StageInfo | null; counts: Audience
                 : "bg-slate-300",
             )}
           />
-          <span className="label-caps shrink-0">On stage</span>
+          <span className="label-caps shrink-0">{t({ it: "Sul palco", en: "On stage" })}</span>
           {stage.activity ? (
             <Link
               href={`/activities/${stage.activity.id}`}
@@ -369,26 +325,43 @@ function StageBar({ stage, counts }: { stage: StageInfo | null; counts: Audience
               {stage.activity.title}
             </Link>
           ) : (
-            <span className="truncate text-slate-500">nothing: the audience sees the idle screen</span>
+            <span className="truncate text-slate-500">
+              {t({
+                it: "niente: il pubblico vede la schermata d'attesa",
+                en: "nothing: the audience sees the idle screen",
+              })}
+            </span>
           )}
-          {stage.activity && <Tag tone={open ? "live" : "warn"}>{open ? "open" : "closed"}</Tag>}
+          {stage.activity && (
+            <Tag tone={open ? "live" : "warn"}>
+              {open ? t({ it: "aperto", en: "open" }) : t({ it: "chiuso", en: "closed" })}
+            </Tag>
+          )}
         </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-slate-600 tabular-nums">
           {stage.activity && counts && (
-            <span title="Answers to what is on stage">{counts.answered} answered</span>
+            <span title={t({ it: "Risposte a ciò che è sul palco", en: "Answers to what is on stage" })}>
+              {counts.answered} {t({ it: "risposte", en: "answered" })}
+            </span>
           )}
           {counts && (
             <span
               className="flex items-center gap-1.5 [&>svg]:size-4"
-              title="People with the audience page open"
+              title={t({
+                it: "Persone con la pagina del pubblico aperta",
+                en: "People with the audience page open",
+              })}
             >
-              <Icon name="users" /> {counts.connected} connected
+              <Icon name="users" /> {counts.connected} {t({ it: "connessi", en: "connected" })}
             </span>
           )}
           {stage.presentation && (
             <Link
               href={`/presentations/${stage.presentation.id}`}
-              title="Running presentation: the audience sees its leaderboard between activities"
+              title={t({
+                it: "Presentazione in corso: tra un'attività e l'altra il pubblico vede la sua classifica",
+                en: "Running presentation: the audience sees its leaderboard between activities",
+              })}
               className="min-w-0"
             >
               <Tag tone="blue" className="max-w-56 hover:bg-sky-800">
@@ -405,9 +378,12 @@ function StageBar({ stage, counts }: { stage: StageInfo | null; counts: Audience
           busy={savingLeaderboard}
           disabled={savingLeaderboard}
           onClick={() => void toggleLeaderboard()}
-          title="Mostra o nasconde la classifica al pubblico. I punti continuano a essere calcolati."
+          title={t({
+            it: "Mostra o nasconde la classifica al pubblico. I punti continuano a essere calcolati.",
+            en: "Shows or hides the leaderboard to the audience. Points are still counted.",
+          })}
         >
-          Mostra leaderboard
+          {t({ it: "Mostra classifica", en: "Show leaderboard" })}
         </SwitchButton>
         {leaderboardError && (
           <span role="alert" className="text-xs text-rose-600">
@@ -418,24 +394,27 @@ function StageBar({ stage, counts }: { stage: StageInfo | null; counts: Audience
           <>
             {open ? (
               <Button onClick={() => void controlStage("close")}>
-                <Icon name="lock" /> Close answers
+                <Icon name="lock" /> {t({ it: "Chiudi risposte", en: "Close answers" })}
               </Button>
             ) : (
               <Button variant="success" onClick={() => void controlStage("open")}>
-                <Icon name="play" /> Open answers
+                <Icon name="play" /> {t({ it: "Apri risposte", en: "Open answers" })}
               </Button>
             )}
             <Button
               variant="ghost"
               className="px-2.5"
-              title="Delete its answers and points"
-              aria-label="Reset the answers of what is on stage"
+              title={t({ it: "Cancella risposte e punti", en: "Delete its answers and points" })}
+              aria-label={t({
+                it: "Azzera le risposte di ciò che è sul palco",
+                en: "Reset the answers of what is on stage",
+              })}
               onClick={() => stage.activity && void resetActivity(stage.activity)}
             >
               <Icon name="rotate-ccw" />
             </Button>
             <Button variant="ghost" onClick={() => void controlStage("clear")}>
-              Clear stage
+              {t({ it: "Svuota palco", en: "Clear stage" })}
             </Button>
           </>
         )}

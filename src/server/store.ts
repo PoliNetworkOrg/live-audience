@@ -37,6 +37,7 @@ import {
   withdrawFromCycle,
 } from "../activities/secret-santa/definition.ts"
 import type { StoredResponse } from "../activities/types.ts"
+import { isReadyTheme, type ThemeId } from "../themes.ts"
 import type { Database } from "./db.ts"
 
 /** An unreleased draft should never start in the final grace period. */
@@ -100,7 +101,7 @@ export interface AudienceLeaderboard {
 export type StageStatus = "open" | "closed"
 
 /** The audience page's look, a global setting. */
-export type Theme = "default" | "christmas"
+export type Theme = ThemeId
 
 /** The single global "what is happening right now". Only one presentation exists at a time. */
 export interface Stage {
@@ -2278,9 +2279,10 @@ export class Store {
 
   // ---- theme -----------------------------------------------------------------------------
 
-  /** The look of the audience page, switched by the admins: "default" or "christmas". */
+  /** The look of the audience page, chosen by the admins (see `src/themes.ts`). */
   getTheme(): Theme {
-    return this.getSetting<Theme>("theme") === "christmas" ? "christmas" : "default"
+    const theme = this.getSetting<string>("theme")
+    return isReadyTheme(theme) ? theme : "default"
   }
 
   setTheme(theme: Theme): Theme {

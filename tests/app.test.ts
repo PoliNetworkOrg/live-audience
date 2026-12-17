@@ -215,9 +215,9 @@ describe("the audience theme", () => {
   const put = (body: unknown, as?: string) => call("/api/admin/theme", { as, method: "PUT", body })
 
   it("is off by default and public to read, signed in or not", async () => {
-    expect(await read()).toEqual({ christmas: false })
-    expect(await read("guest")).toEqual({ christmas: false })
-    expect(await read("admin")).toEqual({ christmas: false })
+    expect(await read()).toEqual({ theme: "default", christmas: false })
+    expect(await read("guest")).toEqual({ theme: "default", christmas: false })
+    expect(await read("admin")).toEqual({ theme: "default", christmas: false })
   })
 
   it("can only be changed by admins, with a valid body", async () => {
@@ -226,22 +226,39 @@ describe("the audience theme", () => {
     expect((await put({ christmas: true }, "guest")).status).toBe(403)
     expect((await put({ christmas: "yes" }, "admin")).status).toBe(400)
     expect((await put({}, "admin")).status).toBe(400)
-    expect(await read()).toEqual({ christmas: false })
+    expect(await read()).toEqual({ theme: "default", christmas: false })
   })
 
   it("is switched by an admin, seen by everyone and persisted", async () => {
     const on = await put({ christmas: true }, "admin")
     expect(on.status).toBe(200)
-    expect(await on.json()).toEqual({ christmas: true })
-    expect(await read()).toEqual({ christmas: true })
-    expect(await read("socio")).toEqual({ christmas: true })
+    expect(await on.json()).toEqual({ theme: "christmas", christmas: true })
+    expect(await read()).toEqual({ theme: "christmas", christmas: true })
+    expect(await read("socio")).toEqual({ theme: "christmas", christmas: true })
 
     // Survives a restart: a new store and app over the same database read it back.
     app = createApp({ store: new Store(storeDb), session })
-    expect(await read()).toEqual({ christmas: true })
+    expect(await read()).toEqual({ theme: "christmas", christmas: true })
 
-    expect(await (await put({ christmas: false }, "admin")).json()).toEqual({ christmas: false })
-    expect(await read()).toEqual({ christmas: false })
+    expect(await (await put({ christmas: false }, "admin")).json()).toEqual({
+      theme: "default",
+      christmas: false,
+    })
+    expect(await read()).toEqual({ theme: "default", christmas: false })
+  })
+
+  it("takes a theme by name, only among the ready ones", async () => {
+    const set = await put({ theme: "christmas" }, "admin")
+    expect(set.status).toBe(200)
+    expect(await set.json()).toEqual({ theme: "christmas", christmas: true })
+    // Listed in Settings as coming soon, but the audience page cannot draw it yet.
+    expect((await put({ theme: "halloween" }, "admin")).status).toBe(400)
+    expect((await put({ theme: "nope" }, "admin")).status).toBe(400)
+    expect(await read()).toEqual({ theme: "christmas", christmas: true })
+    expect(await (await put({ theme: "default" }, "admin")).json()).toEqual({
+      theme: "default",
+      christmas: false,
+    })
   })
 })
 
