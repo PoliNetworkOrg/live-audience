@@ -63,33 +63,60 @@ type LiveCloudResults = { totalRespondents: number; words: CloudWord[] }
  * Everyone's words, as on the big screen: each new word bubbles in, and bubbles again whenever
  * someone else writes it too. This person's own words are filled in blue.
  */
+/** Colours of the plain cloud, picked per word so a word keeps its colour as the cloud grows. */
+const INKS = ["text-pn", "text-sky-600", "text-blue-500", "text-sky-800", "text-indigo-500", "text-cyan-600"]
+
+function hash(text: string) {
+  let value = 0
+  for (const char of text) value = (value * 31 + (char.codePointAt(0) ?? 0)) >>> 0
+  return value
+}
+
+/** Most repeated first in, most repeated in the middle: the words alternate sides as they go. */
+function centred<T>(items: T[]): T[] {
+  const out: T[] = []
+  for (const [index, item] of items.entries()) {
+    if (index % 2) out.push(item)
+    else out.unshift(item)
+  }
+  return out
+}
+
+/**
+ * Everyone's words, as on the big screen, the most repeated ones largest and in the middle. Each
+ * word floats gently and pops in again whenever someone else writes it too; this person's own
+ * ones are highlighted. At Christmas they hang like baubles instead, under falling snow.
+ */
 function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>; big: boolean }) {
   const max = words.reduce((value, word) => Math.max(value, word.count), 1)
   const look = useLook()
   const christmas = look.style === "christmas"
+  const empty = christmas
+    ? "Le parole compariranno qui, come palline sull'albero."
+    : "Le parole compariranno qui, man mano che arrivano."
   return (
     <section
       aria-label="Le parole di tutti"
       className={cx(
-        "relative flex flex-wrap content-center items-center justify-center overflow-hidden p-3",
-        // At Christmas the words hang like baubles, with room for their caps, under falling snow.
+        "relative flex flex-wrap content-center items-center justify-center overflow-hidden",
         christmas
-          ? "gap-x-1.5 gap-y-2.5 rounded-[24px] border-[1.5px] border-white bg-white/85"
-          : "glass gap-1.5",
+          ? "gap-x-1.5 gap-y-2.5 rounded-[24px] border-[1.5px] border-white bg-white/85 p-3"
+          : "gap-x-3 gap-y-1 px-2 py-3",
         big ? "min-h-40 tall:min-h-52" : "h-28 tall:h-36",
       )}
     >
-      {christmas && <Snowfall fixed={false} fullPage={false} />}
-      {words.length === 0 ? (
-        <p className="relative text-sm text-slate-500">
-          {christmas
-            ? "Le parole compariranno qui, come palline sull'albero."
-            : "Le parole compariranno qui, una bolla alla volta."}
-        </p>
+      {christmas ? (
+        <Snowfall fixed={false} fullPage={false} />
       ) : (
+        // A soft white cloud behind the words, no box.
+        <span aria-hidden className="absolute inset-x-2 inset-y-1 rounded-[50%] bg-white/70 blur-2xl" />
+      )}
+      {words.length === 0 ? (
+        <p className="relative text-sm text-slate-500">{empty}</p>
+      ) : christmas ? (
         words.map(({ text, count }, index) => (
           <span
-            // A new count remounts the bubble, so it pops again.
+            // A new count remounts the bauble, so it pops again.
             key={`${text}:${count}`}
             title={count === 1 ? "1 persona" : `${count} persone`}
             style={{
@@ -104,6 +131,35 @@ function LiveCloud({ words, mine, big }: { words: CloudWord[]; mine: Set<string>
             {text}
           </span>
         ))
+      ) : (
+        centred(words).map(({ text, count }) => {
+          const ratio = Math.sqrt(count / max)
+          const seed = hash(text)
+          return (
+            <span
+              key={text}
+              title={count === 1 ? "1 persona" : `${count} persone`}
+              className="animate-word-float relative max-w-full"
+              style={{ animationDuration: `${4 + (seed % 30) / 10}s`, animationDelay: `-${seed % 4000}ms` }}
+            >
+              <span
+                // A new count remounts the word, so it pops in again.
+                key={count}
+                style={{ fontSize: `${(big ? 14 : 12) + (big ? 30 : 20) * ratio}px` }}
+                className={cx(
+                  "animate-word-in inline-block font-display leading-none tracking-tight break-words",
+                  ratio > 0.7 ? "font-semibold" : "font-medium",
+                  ratio < 0.45 && !mine.has(text) && "opacity-75",
+                  INKS[seed % INKS.length],
+                  // A highlighter stroke under this person's own words.
+                  mine.has(text) && "bg-[linear-gradient(transparent_58%,rgb(255_185_0/0.55)_58%)] px-0.5",
+                )}
+              >
+                {text}
+              </span>
+            </span>
+          )
+        })
       )}
     </section>
   )
@@ -158,6 +214,7 @@ function Audience({
   const [text, setText] = useState(response?.words.join("\n") ?? "")
   const [saving, setSaving] = useState(false)
   const [sent, setSent] = useState<{ id: number; words: string[] } | null>(null)
+  const christmas = useLook().style === "christmas"
   useEffect(() => setText(response?.words.join("\n") ?? ""), [response])
   // The bubbles pop after a while: drop them, so a later send rises afresh.
   useEffect(() => {
@@ -224,7 +281,11 @@ function Audience({
             {!live ? (
               "Riesci a trovarle sullo schermo?"
             ) : response.words.every((word) => shownWords.has(normalizeWord(word))) ? (
-              "Sono quelle in blu."
+              christmas ? (
+                "Sono le palline dorate."
+              ) : (
+                "Sono quelle evidenziate in giallo."
+              )
             ) : (
               // The phone shows only the most repeated words: theirs may not be among them.
               <>
