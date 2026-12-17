@@ -6,7 +6,7 @@ import { CountsToLeaderboard, Leaderboard, type LeaderboardView, useReducedMotio
 import { Backdrop } from "../brand.tsx"
 import { type Text, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
-import { AudienceTheme, lookOf } from "../themes/index.ts"
+import { AudienceTheme, hasLook, lookOf } from "../themes/index.ts"
 import { Button, cx, Select } from "../ui.tsx"
 import { PageHeader } from "./AdminLayout.tsx"
 
@@ -48,11 +48,24 @@ export function PreviewPage() {
               key={option.id}
               variant={option.id === theme ? "primary" : "secondary"}
               aria-pressed={option.id === theme}
-              disabled={!option.ready}
-              title={option.ready ? undefined : t({ it: "In arrivo", en: "Coming soon" })}
+              // Drafts can be previewed before they can be picked in Settings.
+              disabled={!hasLook(option.id)}
+              title={
+                !hasLook(option.id)
+                  ? t({ it: "In arrivo", en: "Coming soon" })
+                  : option.ready
+                    ? undefined
+                    : t({
+                        it: "Bozza: non ancora sceglibile in Impostazioni",
+                        en: "Draft: not yet pickable in Settings",
+                      })
+              }
               onClick={() => setTheme(option.id)}
             >
               {option.label[lang]}
+              {hasLook(option.id) && !option.ready && (
+                <span className="text-xs opacity-70">({t({ it: "bozza", en: "draft" })})</span>
+              )}
             </Button>
           ))}
         </fieldset>

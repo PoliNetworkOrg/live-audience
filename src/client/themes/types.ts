@@ -12,6 +12,8 @@ export interface Look {
   Scene: ComponentType | null
   /** The scene draws a strip above the header on tall screens (a garland…): the header makes room. */
   strip: boolean
+  /** The scene is dark (a night sky…): the header gets a light pill to stay readable. */
+  night: boolean
   /** Activities sit on white cards over the scene: themes whose scene is busy or dark. */
   cards: boolean
   /** The theme's little symbol, an SVG path in a 0 0 20 20 box: on pointers, sparkles, emblems… */

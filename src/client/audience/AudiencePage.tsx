@@ -82,9 +82,19 @@ export function AudiencePage() {
               : "tall:pt-[max(1.25rem,env(safe-area-inset-top))]",
           )}
         >
-          {/* On the narrowest phones "Live" makes room for the menu. */}
-          <Wordmark suffix="Live" className="shrink-0 max-[22.5rem]:[&>.kicker]:hidden" />
-          {user && <UserMenu user={user} />}
+          {/* On the narrowest phones "Live" makes room for the menu. Over a dark scene, on a light pill. */}
+          <Wordmark
+            suffix="Live"
+            className={cx(
+              "shrink-0 max-[22.5rem]:[&>.kicker]:hidden",
+              look.night && "rounded-full bg-white/90 py-1.5 pr-4 pl-2 shadow-sm",
+            )}
+          />
+          {user && (
+            <div className={cx("min-w-0", look.night && "rounded-full bg-white/90 px-1 py-0.5 shadow-sm")}>
+              <UserMenu user={user} />
+            </div>
+          )}
         </header>
         <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {/* Signed-in content has separate cards; sign-in keeps its own frosted backdrop. */}

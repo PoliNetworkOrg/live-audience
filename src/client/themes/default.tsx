@@ -24,6 +24,7 @@ export const defaultLook: Look = {
   id: "default",
   Scene: null,
   strip: false,
+  night: false,
   cards: false,
   motif: SPARKLE_PATH,
   colors: {

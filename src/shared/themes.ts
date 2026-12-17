@@ -9,6 +9,7 @@ export const THEMES = [
   { id: "default", label: { it: "Nessuno", en: "None" }, ready: true },
   { id: "christmas", label: { it: "Natale", en: "Christmas" }, ready: true },
   { id: "new-year", label: { it: "Capodanno", en: "New Year's Eve" }, ready: false },
+  { id: "winter", label: { it: "Inverno", en: "Winter" }, ready: false },
   { id: "epiphany", label: { it: "Befana", en: "Epiphany" }, ready: false },
   { id: "carnival", label: { it: "Carnevale", en: "Carnival" }, ready: false },
   { id: "valentine", label: { it: "San Valentino", en: "Valentine's Day" }, ready: false },
