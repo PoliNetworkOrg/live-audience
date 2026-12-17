@@ -111,6 +111,11 @@ const paths = {
       <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
     </>
   ),
+  archive: <path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8m19-5H2v5h20zM10 12h4" />,
+  "archive-restore": (
+    <path d="M2 3h20v5H2zm2 5v11a2 2 0 0 0 2 2h2m12-13v11a2 2 0 0 1-2 2h-2M9 15l3-3 3 3m-3-3v9" />
+  ),
+  presentation: <path d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3m4 18 5-5 5 5" />,
   square: <rect x="4" y="4" width="16" height="16" rx="2" />,
 } satisfies Record<string, ReactNode>
 

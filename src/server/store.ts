@@ -72,15 +72,27 @@ export interface Activity {
   board: { status: StageStatus; since: number } | null
   /** Whether its points add up to the presentation's leaderboard. */
   countsToLeaderboard: boolean
+  /** When it was archived: off every list and picker, never on stage. Null: in use. */
+  archivedAt: number | null
   createdAt: number
   updatedAt: number
 }
 
-/** A group of activities shown together, with one leaderboard. */
+/**
+ * How a group runs: "presentation", from slides through the API, with its leaderboard between
+ * activities; "live", from the admin page, straight to the phones.
+ */
+export type GroupMode = "presentation" | "live"
+export const GROUP_MODES: readonly GroupMode[] = ["presentation", "live"]
+
+/** A group of activities (a "presentation" in the API), with one leaderboard. */
 export interface Presentation {
   id: string
   slug: string
   title: string
+  mode: GroupMode
+  /** Archived with all its activities; null: in use. */
+  archivedAt: number | null
   createdAt: number
 }
 
@@ -262,6 +274,7 @@ interface ActivityRow {
   board_status: StageStatus | null
   board_since: number | null
   counts_to_leaderboard: number
+  archived_at: number | null
   created_at: number
   updated_at: number
 }
@@ -388,6 +401,7 @@ export class Store {
       board: null,
       countsToLeaderboard: input.countsToLeaderboard ?? true,
       ...offStageFields(input.type),
+      archivedAt: null,
       createdAt: now,
       updatedAt: now,
     }
@@ -521,6 +535,44 @@ export class Store {
     return updated
   }
 
+  /**
+   * Whether the activity is archived, by itself or with its group: it stays off lists and pickers,
+   * and cannot go on stage or on the home board until restored.
+   */
+  isArchived(activity: Activity): boolean {
+    if (activity.archivedAt !== null) return true
+    const group = activity.presentationId ? this.getPresentation(activity.presentationId) : undefined
+    return Boolean(group?.archivedAt)
+  }
+
+  private assertNotArchived(activity: Activity) {
+    if (this.isArchived(activity))
+      throw new StoreError(409, `"${activity.title}" is archived: restore it before using it`)
+  }
+
+  /** Archives an activity (or restores it with false). Archiving takes it off stage and the board. */
+  setActivityArchived(idOrSlug: string, archived: boolean): Activity {
+    const activity = this.requireActivity(idOrSlug)
+    if (archived) this.takeOffStageAndBoard([activity.id])
+    const archivedAt = archived ? (activity.archivedAt ?? Date.now()) : null
+    this.db.prepare("UPDATE activities SET archived_at = ? WHERE id = ?").run(archivedAt, activity.id)
+    return this.requireActivity(activity.id)
+  }
+
+  /** Clears the stage if it shows one of `ids`, and takes them off the home board. */
+  private takeOffStageAndBoard(ids: string[]) {
+    const stage = this.getStage()
+    if (stage.activityId && ids.includes(stage.activityId)) this.clearStage()
+    let boardChanged = false
+    for (const id of ids) {
+      if (this.getActivity(id)?.board) {
+        this.writeBoard(id, null)
+        boardChanged = true
+      }
+    }
+    if (boardChanged) this.events.emit("board")
+  }
+
   deleteActivity(id: string): void {
     const activity = this.requireActivity(id)
     // What is reserved to its participants is now hidden from them: phones must hear about it.
@@ -564,16 +616,26 @@ export class Store {
     return presentation
   }
 
-  createPresentation(input: { title: string; slug: string }): Presentation {
+  createPresentation(input: { title: string; slug: string; mode?: GroupMode }): Presentation {
     this.assertPresentationSlugFree(input.slug)
-    const presentation: Presentation = { id: randomUUID(), ...input, createdAt: Date.now() }
+    const presentation: Presentation = {
+      id: randomUUID(),
+      title: input.title,
+      slug: input.slug,
+      mode: input.mode ?? "presentation",
+      archivedAt: null,
+      createdAt: Date.now(),
+    }
     this.db
-      .prepare("INSERT INTO presentations (id, slug, title, created_at) VALUES (?, ?, ?, ?)")
-      .run(presentation.id, presentation.slug, presentation.title, presentation.createdAt)
+      .prepare("INSERT INTO presentations (id, slug, title, mode, created_at) VALUES (?, ?, ?, ?, ?)")
+      .run(presentation.id, presentation.slug, presentation.title, presentation.mode, presentation.createdAt)
     return presentation
   }
 
-  updatePresentation(idOrSlug: string, patch: { title?: string; slug?: string }): Presentation {
+  updatePresentation(
+    idOrSlug: string,
+    patch: { title?: string; slug?: string; mode?: GroupMode },
+  ): Presentation {
     const presentation = this.requirePresentation(idOrSlug)
     if (patch.slug !== undefined && patch.slug !== presentation.slug)
       this.assertPresentationSlugFree(patch.slug)
@@ -581,26 +643,60 @@ export class Store {
       ...presentation,
       title: patch.title ?? presentation.title,
       slug: patch.slug ?? presentation.slug,
+      mode: patch.mode ?? presentation.mode,
     }
     this.db
-      .prepare("UPDATE presentations SET title = ?, slug = ? WHERE id = ?")
-      .run(updated.title, updated.slug, updated.id)
-    if (this.getStage().presentationId === updated.id) this.events.emit("stage", this.getStage())
+      .prepare("UPDATE presentations SET title = ?, slug = ?, mode = ? WHERE id = ?")
+      .run(updated.title, updated.slug, updated.mode, updated.id)
+    // A live group is never the running presentation: its leaderboard is not shown between activities.
+    if (this.getStage().presentationId === updated.id) {
+      if (updated.mode === "live") this.setStagePresentation(null)
+      else this.events.emit("stage", this.getStage())
+    }
     this.events.emit("leaderboard", updated.id)
     return updated
   }
 
-  /** Deletes the presentation and its points; its activities stay, ungrouped. */
+  /**
+   * Deletes an empty group and its points. Every activity belongs to a group, so one that still
+   * has activities is refused: move or delete them first, or archive the group instead.
+   */
   deletePresentation(idOrSlug: string): void {
     const presentation = this.requirePresentation(idOrSlug)
+    const count = this.groupActivityIds(presentation.id).length
+    if (count > 0)
+      throw new StoreError(
+        409,
+        `"${presentation.title}" still has ${count} ${count === 1 ? "activity" : "activities"}: move or delete them, or archive the group`,
+      )
     this.db.prepare("DELETE FROM presentations WHERE id = ?").run(presentation.id)
     if (this.getStage().presentationId === presentation.id) this.setStagePresentation(null)
   }
 
+  /** Ids of the group's activities, archived ones included. */
+  private groupActivityIds(presentationId: string): string[] {
+    const rows = this.db.prepare("SELECT id FROM activities WHERE presentation_id = ?").all(presentationId)
+    return (rows as { id: string }[]).map((row) => row.id)
+  }
+
   /**
-   * Deletes every answer, draw and point of the presentation's activities: a fresh start. A Secret
-   * Santa is never part of one (see `offStageFields`), but one grouped before that rule stays
-   * untouched: its letters and draw are not a game round.
+   * Archives a group with all its activities (or restores it with false): they leave lists, the
+   * stage and the home board, and an archived group stops being the running presentation.
+   */
+  setPresentationArchived(idOrSlug: string, archived: boolean): Presentation {
+    const presentation = this.requirePresentation(idOrSlug)
+    if (archived) {
+      this.takeOffStageAndBoard(this.groupActivityIds(presentation.id))
+      if (this.getStage().presentationId === presentation.id) this.setStagePresentation(null)
+    }
+    const archivedAt = archived ? (presentation.archivedAt ?? Date.now()) : null
+    this.db.prepare("UPDATE presentations SET archived_at = ? WHERE id = ?").run(archivedAt, presentation.id)
+    return this.requirePresentation(presentation.id)
+  }
+
+  /**
+   * Deletes every answer, draw and point of the group's activities: a fresh start. A Secret Santa
+   * in it stays untouched: its letters and draw are not a game round.
    */
   resetPresentation(idOrSlug: string): void {
     const presentation = this.requirePresentation(idOrSlug)
@@ -2072,6 +2168,9 @@ export class Store {
    */
   setStage(idOrSlug: string, status: StageStatus): Stage {
     const activity = this.requireActivity(idOrSlug)
+    this.assertNotArchived(activity)
+    // Only presentation groups become the running presentation; live ones leave it as it is.
+    const group = activity.presentationId ? this.getPresentation(activity.presentationId) : undefined
     if (status === "open") {
       this.assertCanOpen(activity)
       this.markOpened(activity.id)
@@ -2083,7 +2182,7 @@ export class Store {
       activityId: activity.id,
       status,
       changedAt: Date.now(),
-      presentationId: activity.presentationId ?? this.getStage().presentationId,
+      presentationId: group?.mode === "presentation" ? group.id : this.getStage().presentationId,
     })
     if (activity.board) this.events.emit("board")
     return stage
@@ -2091,7 +2190,12 @@ export class Store {
 
   /** Starts (or with null, ends) a presentation: the audience sees its leaderboard between activities. */
   setStagePresentation(idOrSlug: string | null): Stage {
-    const presentationId = idOrSlug ? this.requirePresentation(idOrSlug).id : null
+    const group = idOrSlug ? this.requirePresentation(idOrSlug) : null
+    if (group?.archivedAt)
+      throw new StoreError(409, `"${group.title}" is archived: restore it before starting it`)
+    if (group?.mode === "live")
+      throw new StoreError(409, `"${group.title}" runs live from the admin page, not as a presentation`)
+    const presentationId = group?.id ?? null
     return this.writeStage({ ...this.getStage(), presentationId, changedAt: Date.now() })
   }
 
@@ -2149,6 +2253,7 @@ export class Store {
   setBoard(idOrSlug: string, status: StageStatus | null): Activity {
     const activity = this.requireActivity(idOrSlug)
     if (status !== null) {
+      this.assertNotArchived(activity)
       if (activity.type === secretSanta.type)
         throw new StoreError(409, "Secret Santa already has its own card on the home page")
       if (this.getStage().activityId === activity.id)
@@ -2344,8 +2449,9 @@ function normalizeEmails(emails: string[]): string[] {
   return [...new Set(emails.map(normalizeEmail).filter(Boolean))]
 }
 
-function offStageFields(type: string): Partial<Pick<Activity, "presentationId" | "countsToLeaderboard">> {
-  return type === secretSanta.type ? { presentationId: null, countsToLeaderboard: false } : {}
+/** A Secret Santa never scores: it may sit in a group, but stays off its leaderboard. */
+function offStageFields(type: string): Partial<Pick<Activity, "countsToLeaderboard">> {
+  return type === secretSanta.type ? { countsToLeaderboard: false } : {}
 }
 
 function publicDraw(draw: AnySavedDraw | undefined): object | null {
@@ -2358,11 +2464,20 @@ interface PresentationRow {
   id: string
   slug: string
   title: string
+  mode: string
+  archived_at: number | null
   created_at: number
 }
 
 function toPresentation(row: PresentationRow): Presentation {
-  return { id: row.id, slug: row.slug, title: row.title, createdAt: row.created_at }
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    mode: row.mode === "live" ? "live" : "presentation",
+    archivedAt: row.archived_at,
+    createdAt: row.created_at,
+  }
 }
 
 function toActivity(row: ActivityRow): Activity {
@@ -2382,6 +2497,7 @@ function toActivity(row: ActivityRow): Activity {
         ? null
         : { status: row.board_status, since: row.board_since ?? row.updated_at },
     countsToLeaderboard: row.counts_to_leaderboard === 1,
+    archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }

@@ -289,7 +289,7 @@ describe("secret santa", () => {
     expect(() => store.updateActivity(activity.id, { audienceActivityId: "nope" })).toThrow("No activity")
   })
 
-  it("never belongs to a presentation, so a presentation reset leaves it alone", () => {
+  it("may sit in a group but never scores, and a group reset leaves it alone", () => {
     const db = openDatabase(":memory:")
     const store = new Store(db)
     const presentation = store.createPresentation({ title: "Assemblea", slug: "assemblea" })
@@ -299,28 +299,28 @@ describe("secret santa", () => {
       slug: "santa",
       presentationId: presentation.id,
     })
-    expect(santa).toMatchObject({ presentationId: null, countsToLeaderboard: false })
+    expect(santa).toMatchObject({ presentationId: presentation.id, countsToLeaderboard: false })
     expect(
       store.updateActivity(santa.id, {
         config: { ...(santa.config as object), visible: true },
-        presentationId: presentation.id,
         countsToLeaderboard: true,
       }),
-    ).toMatchObject({ presentationId: null, countsToLeaderboard: false })
-    // A poll switched to Secret Santa leaves its presentation too.
+    ).toMatchObject({ presentationId: presentation.id, countsToLeaderboard: false })
+    // A poll switched to Secret Santa stays in its group, off the leaderboard.
     const poll = store.createActivity({
       type: "poll",
       title: "Poll",
       slug: "poll",
       presentationId: presentation.id,
     })
-    expect(store.updateActivity(poll.id, { type: "secret-santa" }).presentationId).toBeNull()
-
+    expect(store.updateActivity(poll.id, { type: "secret-santa" })).toMatchObject({
+      presentationId: presentation.id,
+      countsToLeaderboard: false,
+    })
     for (const id of ["a", "b"])
       store.joinSecretSanta(santa.id, people[id] as SessionUser, entry(`likes of ${id}`))
     store.drawSecretSanta(santa.id)
-    // One grouped before this rule (straight in the database) survives the presentation's reset.
-    db.prepare("UPDATE activities SET presentation_id = ? WHERE id = ?").run(presentation.id, santa.id)
+    // Letters and the draw are not a game round: resetting the group keeps them.
     store.resetPresentation(presentation.id)
     expect(store.listResponses(santa.id)).toHaveLength(2)
     expect(store.listSecretSantas("a")[0]).toMatchObject({ drawn: true, participants: 2 })

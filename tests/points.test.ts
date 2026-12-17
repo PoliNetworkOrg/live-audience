@@ -123,9 +123,13 @@ describe("points", () => {
     store.setStagePresentation(null)
     expect(store.getAudienceLeaderboard("a")).toBeNull()
     store.setStagePresentation("welcome")
+    // Every activity belongs to a group: one with activities is not deleted.
+    expect(() => store.deletePresentation(talk.id)).toThrow(/still has/)
+    store.deleteActivity(estimate.id)
+    for (const other of store.listActivities())
+      if (other.presentationId === talk.id) store.deleteActivity(other.id)
     store.deletePresentation(talk.id)
     expect(store.getStage().presentationId).toBeNull()
-    expect(store.getActivity(estimate.id)?.presentationId).toBeNull()
   })
 
   it("leave the leaderboard while their activity does not count towards it", () => {

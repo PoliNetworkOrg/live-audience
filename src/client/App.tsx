@@ -1,10 +1,9 @@
-import { Route, Switch } from "wouter"
+import { Redirect, Route, Switch } from "wouter"
 import { SECRET_SANTA_PATH, SecretSantaPage } from "../activities/secret-santa/page.tsx"
 import { ActivityEditor } from "./admin/ActivityEditor.tsx"
-import { ActivityList } from "./admin/ActivityList.tsx"
 import { AdminLayout } from "./admin/AdminLayout.tsx"
 import { ApiPage } from "./admin/ApiPage.tsx"
-import { PresentationList, PresentationPage } from "./admin/Presentations.tsx"
+import { ArchivePage, GroupList, GroupPage } from "./admin/Groups.tsx"
 import { SettingsPage } from "./admin/SettingsPage.tsx"
 import { AudiencePage } from "./audience/AudiencePage.tsx"
 import { LanguageProvider } from "./i18n.tsx"
@@ -17,7 +16,12 @@ export function App() {
           <AdminLayout>
             <Switch>
               <Route path="/">
-                <ActivityList />
+                <GroupList />
+              </Route>
+              <Route path="/groups/:id">{({ id }) => <GroupPage key={id} id={id} />}</Route>
+              <Route path="/activities/:id">{({ id }) => <ActivityEditor key={id} id={id} />}</Route>
+              <Route path="/archive">
+                <ArchivePage />
               </Route>
               <Route path="/api">
                 <ApiPage />
@@ -25,11 +29,11 @@ export function App() {
               <Route path="/settings">
                 <SettingsPage />
               </Route>
-              <Route path="/activities/:id">{({ id }) => <ActivityEditor key={id} id={id} />}</Route>
+              {/* Old links, from when groups were called presentations. */}
               <Route path="/presentations">
-                <PresentationList />
+                <Redirect to="/" replace />
               </Route>
-              <Route path="/presentations/:id">{({ id }) => <PresentationPage key={id} id={id} />}</Route>
+              <Route path="/presentations/:id">{({ id }) => <Redirect to={`/groups/${id}`} replace />}</Route>
             </Switch>
           </AdminLayout>
         </LanguageProvider>

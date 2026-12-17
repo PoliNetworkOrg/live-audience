@@ -4,14 +4,26 @@ Live audience interaction (polls, word clouds, a prize wheel, a number lottery a
 
 - **Audience page** (`/`): people sign in with their PoliNetwork account and see whatever is "on stage", usually nothing. When the presenter opens an activity it appears there, live. Everyone can play, except in activities marked **Soci only**. An activity set **Visible to** the participants of another one (Admin, activity page; typically a Secret Santa, for an attendance poll) and/or to a list of emails shows only to the people signed up there or signed in with one of those emails (the IdP's `email` claim, case-insensitive; only an address the IdP marks verified, `email_verified`, counts): everybody else, admins included, sees an empty stage, and phones update as people sign up or withdraw. Deleting that other activity hides it from everybody but the listed emails.
 - **Home board**: besides the one stage, admins can **Open on home** any number of activities (Admin, activity page, or `POST /api/v1/activities/:slug/board`), each open or closed on its own until taken off. Together with **Visible to**, different people answer different things at once. Someone with more than one thing to answer gets a card per activity (in Christmas mode with the Secret Santa card's garland and snow), named by its **Name shown to the audience** or else its question or prompt; with only one it opens straight away. Whatever the presenter puts on stage comes to the front. An activity is on the stage or on the board, never both: putting it on stage takes it off the board. Draws and reveals work on board games too and close them there. Every activity fits one phone screen: once answers close the verdict comes first, and the right answer and the person's own one wait behind "Show" buttons.
-- **Admin page** (`/admin`): create and edit activities, group them into presentations, put them on stage by hand, preview results and leaderboards, manage the API key. Reserved to an IdP permission.
+- **Admin page** (`/admin`): groups first, then their activities; put them on stage by hand, preview results and leaderboards, archive what is finished, manage the API key. Reserved to an IdP permission.
 - **Settings** (Admin → Impostazioni): the audience **theme** for everyone (`GET /api/theme` gives `{ theme, christmas }`; admins `PUT /api/admin/theme` with `{ theme }`, or the older `{ christmas }`). Themes are listed in `src/shared/themes.ts`; those not drawn yet show as coming soon and cannot be picked. Also the admin's **language**: Italian by default, English on request, remembered per browser.
 - **Presentation API** (`/api/v1`): one global API key lets an HTML presentation open/close activities as slides change and read live results to draw its own charts.
 - **Secret Santa** (off stage, no points): anyone signed in (only Soci when it is marked **Soci only**) writes a letter on the Christmas-themed `/secret-santa` page. The admin sets sign-up and draw dates. After the gift draw, letters cannot be edited; each participant sees only their own recipient and confirms when they have bought or prepared the gift. At the optional confirmation deadline, unconfirmed participants receive a final warning and can still confirm until midnight of that calendar day in Europe/Rome. At midnight they are removed and the gift cycle is rewired, with removal/reassignment emails. Confirmations of reassigned participants stay valid. Gadget participation is collected, but its draw and winner reveal are currently suspended. Private matches, confirmations and contact details never leave through the presentation API key.
 
 There is exactly one stage, so exactly one presentation at a time: no join codes, no QR codes. Signing in is the ticket.
 
-## Presentations and points
+## Groups, presentations and points
+
+Every activity belongs to a **group** (called a *presentation* in the API and the database, so slide
+decks keep working). A group runs as a **presentation**, from slides through the API with its
+leaderboard between activities, or **live**, from the admin page; only presentation groups become
+the running presentation. Activities without a group when this was introduced moved to a live
+group named "Generale". A group with activities cannot be deleted: archive it instead.
+
+**Archiving** a group or an activity (Admin; `POST /api/admin/presentations/:id/archive` or
+`/api/admin/activities/:id/archive` with `{ archived }`) hides it from lists and pickers and takes
+it off the stage and the home board; it cannot go back there until restored from Admin → Archivio.
+Answers and points are kept.
+
 
 A **presentation** groups the activities of one talk (Admin → Presentations). Games score
 points, and the points of a presentation's activities add up to its leaderboard. Putting one

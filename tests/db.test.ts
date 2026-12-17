@@ -53,7 +53,7 @@ describe("openDatabase", () => {
     old.close()
 
     const db = openDatabase(path)
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(7)
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(8)
     expect(tables(db)).toEqual(
       expect.arrayContaining(["presentations", "scores", "secret_santa_admin_actions"]),
     )
@@ -78,7 +78,65 @@ describe("openDatabase", () => {
     const path = tempPath()
     openDatabase(path).close()
     const db = openDatabase(path)
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(7)
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(8)
     db.close()
+  })
+})
+
+describe("the groups migration", () => {
+  /** A database one step before groups: user_version 7, some activities in no presentation. */
+  function beforeGroups(withGeneraleSlug = false) {
+    const path = tempPath()
+    const db = openDatabase(path)
+    db.exec(
+      "ALTER TABLE activities DROP COLUMN archived_at; ALTER TABLE presentations DROP COLUMN mode; ALTER TABLE presentations DROP COLUMN archived_at; PRAGMA user_version = 7;",
+    )
+    db.exec("INSERT INTO presentations (id, slug, title, created_at) VALUES ('talk', 'talk', 'Talk', 1)")
+    if (withGeneraleSlug)
+      db.exec("INSERT INTO presentations (id, slug, title, created_at) VALUES ('old', 'generale', 'Old', 1)")
+    const insert = db.prepare(
+      "INSERT INTO activities (id, slug, type, title, config, presentation_id, created_at, updated_at) VALUES (?, ?, 'poll', 'T', '{}', ?, 1, 1)",
+    )
+    insert.run("grouped", "grouped", "talk")
+    insert.run("loose-1", "loose-1", null)
+    insert.run("loose-2", "loose-2", null)
+    db.close()
+    return path
+  }
+
+  it("moves activities without a group into a new live group, Generale", () => {
+    const db = openDatabase(beforeGroups())
+    const groups = db.prepare("SELECT * FROM presentations ORDER BY slug").all() as Record<string, unknown>[]
+    expect(groups).toEqual([
+      expect.objectContaining({ slug: "generale", title: "Generale", mode: "live", archived_at: null }),
+      expect.objectContaining({ slug: "talk", mode: "presentation" }),
+    ])
+    const general = groups[0]?.id
+    const rows = db.prepare("SELECT id, presentation_id FROM activities ORDER BY id").all()
+    expect(rows).toEqual([
+      { id: "grouped", presentation_id: "talk" },
+      { id: "loose-1", presentation_id: general },
+      { id: "loose-2", presentation_id: general },
+    ])
+    db.close()
+  })
+
+  it("picks another slug when generale is taken, and creates nothing when every activity has a group", () => {
+    const db = openDatabase(beforeGroups(true))
+    const created = db.prepare("SELECT slug FROM presentations WHERE title = 'Generale'").get() as {
+      slug: string
+    }
+    expect(created.slug).toMatch(/^generale-[0-9a-f]{6}$/)
+    db.close()
+
+    const path = tempPath()
+    const fresh = openDatabase(path)
+    fresh.exec(
+      "ALTER TABLE activities DROP COLUMN archived_at; ALTER TABLE presentations DROP COLUMN mode; ALTER TABLE presentations DROP COLUMN archived_at; PRAGMA user_version = 7;",
+    )
+    fresh.close()
+    const upgraded = openDatabase(path)
+    expect(upgraded.prepare("SELECT COUNT(*) AS n FROM presentations").get()).toEqual({ n: 0 })
+    upgraded.close()
   })
 })

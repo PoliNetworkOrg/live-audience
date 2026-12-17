@@ -7,7 +7,7 @@ import { activityDefinitions } from "../activities/registry.ts"
 import { READY_THEMES, type ThemeId } from "../shared/themes.ts"
 import type { AuthVariables, SessionUser } from "./auth.ts"
 import { sse, throttleByKey } from "./sse.ts"
-import { isRestricted, type Stage, type Store, StoreError } from "./store.ts"
+import { GROUP_MODES, isRestricted, type Stage, type Store, StoreError } from "./store.ts"
 
 type AppEnv = { Variables: AuthVariables }
 
@@ -21,7 +21,8 @@ const createActivityBody = z.object({
   type: z.string(),
   title: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(80),
-  presentationId: z.string().nullable().optional(),
+  // Every activity belongs to a group (a "presentation" in the API).
+  presentationId: z.string().min(1, "Choose a group"),
   membersOnly: z.boolean().optional(),
   audienceActivityId: z.string().nullable().optional(),
   audienceEmails: z.array(z.email().max(320)).max(2000).optional(),
@@ -30,7 +31,7 @@ const createActivityBody = z.object({
 })
 const updateActivityBody = z.object({
   type: z.string().optional(),
-  presentationId: z.string().nullable().optional(),
+  presentationId: z.string().min(1, "Choose a group").optional(),
   membersOnly: z.boolean().optional(),
   audienceActivityId: z.string().nullable().optional(),
   audienceEmails: z.array(z.email().max(320)).max(2000).optional(),
@@ -43,7 +44,9 @@ const updateActivityBody = z.object({
 const presentationBody = z.object({
   title: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(80),
+  mode: z.enum(GROUP_MODES).optional(),
 })
+const archiveBody = z.object({ archived: z.boolean() })
 // `theme` picks one of the ready themes; `{ christmas }` is the older on/off switch, still accepted.
 const themeBody = z.union([
   z.object({ theme: z.enum(READY_THEMES as [ThemeId, ...ThemeId[]]) }),
@@ -157,6 +160,7 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
             publicName,
             board,
             countsToLeaderboard,
+            archivedAt,
           } = activity
           return {
             id,
@@ -176,13 +180,24 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
             restricted: isRestricted(activity),
             countsToLeaderboard,
             presentation: presentationId ? (store.getPresentation(presentationId)?.slug ?? null) : null,
+            presentationId,
+            /** Archived by itself; `archived` in /presentations tells whether its group is. */
+            archived: archivedAt !== null,
             answers: answers.get(id) ?? 0,
           }
         }),
       )
     })
     .get("/presentations", (c) =>
-      c.json(store.listPresentations().map(({ id, slug, title }) => ({ id, slug, title }))),
+      c.json(
+        store.listPresentations().map(({ id, slug, title, mode, archivedAt }) => ({
+          id,
+          slug,
+          title,
+          mode,
+          archived: archivedAt !== null,
+        })),
+      ),
     )
     /** How many people have the audience page open, and how many answered what is on stage. */
     .get("/audience", (c) => c.json(store.getAudienceCounts()))
@@ -385,6 +400,14 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .patch("/activities/:id", async (c) =>
       c.json(store.updateActivity(c.req.param("id"), await parseBody(c, updateActivityBody))),
     )
+    .post("/activities/:id/archive", async (c) => {
+      const body = await parseBody(c, archiveBody)
+      return c.json(store.setActivityArchived(c.req.param("id"), body.archived))
+    })
+    .post("/presentations/:id/archive", async (c) => {
+      const body = await parseBody(c, archiveBody)
+      return c.json(store.setPresentationArchived(c.req.param("id"), body.archived))
+    })
     .delete("/activities/:id", (c) => {
       store.deleteActivity(c.req.param("id"))
       return c.body(null, 204)

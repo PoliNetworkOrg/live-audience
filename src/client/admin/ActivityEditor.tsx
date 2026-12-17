@@ -2,9 +2,10 @@ import { useEffect, useState } from "react"
 import { useLocation } from "wouter"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import { ApiError, api, useApi, useEventStream } from "../api.ts"
+import { useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, Card, Field, Input, Select, Tag, Textarea, Toggle } from "../ui.tsx"
-import { type ActivitySummary, PresentationSelect, type PresentationSummary } from "./ActivityList.tsx"
+import { type ActivitySummary, GroupSelect, setActivityArchived, useGroups } from "./ActivityList.tsx"
 import { activitiesResetEvent, controlStage, PageHeader, resetActivity, useStage } from "./AdminLayout.tsx"
 
 const SECRET_SANTA = "secret-santa"
@@ -23,12 +24,14 @@ interface Activity {
   /** On the home board, alongside the stage. */
   board: { status: "open" | "closed"; since: number } | null
   countsToLeaderboard: boolean
+  archivedAt: number | null
   updatedAt: number
 }
 
 export function ActivityEditor({ id }: { id: string }) {
+  const t = useT()
   const loaded = useApi<Activity>(`/api/admin/activities/${id}`)
-  const presentations = useApi<PresentationSummary[]>("/api/admin/presentations")
+  const groups = useGroups()
   const activities = useApi<ActivitySummary[]>("/api/admin/activities")
   const [draft, setDraft] = useState<Activity | null>(null)
   const [saving, setSaving] = useState(false)
@@ -71,7 +74,17 @@ export function ActivityEditor({ id }: { id: string }) {
   // Secret Santa runs off stage and never scores: stage and leaderboard settings do not apply.
   // Staging acts on the server copy, so it follows the saved type; the settings follow the draft.
   const offStage = saved.type === SECRET_SANTA
-  const ungrouped = draft.type === SECRET_SANTA
+  // Secret Santa never scores: the leaderboard switch does not apply.
+  const neverScores = draft.type === SECRET_SANTA
+  const group = groups.data?.find((g) => g.id === saved.presentationId)
+  // Activities archived by themselves or with their group.
+  const archivedGroups = new Set((groups.data ?? []).filter((g) => g.archived).map((g) => g.id))
+  const archivedIds = new Set(
+    (activities.data ?? [])
+      .filter((a) => a.archived || (a.presentationId !== null && archivedGroups.has(a.presentationId)))
+      .map((a) => a.id),
+  )
+  const archived = saved.archivedAt !== null || Boolean(group?.archived)
   const dirty = JSON.stringify(draft) !== JSON.stringify(loaded.data)
 
   const save = async () => {
@@ -102,16 +115,33 @@ export function ActivityEditor({ id }: { id: string }) {
   }
 
   const remove = async () => {
-    if (!confirm(`Delete "${draft.title}" and all its answers?`)) return
+    if (
+      !confirm(
+        t({
+          it: `Eliminare "${draft.title}" con tutte le sue risposte?`,
+          en: `Delete "${draft.title}" and all its answers?`,
+        }),
+      )
+    )
+      return
     await api(`/api/admin/activities/${id}`, { method: "DELETE" })
-    navigate("/")
+    navigate(saved.presentationId ? `/groups/${saved.presentationId}` : "/")
+  }
+  const archive = async (value: boolean) => {
+    try {
+      await setActivityArchived(saved, value)
+      loaded.setData(await api<Activity>(`/api/admin/activities/${id}`))
+      setError(null)
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(0, String(e)))
+    }
   }
 
   return (
     <div className="space-y-10">
       <PageHeader
-        kicker="Activities"
-        back="/"
+        kicker={group?.title ?? t({ it: "Gruppi", en: "Groups" })}
+        back={saved.presentationId ? `/groups/${saved.presentationId}` : "/"}
         title={
           <span className="flex flex-wrap items-center gap-3">
             {saved.title}
@@ -121,9 +151,30 @@ export function ActivityEditor({ id }: { id: string }) {
           </span>
         }
       >
-        {!offStage && <HomeButtons activityId={id} board={board} onChange={setBoard} />}
-        {!offStage && <StageButtons activityId={id} />}
+        {!offStage && !archived && <HomeButtons activityId={id} board={board} onChange={setBoard} />}
+        {!offStage && !archived && <StageButtons activityId={id} />}
       </PageHeader>
+      {archived && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-400/15 px-4 py-3 text-sm text-amber-900">
+          <Icon name="archive" className="size-4" />
+          <span className="mr-auto">
+            {saved.archivedAt !== null
+              ? t({
+                  it: "Attività archiviata: non compare nelle liste e non può andare sul palco.",
+                  en: "Archived activity: it stays out of lists and cannot go on stage.",
+                })
+              : t({
+                  it: "Il suo gruppo è archiviato: ripristina il gruppo per usarla.",
+                  en: "Its group is archived: restore the group to use it.",
+                })}
+          </span>
+          {saved.archivedAt !== null && (
+            <Button onClick={() => void archive(false)}>
+              <Icon name="archive-restore" /> {t({ it: "Ripristina", en: "Restore" })}
+            </Button>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="space-y-6">
@@ -134,17 +185,15 @@ export function ActivityEditor({ id }: { id: string }) {
                 onChange={(type) => {
                   // Back to the saved type: get the saved settings back too.
                   const config = type === saved.type ? saved.config : configForType(type, draft.config)
-                  // A Secret Santa belongs to no presentation (the server enforces it too).
-                  const grouping =
+                  // A Secret Santa never scores (the server enforces it too); back to the saved type,
+                  // its saved setting comes back.
+                  const scoring =
                     type === SECRET_SANTA
-                      ? { presentationId: null, countsToLeaderboard: false }
+                      ? { countsToLeaderboard: false }
                       : draft.type === SECRET_SANTA && type === saved.type
-                        ? {
-                            presentationId: saved.presentationId,
-                            countsToLeaderboard: saved.countsToLeaderboard,
-                          }
+                        ? { countsToLeaderboard: saved.countsToLeaderboard }
                         : {}
-                  setDraft({ ...draft, type, config, ...grouping })
+                  setDraft({ ...draft, type, config, ...scoring })
                 }}
                 options={[
                   ...(activityUIs[saved.type] ? [] : [{ value: saved.type, label: saved.type }]),
@@ -163,7 +212,7 @@ export function ActivityEditor({ id }: { id: string }) {
               <Input value={draft.slug} onChange={(e) => setDraft({ ...draft, slug: e.target.value })} />
             </Field>
           </div>
-          {!ungrouped && (
+          {!offStage && (
             <Field
               label="Name shown to the audience"
               hint="On phones' cards when several activities are open at once. Empty: its question or prompt."
@@ -175,15 +224,23 @@ export function ActivityEditor({ id }: { id: string }) {
               />
             </Field>
           )}
-          {!ungrouped && (
-            <Field label="Presentation" hint="Points scored here count towards its leaderboard.">
-              <PresentationSelect
-                presentations={presentations.data ?? []}
-                value={draft.presentationId ?? ""}
-                onChange={(presentationId) => setDraft({ ...draft, presentationId: presentationId || null })}
-              />
-            </Field>
-          )}
+          <Field
+            label={t({ it: "Gruppo", en: "Group" })}
+            hint={
+              neverScores
+                ? undefined
+                : t({
+                    it: "I punti fatti qui contano nella sua classifica.",
+                    en: "Points scored here count towards its leaderboard.",
+                  })
+            }
+          >
+            <GroupSelect
+              groups={groups.data ?? []}
+              value={draft.presentationId ?? ""}
+              onChange={(presentationId) => setDraft({ ...draft, presentationId })}
+            />
+          </Field>
           <Field
             label="Visible to"
             hint="Only who signed up to the chosen activity (e.g. a Secret Santa), or has one of the emails below, sees this one. Everybody else, admins included, sees nothing on stage."
@@ -204,7 +261,8 @@ export function ActivityEditor({ id }: { id: string }) {
                   ? [{ value: draft.audienceActivityId, label: "A deleted activity: nobody" }]
                   : []),
                 ...(activities.data ?? [])
-                  .filter((a) => a.id !== id)
+                  // Archived ones stay out of the choice, except the one already chosen.
+                  .filter((a) => a.id !== id && (!archivedIds.has(a.id) || a.id === draft.audienceActivityId))
                   // Secret Santas first: their sign-ups are the usual list of people.
                   .sort((a, b) => Number(b.type === SECRET_SANTA) - Number(a.type === SECRET_SANTA))
                   .map((a) => ({ value: a.id, label: `Participants of "${a.title}"` })),
@@ -227,7 +285,7 @@ export function ActivityEditor({ id }: { id: string }) {
               checked={draft.membersOnly}
               onChange={(membersOnly) => setDraft({ ...draft, membersOnly })}
             />
-            {!ungrouped && (
+            {!neverScores && (
               <Toggle
                 label="Counts towards the leaderboard"
                 hint="Off: the game still scores and shows points on phones, but they stay off the leaderboard."
@@ -258,7 +316,23 @@ export function ActivityEditor({ id }: { id: string }) {
                 Discard changes
               </Button>
             )}
-            <Button variant="danger" className="ml-auto" onClick={() => void remove()}>
+            {saved.archivedAt === null && (
+              <Button
+                className="ml-auto"
+                onClick={() => void archive(true)}
+                title={t({
+                  it: "La nasconde dalle liste e dal palco. Si può ripristinare dall'Archivio.",
+                  en: "Hides it from lists and the stage. It can be restored from the Archive.",
+                })}
+              >
+                <Icon name="archive" /> {t({ it: "Archivia", en: "Archive" })}
+              </Button>
+            )}
+            <Button
+              variant="danger"
+              className={saved.archivedAt === null ? "" : "ml-auto"}
+              onClick={() => void remove()}
+            >
               <Icon name="trash" /> Delete
             </Button>
           </div>

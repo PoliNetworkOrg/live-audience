@@ -33,10 +33,16 @@ function call(path: string, init: { as?: string; key?: string; method?: string; 
   })
 }
 
+/** Every activity belongs to a group: the id of one for tests that do not care which. */
+function groupId() {
+  const existing = store.getPresentation("test-group")
+  return (existing ?? store.createPresentation({ title: "Test group", slug: "test-group" })).id
+}
+
 async function createPoll() {
   await call("/api/admin/activities", {
     as: "admin",
-    body: { type: "poll", title: "Dinner", slug: "dinner" },
+    body: { type: "poll", title: "Dinner", slug: "dinner", presentationId: groupId() },
   })
   const res = await call("/api/admin/activities/dinner", {
     as: "admin",
@@ -67,7 +73,13 @@ describe("a word cloud, driven by a presentation", () => {
   it("validates free answers, replaces them, publishes counts and supports close/reset", async () => {
     const created = await call("/api/admin/activities", {
       as: "admin",
-      body: { type: "word-cloud", title: "Gadgets", slug: "gadget-ideas", membersOnly: true },
+      body: {
+        type: "word-cloud",
+        title: "Gadgets",
+        slug: "gadget-ideas",
+        membersOnly: true,
+        presentationId: groupId(),
+      },
     })
     expect(created.status).toBe(201)
     const { id } = await created.json()
@@ -126,7 +138,13 @@ describe("wheel entries", () => {
   it("puts each member on the wheel once, under their IdP name, and closes entries", async () => {
     const created = await call("/api/admin/activities", {
       as: "admin",
-      body: { type: "wheel", title: "Draw", slug: "fortune-wheel", membersOnly: true },
+      body: {
+        type: "wheel",
+        title: "Draw",
+        slug: "fortune-wheel",
+        membersOnly: true,
+        presentationId: groupId(),
+      },
     })
     expect(created.status).toBe(201)
     const { id } = await created.json()
@@ -307,7 +325,10 @@ describe("a poll, driven by a presentation", () => {
   })
 
   it("rejects invalid configs with details", async () => {
-    await call("/api/admin/activities", { as: "admin", body: { type: "poll", title: "X", slug: "x" } })
+    await call("/api/admin/activities", {
+      as: "admin",
+      body: { type: "poll", title: "X", slug: "x", presentationId: groupId() },
+    })
     const res = await call("/api/admin/activities/x", {
       as: "admin",
       method: "PATCH",
@@ -318,7 +339,10 @@ describe("a poll, driven by a presentation", () => {
   })
 
   it("drops poll options left blank", async () => {
-    await call("/api/admin/activities", { as: "admin", body: { type: "poll", title: "X", slug: "x" } })
+    await call("/api/admin/activities", {
+      as: "admin",
+      body: { type: "poll", title: "X", slug: "x", presentationId: groupId() },
+    })
     const res = await call("/api/admin/activities/x", {
       as: "admin",
       method: "PATCH",
@@ -378,10 +402,110 @@ describe("a poll, driven by a presentation", () => {
 
   it("refuses duplicate or malformed slugs", async () => {
     const create = (slug: string) =>
-      call("/api/admin/activities", { as: "admin", body: { type: "poll", title: "T", slug } })
+      call("/api/admin/activities", {
+        as: "admin",
+        body: { type: "poll", title: "T", slug, presentationId: groupId() },
+      })
     expect((await create("dinner")).status).toBe(201)
     expect((await create("dinner")).status).toBe(409)
     expect((await create("Not A Slug")).status).toBe(400)
+  })
+})
+
+describe("groups", () => {
+  const admin = (path: string, body?: unknown, method?: string) => call(path, { as: "admin", body, method })
+
+  it("are required: an activity cannot be created or moved out of one", async () => {
+    expect((await admin("/api/admin/activities", { type: "poll", title: "T", slug: "t" })).status).toBe(400)
+    const created = await admin("/api/admin/activities", {
+      type: "poll",
+      title: "T",
+      slug: "t",
+      presentationId: groupId(),
+    })
+    expect(created.status).toBe(201)
+    expect((await admin("/api/admin/activities/t", { presentationId: null }, "PATCH")).status).toBe(400)
+  })
+
+  it("run as a presentation or live: only presentations become the running one", async () => {
+    const live = store.createPresentation({ title: "Serata", slug: "serata", mode: "live" })
+    const talk = store.createPresentation({ title: "Talk", slug: "talk" })
+    expect(talk.mode).toBe("presentation")
+    const wheelInLive = store.createActivity({ type: "poll", title: "W", slug: "w", presentationId: live.id })
+    const pollInTalk = store.createActivity({ type: "poll", title: "P", slug: "p", presentationId: talk.id })
+    store.setStage(pollInTalk.id, "closed")
+    expect(store.getStage().presentationId).toBe(talk.id)
+    // A live activity on stage leaves the running presentation as it is.
+    store.setStage(wheelInLive.id, "closed")
+    expect(store.getStage().presentationId).toBe(talk.id)
+    expect((await admin("/api/admin/stage/presentation", { presentation: "serata" })).status).toBe(409)
+    // Switching the running one to live ends it.
+    const patched = await admin("/api/admin/presentations/talk", { mode: "live" }, "PATCH")
+    expect(await patched.json()).toMatchObject({ mode: "live" })
+    expect(store.getStage().presentationId).toBeNull()
+    expect((await admin("/api/admin/presentations/talk", { mode: "nope" }, "PATCH")).status).toBe(400)
+    const listed = await (await admin("/api/admin/presentations")).json()
+    expect(listed).toContainEqual({
+      id: live.id,
+      slug: "serata",
+      title: "Serata",
+      mode: "live",
+      archived: false,
+    })
+  })
+
+  it("with activities cannot be deleted, only archived", async () => {
+    const talk = store.createPresentation({ title: "Talk", slug: "talk" })
+    store.createActivity({ type: "poll", title: "P", slug: "p", presentationId: talk.id })
+    expect((await admin("/api/admin/presentations/talk", undefined, "DELETE")).status).toBe(409)
+    const empty = store.createPresentation({ title: "Empty", slug: "empty" })
+    expect((await admin(`/api/admin/presentations/${empty.id}`, undefined, "DELETE")).status).toBe(204)
+  })
+})
+
+describe("archiving", () => {
+  const admin = (path: string, body?: unknown, method?: string) => call(path, { as: "admin", body, method })
+
+  it("takes an activity off stage and the board, keeps it there, and restores it", async () => {
+    const poll = await createPoll()
+    store.setStage(poll.id, "open")
+    const archived = await admin(`/api/admin/activities/${poll.id}/archive`, { archived: true })
+    expect(archived.status).toBe(200)
+    expect((await archived.json()).archivedAt).toEqual(expect.any(Number))
+    expect(store.getStage().activityId).toBeNull()
+    expect((await admin("/api/admin/stage", { activity: poll.id })).status).toBe(409)
+    expect((await admin(`/api/admin/activities/${poll.id}/board`, { status: "open" })).status).toBe(409)
+    const listed = (await (await admin("/api/admin/activities")).json()) as {
+      id: string
+      archived: boolean
+    }[]
+    expect(listed.find((a) => a.id === poll.id)?.archived).toBe(true)
+    // Answers survive: archiving only hides.
+    await admin(`/api/admin/activities/${poll.id}/archive`, { archived: false })
+    expect((await admin("/api/admin/stage", { activity: poll.id })).status).toBe(200)
+    expect((await admin(`/api/admin/activities/${poll.id}/archive`, {})).status).toBe(400)
+    expect(
+      (await call(`/api/admin/activities/${poll.id}/archive`, { as: "socio", body: { archived: true } }))
+        .status,
+    ).toBe(403)
+  })
+
+  it("archives a group with its activities: off stage, off the board, no longer running", async () => {
+    const talk = store.createPresentation({ title: "Talk", slug: "talk" })
+    const onStage = store.createActivity({ type: "poll", title: "A", slug: "a", presentationId: talk.id })
+    const onBoard = store.createActivity({ type: "poll", title: "B", slug: "b", presentationId: talk.id })
+    store.setStage(onStage.id, "closed")
+    store.setBoard(onBoard.id, "closed")
+    expect(store.getStage().presentationId).toBe(talk.id)
+    const res = await admin(`/api/admin/presentations/${talk.id}/archive`, { archived: true })
+    expect(await res.json()).toMatchObject({ archivedAt: expect.any(Number) })
+    expect(store.getStage()).toMatchObject({ activityId: null, presentationId: null })
+    expect(store.getActivity(onBoard.id)?.board).toBeNull()
+    expect(store.isArchived(store.requireActivity(onStage.id))).toBe(true)
+    expect(() => store.setStage(onStage.id, "open")).toThrow(/archived/)
+    expect(() => store.setStagePresentation(talk.id)).toThrow(/archived/)
+    store.setPresentationArchived(talk.id, false)
+    expect(store.isArchived(store.requireActivity(onStage.id))).toBe(false)
   })
 })
 

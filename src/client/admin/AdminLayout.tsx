@@ -133,11 +133,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             </Link>
             {/* Below the logo up to `xl`, scrolling sideways if it must; beside it on wide screens. */}
             <nav className="-mx-1 order-last flex w-full gap-1 overflow-x-auto px-1 pb-0.5 text-sm xl:order-none xl:w-auto xl:overflow-visible xl:pb-0">
-              <NavLink href="/" icon="list">
-                {t({ it: "Attività", en: "Activities" })}
+              <NavLink href="/" icon="layers" also={["/groups/*", "/activities/*"]}>
+                {t({ it: "Gruppi", en: "Groups" })}
               </NavLink>
-              <NavLink href="/presentations" icon="layers">
-                {t({ it: "Presentazioni", en: "Presentations" })}
+              <NavLink href="/archive" icon="archive">
+                {t({ it: "Archivio", en: "Archive" })}
               </NavLink>
               <NavLink href="/api" icon="key">
                 API
@@ -258,11 +258,22 @@ function SwitchButton({
   )
 }
 
-function NavLink({ href, icon, children }: { href: string; icon: IconName; children: ReactNode }) {
-  // Pages below a section (an activity, a presentation) keep it highlighted.
+function NavLink({
+  href,
+  icon,
+  also = [],
+  children,
+}: {
+  href: string
+  icon: IconName
+  /** Pages below this section, which keep it highlighted. */
+  also?: string[]
+  children: ReactNode
+}) {
   const [exact] = useRoute(href)
-  const [nested] = useRoute(href === "/" ? "/activities/*" : `${href}/*`)
-  const active = exact || nested
+  const [first] = useRoute(also[0] ?? href)
+  const [second] = useRoute(also[1] ?? href)
+  const active = exact || first || second
   return (
     <Link
       href={href}
@@ -357,7 +368,7 @@ function StageBar({ stage, counts }: { stage: StageInfo | null; counts: Audience
           )}
           {stage.presentation && (
             <Link
-              href={`/presentations/${stage.presentation.id}`}
+              href={`/groups/${stage.presentation.id}`}
               title={t({
                 it: "Presentazione in corso: tra un'attività e l'altra il pubblico vede la sua classifica",
                 en: "Running presentation: the audience sees its leaderboard between activities",

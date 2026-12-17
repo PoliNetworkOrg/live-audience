@@ -79,6 +79,24 @@ const migrations = [
   `ALTER TABLE activities ADD COLUMN public_name TEXT;
   ALTER TABLE activities ADD COLUMN board_status TEXT;
   ALTER TABLE activities ADD COLUMN board_since INTEGER;`,
+  // Presentations become groups: each is a slide presentation or run live from the dashboard, and
+  // groups and activities can be archived. Every activity now belongs to a group: those without one
+  // move to a new live group, "Generale" (its slug is free or gets a random suffix).
+  `ALTER TABLE presentations ADD COLUMN mode TEXT NOT NULL DEFAULT 'presentation';
+  ALTER TABLE presentations ADD COLUMN archived_at INTEGER;
+  ALTER TABLE activities ADD COLUMN archived_at INTEGER;
+  CREATE TEMP TABLE general_group AS SELECT lower(hex(randomblob(16))) AS id;
+  INSERT INTO presentations (id, slug, title, created_at, mode)
+    SELECT
+      (SELECT id FROM general_group),
+      CASE WHEN EXISTS (SELECT 1 FROM presentations WHERE slug = 'generale')
+        THEN 'generale-' || lower(hex(randomblob(3))) ELSE 'generale' END,
+      'Generale',
+      CAST(unixepoch('subsec') * 1000 AS INTEGER),
+      'live'
+    WHERE EXISTS (SELECT 1 FROM activities WHERE presentation_id IS NULL);
+  UPDATE activities SET presentation_id = (SELECT id FROM general_group) WHERE presentation_id IS NULL;
+  DROP TABLE general_group;`,
 ]
 
 export type Database = DatabaseSync
