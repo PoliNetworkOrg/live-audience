@@ -254,6 +254,9 @@ const RING_LEAFLETS = (() => {
   return d
 })()
 
+/** Rounded to a tenth: the logo's box is 20 wide, so finer would only lengthen the markup. */
+const tenth = (n: number) => Math.round(n * 10) / 10
+
 /** Pompoms crowding each node, the biggest on the node itself. */
 const NODE_POMPOMS = PN_NODES.flatMap((node, i) => {
   const r = node.r * 1.35
@@ -263,14 +266,15 @@ const NODE_POMPOMS = PN_NODES.flatMap((node, i) => {
       const a = scatter(i * 10 + k, 63) * Math.PI * 2
       return {
         key: `${i}-${k}`,
-        x: r1((node.x + Math.cos(a) * r * 0.8) * 10) / 10,
-        y: r1((node.y + Math.sin(a) * r * 0.8) * 10) / 10,
-        r: r1(r * 0.55 * 10) / 10,
+        x: tenth(node.x + Math.cos(a) * r * 0.8),
+        y: tenth(node.y + Math.sin(a) * r * 0.8),
+        r: tenth(r * 0.55),
         shape: k % 3,
-        tone: 2 as const,
+        // A little paler than the pompom on the node.
+        tone: 1 as const,
       }
     }),
-    { key: `${i}`, x: node.x, y: node.y, r: r1(r * 10) / 10, shape: i % 3, tone: 0 as const },
+    { key: `${i}`, x: node.x, y: node.y, r: tenth(r), shape: i % 3, tone: 0 as const },
   ]
 })
 
@@ -316,7 +320,7 @@ function MimosaLogo() {
           key={ball.key}
           d={BALLS[ball.shape]}
           transform={`translate(${ball.x} ${ball.y}) scale(${ball.r})`}
-          fill={`url(#${id}-${ball.tone === 0 ? 0 : 1})`}
+          fill={`url(#${id}-${ball.tone})`}
         />
       ))}
     </g>

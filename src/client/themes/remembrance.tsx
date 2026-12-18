@@ -217,7 +217,7 @@ function Rose({
 const LEAF = "M0 0 C2.4 -2.4 2.6 -7.4 0 -12.5 C-2.6 -7.4 -2.4 -2.4 0 0 Z"
 const LEAF_INKS = [STONE.leaf, STONE.leafLight, STONE.leafDeep, "oklch(49% 0.07 140)", "oklch(38% 0.06 150)"]
 
-/** The leaves of a wreath of radius 1, in two rows all lying the same way round, as bound by hand. */
+/** The leaves of a wreath of radius 1, in three rows all lying the same way round, as bound by hand. */
 const WREATH_LEAVES = [0, 1, 2].flatMap((row) => {
   const count = 30
   return Array.from({ length: count }, (_, i) => {

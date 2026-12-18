@@ -712,6 +712,7 @@ function SceneFlake({ size, kind }: { size: number; kind: FlakeKind }) {
         {/* A halo of frost, then the network in ice blue with white hearts in its nodes. */}
         <circle r="8.6" fill="white" opacity="0.45" />
         <PnNetwork color="currentColor" nodeScale={1.25} />
+        {/* Only the nodes this time: the links are drawn but see-through. */}
         <PnNetwork color="white" nodeScale={0.55} dotted={false} strokeOpacity="0" />
       </svg>
     )
@@ -738,7 +739,10 @@ function SceneFlake({ size, kind }: { size: number; kind: FlakeKind }) {
   )
 }
 
-/** Every `network`-th flake is PoliNetwork's network, every `logo`-th its logo (counting from 2). */
+/**
+ * Every `network`-th flake is PoliNetwork's network (counting from 4), every `logo`-th its logo
+ * (counting from 2).
+ */
 function flakes(count: number, salt: number, fall: string, pn: { network: number; logo: number }) {
   return Array.from({ length: count }, (_, i) => {
     const layer = i % 3

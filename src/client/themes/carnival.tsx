@@ -87,13 +87,13 @@ const odd = (n: number) => ((n % 2) + 2) % 2
 function harlequin(box: [number, number, number, number], w: number, h: number, ox: number, oy: number) {
   const [x0, y0, x1, y1] = box
   const reach = Math.ceil(Math.max((x1 - x0) / w, (y1 - y0) / h)) * 2 + 4
-  const cells: { d: string; tone: number }[] = []
+  const cells: { d: string; tone: number; x: number; y: number }[] = []
   for (let a = -reach; a <= reach; a++) {
     for (let b = -reach; b <= reach; b++) {
       const x = ox + ((a - b) * w) / 2
       const y = oy + ((a + b) * h) / 2
       if (x < x0 - w / 2 || x > x1 + w / 2 || y < y0 - h / 2 || y > y1 + h / 2) continue
-      cells.push({ d: lozenge(x, y, w, h), tone: odd(a) + 2 * odd(b) })
+      cells.push({ d: lozenge(x, y, w, h), tone: odd(a) + 2 * odd(b), x, y })
     }
   }
   return cells
@@ -251,11 +251,10 @@ const LACE = (() => {
 
 /** The mask's lozenges, centred on the nose bridge. */
 const MASK_CELLS = harlequin([30, 44, 230, 136], 24, 30, 130, 89)
-/** The middle of each blue lozenge: its path starts at its top corner, half its height above. */
-const MASK_NETS = MASK_CELLS.filter((cell) => cell.tone === 3).map((cell) => {
-  const [x = 0, y = 0] = cell.d.slice(1).split(" L")[0]?.split(" ").map(Number) ?? []
-  return [x, y + 15] as const
-})
+/** The middle of each blue lozenge, where its network is painted. */
+const MASK_NETS = MASK_CELLS.filter((cell) => cell.tone === 3).map(
+  (cell) => [r1(cell.x), r1(cell.y)] as const,
+)
 
 /** A feather on its quill, its base at (0, 0), pointing up and bending `bend` to the right at the tip. */
 function Feather({
