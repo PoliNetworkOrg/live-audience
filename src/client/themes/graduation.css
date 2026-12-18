@@ -1,0 +1,127 @@
+/* Sessioni di laurea: red confetti falling, streamers curling, laurel swaying, prosecco bubbling. */
+
+.grad-fall {
+  animation: grad-fall 18s linear infinite;
+}
+@keyframes grad-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.7), calc(var(--fall, 100svh) * 0.33), 0)
+      rotate(calc(var(--spin, 360deg) * 0.33));
+  }
+  66% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.3), calc(var(--fall, 100svh) * 0.66), 0)
+      rotate(calc(var(--spin, 360deg) * 0.66));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 360deg));
+  }
+}
+
+/* Confetti drifting down over the waiting picture. */
+.grad-drop {
+  animation: grad-drop 9s linear infinite;
+  opacity: 0;
+}
+@keyframes grad-drop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0px), 120px) rotate(var(--spin, 360deg));
+  }
+}
+
+.grad-sway {
+  animation: grad-sway 8s ease-in-out infinite alternate;
+}
+@keyframes grad-sway {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+
+/* Streamers swing gently from where they hang. */
+.grad-curl {
+  animation: grad-curl 6s ease-in-out infinite alternate;
+}
+@keyframes grad-curl {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+/* Bubbles rise up the flute (in its own units) and vanish at the surface. */
+.grad-bubble {
+  animation: grad-bubble 3s linear infinite;
+  opacity: 0;
+}
+@keyframes grad-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-23px);
+  }
+}
+
+/* The spark where the glasses touch. */
+.grad-clink,
+.grad-twinkle {
+  animation: grad-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes grad-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grad-fall,
+  .grad-drop,
+  .grad-bubble {
+    display: none;
+  }
+  .grad-sway,
+  .grad-curl,
+  .grad-clink,
+  .grad-twinkle {
+    animation: none;
+  }
+  .grad-clink,
+  .grad-twinkle {
+    opacity: 0.8;
+  }
+}

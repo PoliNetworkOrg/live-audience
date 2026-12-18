@@ -12,6 +12,7 @@ import {
   themeOfDay,
   upcomingGreetings,
   upcomingThemes,
+  weekdayIn,
 } from "../src/shared/theme-calendar.ts"
 
 describe("the automatic theme calendar", () => {
@@ -32,10 +33,17 @@ describe("the automatic theme calendar", () => {
     expect(themeOfDay("2027-01-08")).toBe("epiphany")
     expect(themeOfDay("2027-01-09")).toBe("winter")
     expect(themeOfDay("2027-03-08")).toBe("womens-day")
-    expect(themeOfDay("2027-03-20")).toBe("winter")
-    expect(themeOfDay("2027-03-21")).toBe("easter") // Palm Sunday 2027
+    expect(themeOfDay("2027-03-20")).toBe("fathers-day")
+    expect(themeOfDay("2027-03-14")).toBe("winter")
+    // Palm Sunday 2027 is also the day for the victims of the mafias, which keeps its own day.
+    expect(themeOfDay("2027-03-21")).toBe("anti-mafia")
+    expect(themeOfDay("2027-03-22")).toBe("easter")
+    expect(themeOfDay("2027-03-16")).toBe("st-patrick")
     expect(themeOfDay("2027-03-31")).toBe("easter")
-    expect(themeOfDay("2027-04-01")).toBe("spring")
+    expect(themeOfDay("2027-04-01")).toBe("april-fools")
+    expect(themeOfDay("2027-04-02")).toBe("spring")
+    // Easter Sunday 2029 is 1 April: Easter keeps it.
+    expect(themeOfDay("2029-04-01")).toBe("easter")
     expect(themeOfDay("2027-04-25")).toBe("liberation")
     expect(themeOfDay("2027-04-28")).toBe("liberation")
     expect(themeOfDay("2027-05-01")).toBe("labour-day")
@@ -69,7 +77,13 @@ describe("the automatic theme calendar", () => {
     expect(themeOfDay("2026-02-04")).toBe("winter")
     expect(themeOfDay("2026-02-05")).toBe("carnival")
     expect(themeOfDay("2026-02-23")).toBe("carnival")
-    expect(themeOfDay("2026-02-24")).toBe("winter")
+    // Then the first week of the second semester's lectures, roughly.
+    expect(themeOfDay("2026-02-24")).toBe("lessons-start")
+    expect(themeOfDay("2026-03-02")).toBe("winter")
+    // September's first week of lectures runs to summer's last day: no lone summer day after it.
+    expect(themeOfDay("2026-09-14")).toBe("summer")
+    expect(themeOfDay("2026-09-22")).toBe("lessons-start")
+    expect(themeOfDay("2026-09-23")).toBe("autumn")
     // San Valentino (12 to 16 February) sits above carnival: carnival steps aside for those days.
     expect(themeOfDay("2026-02-11")).toBe("carnival")
     expect(themeOfDay("2026-02-12")).toBe("valentine")
@@ -79,7 +93,8 @@ describe("the automatic theme calendar", () => {
     expect(themeOfDay("2038-03-05")).toBe("carnival")
     expect(themeOfDay("2038-03-08")).toBe("womens-day")
     expect(themeOfDay("2038-03-15")).toBe("carnival")
-    expect(themeOfDay("2038-03-16")).toBe("winter")
+    expect(themeOfDay("2038-03-16")).toBe("st-patrick")
+    expect(themeOfDay("2038-03-14")).toBe("carnival")
   })
 
   it("puts the Liberation above Easter when they meet, and leaves no lone day before 1 May", () => {
@@ -170,8 +185,53 @@ describe("the automatic theme calendar", () => {
       { theme: "remembrance", from: "2027-01-27", to: "2027-01-27" },
       { theme: "carnival", from: "2027-01-28", to: "2027-02-11" },
       { theme: "valentine", from: "2027-02-12", to: "2027-02-16" },
-      { theme: "winter", from: "2027-02-17", to: "2027-03-05" },
+      { theme: "winter", from: "2027-02-17", to: "2027-02-22" },
     ])
+  })
+})
+
+describe("periods counted from a weekday", () => {
+  it("find the nth or the last weekday of a month", () => {
+    // The second Sunday of May: Mother's Day.
+    expect(weekdayIn({ month: 5, nth: 2, weekday: 0 }, 2026)).toBe("2026-05-10")
+    expect(weekdayIn({ month: 5, nth: 2, weekday: 0 }, 2027)).toBe("2027-05-09")
+    // 1 May 2022 was a Sunday: it is the first one.
+    expect(weekdayIn({ month: 5, nth: 1, weekday: 0 }, 2022)).toBe("2022-05-01")
+    expect(weekdayIn({ month: 5, nth: 2, weekday: 0 }, 2022)).toBe("2022-05-08")
+    // The last Friday of November 2026, and of a month ending on that weekday.
+    expect(weekdayIn({ month: 11, nth: -1, weekday: 5 }, 2026)).toBe("2026-11-27")
+    expect(weekdayIn({ month: 7, nth: -1, weekday: 5 }, 2026)).toBe("2026-07-31")
+    expect(weekdayIn({ month: 2, nth: -1, weekday: 0 }, 2028)).toBe("2028-02-27")
+  })
+
+  it("dress Mother's Day from the Friday before to the Monday after", () => {
+    expect(themeOfDay("2026-05-07")).toBe("spring")
+    expect(themeOfDay("2026-05-08")).toBe("mothers-day")
+    expect(themeOfDay("2026-05-11")).toBe("mothers-day")
+    expect(themeOfDay("2026-05-12")).toBe("spring")
+    expect(greetingOfDay("2026-05-10")).toBe("Buona festa della mamma!")
+    expect(greetingOfDay("2027-05-09")).toBe("Buona festa della mamma!")
+  })
+
+  it("reach across New Year when they start near it", () => {
+    const calendar: CalendarPeriod[] = [
+      { theme: "winter", kind: "weekday", month: 1, nth: 1, weekday: 1, from: -7, to: 0 },
+    ]
+    // The first Monday of 2027 is 4 January: the week before starts in 2026.
+    expect(themeOfDay("2026-12-28", calendar)).toBe("winter")
+    expect(themeOfDay("2027-01-04", calendar)).toBe("winter")
+    expect(themeOfDay("2027-01-05", calendar)).toBe("default")
+  })
+
+  it("tell which ones a calendar can hold", () => {
+    const ok = { theme: "mothers-day", kind: "weekday", month: 5, nth: 2, weekday: 0, from: -2, to: 1 }
+    expect(isCalendarPeriod(ok)).toBe(true)
+    expect(isCalendarPeriod({ ...ok, nth: 5 })).toBe(false)
+    expect(isCalendarPeriod({ ...ok, nth: 0 })).toBe(false)
+    expect(isCalendarPeriod({ ...ok, weekday: 7 })).toBe(false)
+    expect(isCalendarPeriod({ ...ok, month: 13 })).toBe(false)
+    expect(isCalendarPeriod({ ...ok, from: -15 })).toBe(false)
+    expect(isCalendarPeriod({ ...ok, from: 2, to: 1 })).toBe(false)
   })
 })
 

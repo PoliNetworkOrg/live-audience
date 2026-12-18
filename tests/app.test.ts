@@ -497,6 +497,8 @@ describe("the automatic theme's calendar", () => {
       [{ theme: "carnival", kind: "easter", from: 2, to: 1 }],
       [{ theme: "carnival", kind: "easter", from: -100, to: 1 }],
       [{ theme: "carnival", kind: "weekly", from: 1, to: 2 }],
+      [{ theme: "mothers-day", kind: "weekday", month: 5, nth: 6, weekday: 0, from: 0, to: 0 }],
+      [{ theme: "mothers-day", kind: "weekday", month: 5, nth: 2, weekday: 0, from: 1, to: 0 }],
       Array.from({ length: 101 }, () => ({ theme: "winter", kind: "fixed", from: "01-01", to: "01-02" })),
     ]
     for (const periods of bad) expect((await put(periods)).status, JSON.stringify(periods[0])).toBe(400)

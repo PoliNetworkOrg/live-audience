@@ -1,0 +1,184 @@
+/* St Patrick's Day: shamrocks swaying and drifting, clouds and smoke, the rainbow shimmering, the coin hopping. */
+
+.pat-sway {
+  animation: pat-sway 4s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes pat-sway {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+
+.pat-cloud {
+  animation: pat-cloud 80s ease-in-out infinite alternate;
+}
+@keyframes pat-cloud {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}
+
+.pat-shimmer {
+  animation: pat-shimmer 6s ease-in-out infinite alternate;
+  opacity: 0.6;
+}
+@keyframes pat-shimmer {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+
+.pat-glow {
+  animation: pat-glow 2.6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes pat-glow {
+  from {
+    opacity: 0.6;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.pat-twinkle {
+  animation: pat-twinkle 3s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes pat-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+.pat-smoke {
+  animation: pat-smoke 4.2s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+@keyframes pat-smoke {
+  from {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 0.8;
+  }
+  to {
+    transform: translate(8px, -16px) scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* PoliNetwork's coin: still on the heap, then every 7 s a hop with two turns (px are the picture's units). */
+.pat-hop {
+  animation: pat-hop 7s infinite;
+}
+@keyframes pat-hop {
+  0%,
+  72% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  82% {
+    transform: translateY(-18px);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  92% {
+    transform: translateY(0);
+  }
+  95% {
+    transform: translateY(-2px);
+  }
+  98%,
+  100% {
+    transform: translateY(0);
+  }
+}
+.pat-spin {
+  animation: pat-spin 7s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes pat-spin {
+  0%,
+  72% {
+    transform: scaleX(1);
+  }
+  77% {
+    transform: scaleX(-1);
+  }
+  82% {
+    transform: scaleX(1);
+  }
+  87% {
+    transform: scaleX(-1);
+  }
+  92%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.pat-fall {
+  animation: pat-fall 20s linear infinite;
+}
+@keyframes pat-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 120deg) * 0.5));
+  }
+  92% {
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 120deg));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pat-fall,
+  .pat-smoke {
+    animation: none;
+    display: none;
+  }
+  .pat-sway,
+  .pat-cloud,
+  .pat-shimmer,
+  .pat-glow,
+  .pat-twinkle,
+  .pat-hop,
+  .pat-spin {
+    animation: none;
+  }
+  .pat-twinkle {
+    opacity: 0.8;
+  }
+}
