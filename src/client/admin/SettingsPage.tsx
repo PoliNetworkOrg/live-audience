@@ -40,7 +40,8 @@ function ThemeSettings() {
   const [saving, setSaving] = useState<ThemeChoice | null>(null)
   const [error, setError] = useState<Text | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const choice = answer?.choice ?? null
+  // An older server answers without `choice`: what it shows is what it saved.
+  const choice = answer?.choice ?? answer?.theme ?? null
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries the request
   useEffect(() => {
@@ -133,7 +134,8 @@ function ThemeSettings() {
                   {t({ it: "Mai un tema, nemmeno a Natale", en: "Never a theme, not even at Christmas" })}
                 </span>
               )}
-              {option.id === "auto" && answer && (
+              {/* An older server (a rollback) answers without the calendar fields: just leave them out. */}
+              {option.id === "auto" && answer?.seasonal && (
                 <span className="text-xs text-slate-500">
                   {t({ it: "Ora: ", en: "Now: " })}
                   {t(label(answer.seasonal))}
@@ -152,7 +154,7 @@ function ThemeSettings() {
           )
         })}
       </fieldset>
-      {answer && <ThemeCalendarEditor today={answer.today} onSaved={() => setAttempt((n) => n + 1)} />}
+      {answer?.today && <ThemeCalendarEditor today={answer.today} onSaved={() => setAttempt((n) => n + 1)} />}
     </Card>
   )
 }
