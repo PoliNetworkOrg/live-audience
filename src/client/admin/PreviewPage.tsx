@@ -150,10 +150,10 @@ function Phone({
   )
 }
 
-function Replay({ onClick, label }: { onClick: () => void; label?: Text }) {
+function Replay({ onClick, label, disabled }: { onClick: () => void; label?: Text; disabled?: boolean }) {
   const t = useT()
   return (
-    <Button variant="primary" onClick={onClick}>
+    <Button variant="primary" onClick={onClick} disabled={disabled}>
       <Icon name="play" /> {t(label ?? { it: "Riproduci", en: "Replay" })}
     </Button>
   )
@@ -222,12 +222,13 @@ function WheelScene() {
     setDraws([])
     setRun((n) => n + 1)
   }
+  const won = new Set(draws.map(({ winner }) => winner))
+  /** Who can still win: everyone on the wheel who hasn't won yet (you too, with «you win»). */
+  const left = (youWin ? [...NAMES.slice(0, 9), ME.name] : names).filter((name) => !won.has(name))
   const spin = () => {
-    const won = new Set(draws.map(({ winner }) => winner))
-    const left = NAMES.slice(0, 9).filter((name) => !won.has(name))
-    const winner =
-      youWin && !won.has(ME.name) ? ME.name : (left[Math.floor(Math.random() * left.length)] ?? ME.name)
-    setDraws((current) => [...current, { winner, drawnAt: Date.now() }])
+    const pool = youWin && left.includes(ME.name) ? [ME.name] : left.filter((name) => name !== ME.name)
+    const winner = pool[Math.floor(Math.random() * pool.length)] ?? left[0]
+    if (winner) setDraws((current) => [...current, { winner, drawnAt: Date.now() }])
   }
   return (
     <Phone
@@ -240,6 +241,7 @@ function WheelScene() {
         <>
           <Replay
             onClick={spin}
+            disabled={left.length === 0}
             label={
               draw ? { it: "Gira di nuovo", en: "Spin again" } : { it: "Gira la ruota", en: "Spin the wheel" }
             }

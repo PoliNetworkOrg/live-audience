@@ -697,7 +697,12 @@ function ResultsPanel({ activity }: { activity: Activity }) {
 function useAfter(at: number | null) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (at === null || Date.now() >= at) return
+    if (at === null) return
+    // Already come between the render and now: render again to say so.
+    if (Date.now() >= at) {
+      setNow(Date.now())
+      return
+    }
     const timer = setTimeout(() => setNow(Date.now()), at - Date.now())
     return () => clearTimeout(timer)
   }, [at])

@@ -337,6 +337,9 @@ describe("wheel entries", () => {
       expect(new Set([...winners, fourth.index]).size).toBe(4)
       later()
       expect((await respin(fourth.drawnAt)).status).toBe(409) // everyone has won
+      // Earlier winners' ids are saved apart from the draw: no release, older ones included, sends them.
+      const saved = (store as unknown as { getSetting(key: string): object }).getSetting(`wheel-draw:${id}`)
+      expect(Object.keys(saved).sort()).toEqual(["drawnAt", "earlier", "index", "winner", "winnerUserId"])
 
       const phones = await Promise.all(
         ["socio", "admin"].map(async (as) => (await call("/api/audience/stage", { as })).json()),
@@ -348,7 +351,7 @@ describe("wheel entries", () => {
           earlier: third.earlier.map(({ name }: { name: string }) => name).concat(third.winner.name),
         })
         expect(results.names[results.winnerAt]).toBe(fourth.winner.name)
-        expect(JSON.stringify(phone)).not.toContain("earlierUserIds")
+        expect(JSON.stringify(phone)).not.toContain("userIds")
         expect(JSON.stringify(phone)).not.toContain("extra-")
       }
       const outcomes = phones.map((phone) => phone.stages[0].outcome)

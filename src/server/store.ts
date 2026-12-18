@@ -204,8 +204,16 @@ export interface AudienceCounts {
  * leaves the server: results only carry `publicDraw(...)`.
  */
 type SavedDraw<Draw> = Draw & { winnerUserId?: string | null }
-/** A wheel's draw also keeps who won its earlier spins, so they can't win again. */
-type SavedWheelDraw = SavedDraw<WheelDraw> & { earlierUserIds?: string[] }
+type SavedWheelDraw = SavedDraw<WheelDraw>
+/**
+ * Who won a wheel's earlier spins, so they can't win again, saved apart from the draw under
+ * `wheel-winners:` so that no release, older ones included, can send their ids out with it. Valid
+ * only for the spin whose `drawnAt` it names: a reset and a new first spin leave it behind.
+ */
+interface WheelEarlierWinners {
+  drawnAt: number
+  userIds: string[]
+}
 type AnySavedDraw =
   | SavedDraw<NumberLotteryDraw>
   | SavedDraw<NumberEstimateDraw>
@@ -674,6 +682,7 @@ export class Store {
       `number-draw:${activityId}`,
       `quiz-draw:${activityId}`,
       `wheel-draw:${activityId}`,
+      `wheel-winners:${activityId}`,
       `opened-at:${activityId}`,
     ])
       this.db.prepare("DELETE FROM settings WHERE key = ?").run(key)
@@ -1037,7 +1046,8 @@ export class Store {
     const score = this.db
       .prepare("SELECT points FROM scores WHERE activity_id = ? AND user_id = ?")
       .get(activity.id, userId) as { points: number } | undefined
-    const wonBefore = "earlierUserIds" in draw && Boolean(draw.earlierUserIds?.includes(userId))
+    const wonBefore =
+      activity.type === wheel.type && this.wheelEarlierWinners(activity.id, draw.drawnAt).includes(userId)
     return {
       draw: publicDraw(draw),
       youWon: draw.winnerUserId === userId,
@@ -1156,7 +1166,11 @@ export class Store {
     if (last.drawnAt !== after) return this.getResults(activity.id)
     this.assertLive(activity)
     if (Date.now() - last.drawnAt < RESPIN_AFTER_MS) throw new StoreError(409, "The wheel is still spinning")
-    const winners = new Set([...(last.earlierUserIds ?? []), last.winnerUserId])
+    const earlierUserIds = [
+      ...this.wheelEarlierWinners(activity.id, last.drawnAt),
+      ...(last.winnerUserId ? [last.winnerUserId] : []),
+    ]
+    const winners = new Set(earlierUserIds)
     const entries = this.listResponses(activity.id)
     const left = entries.flatMap((entry, index) => (winners.has(entry.userId) ? [] : [index]))
     if (!left.length) throw new StoreError(409, "Everyone on the wheel has already won")
@@ -1169,13 +1183,22 @@ export class Store {
       // Never the same millisecond as the spin before: phones tell spins apart by it.
       drawnAt: Math.max(Date.now(), last.drawnAt + 1),
       earlier: [...(last.earlier ?? []), { name: last.winner.name, index: last.index }],
-      earlierUserIds: [...(last.earlierUserIds ?? []), ...(last.winnerUserId ? [last.winnerUserId] : [])],
     }
+    this.setSetting(`wheel-winners:${activity.id}`, {
+      drawnAt: draw.drawnAt,
+      userIds: earlierUserIds,
+    } satisfies WheelEarlierWinners)
     this.setSetting(`wheel-draw:${activity.id}`, draw)
     // Results first, as for the first spin; then each phone's outcome: who won, whether it's them.
     this.events.emit("results", activity.id)
     this.events.emit("outcome", activity.id)
     return this.getResults(activity.id)
+  }
+
+  /** The account ids of who won a wheel's spins before the one drawn at `drawnAt`. */
+  private wheelEarlierWinners(activityId: string, drawnAt: number): string[] {
+    const saved = this.getSetting<WheelEarlierWinners>(`wheel-winners:${activityId}`)
+    return saved?.drawnAt === drawnAt ? saved.userIds : []
   }
 
   /** Reveal a configured real figure without exposing other participants' guesses. */
@@ -2887,7 +2910,7 @@ function gameRules(config: unknown): unknown {
 
 function publicDraw(draw: AnySavedDraw | undefined): object | null {
   if (!draw) return null
-  const { winnerUserId: _, earlierUserIds: __, ...rest } = draw as SavedWheelDraw
+  const { winnerUserId: _, ...rest } = draw
   return rest
 }
 
