@@ -21,6 +21,17 @@ const loaders: Partial<Record<ThemeId, () => Promise<Look>>> = {
   epiphany: () => import("./epiphany.tsx").then((file) => file.epiphanyLook),
   valentine: () => import("./valentine.tsx").then((file) => file.valentineLook),
   carnival: () => import("./carnival.tsx").then((file) => file.carnivalLook),
+  remembrance: () => import("./remembrance.tsx").then((file) => file.remembranceLook),
+  "womens-day": () => import("./womens-day.tsx").then((file) => file.womensDayLook),
+  spring: () => import("./spring.tsx").then((file) => file.springLook),
+  easter: () => import("./easter.tsx").then((file) => file.easterLook),
+  liberation: () => import("./liberation.tsx").then((file) => file.liberationLook),
+  "labour-day": () => import("./labour-day.tsx").then((file) => file.labourDayLook),
+  "republic-day": () => import("./republic-day.tsx").then((file) => file.republicDayLook),
+  summer: () => import("./summer.tsx").then((file) => file.summerLook),
+  ferragosto: () => import("./ferragosto.tsx").then((file) => file.ferragostoLook),
+  autumn: () => import("./autumn.tsx").then((file) => file.autumnLook),
+  halloween: () => import("./halloween.tsx").then((file) => file.halloweenLook),
 }
 
 /** Whether the theme has its own look (it may still be a draft, not pickable in Settings). */
