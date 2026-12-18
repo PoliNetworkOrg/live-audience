@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useLocation } from "wouter"
 import { activityUIs } from "../../activities/ui-registry.ts"
+import type { WheelResults } from "../../activities/wheel/definition.ts"
 import { ApiError, api, useApi, useEventStream } from "../api.ts"
 import { tr, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
@@ -621,7 +622,24 @@ function ResultsPanel({ activity }: { activity: Activity }) {
   }
   const { lang } = useLang()
   const drawLabel = drawText(activity.type, lang, ui?.definition.drawLabel)
-  const decided = Boolean((results?.results as { draw?: unknown } | undefined)?.draw)
+  const drawn = (results?.results as { draw?: { drawnAt: number } | null } | undefined)?.draw
+  const decided = Boolean(drawn)
+  // A wheel spins again for one more prize, without a reset, while someone hasn't won yet.
+  const wheelResults = activity.type === "wheel" ? (results?.results as WheelResults | undefined) : undefined
+  const winners = wheelResults?.draw ? (wheelResults.draw.earlier?.length ?? 0) + 1 : 0
+  const canRespin = Boolean(wheelResults?.draw) && winners < (wheelResults?.totalParticipants ?? 0)
+  const respin = async () => {
+    if (!drawn) return
+    try {
+      await api(`/api/admin/activities/${activity.id}/respin`, {
+        method: "POST",
+        body: { after: drawn.drawnAt },
+      })
+      setDrawError(null)
+    } catch (e) {
+      setDrawError(e instanceof Error ? e.message : String(e))
+    }
+  }
 
   return (
     <Card className="space-y-5 self-start">
@@ -635,6 +653,19 @@ function ResultsPanel({ activity }: { activity: Activity }) {
         <Button variant="primary" className="w-full" onClick={() => void draw()}>
           {drawLabel}
         </Button>
+      )}
+      {canRespin && (
+        <div className="space-y-1.5">
+          <Button className="w-full" onClick={() => void respin()}>
+            <Icon name="rotate-ccw" /> {t({ it: "Gira di nuovo", en: "Spin again" })}
+          </Button>
+          <p className="text-xs text-slate-500">
+            {t({
+              it: "Per un altro premio: chi ha già vinto resta sulla ruota ma non può vincere di nuovo.",
+              en: "For one more prize: past winners stay on the wheel but can't win again.",
+            })}
+          </p>
+        </div>
       )}
       {drawError && <p className="text-sm text-rose-600">{drawError}</p>}
       {results &&

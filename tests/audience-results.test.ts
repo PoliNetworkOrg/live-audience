@@ -37,13 +37,17 @@ describe("live results on phones", () => {
     const entries = Array.from({ length: 30 }, (_, index) => entry(String(index), {}))
     const results = wheel.aggregate({ prompt: "?" }, entries)
     const shared = wheel.audienceResults?.(
-      { ...results, draw: { winner: { name: "Name 2" }, index: 2, drawnAt: 1 } },
+      {
+        ...results,
+        draw: { winner: { name: "Name 2" }, index: 2, drawnAt: 1, earlier: [{ name: "Name 7" }] },
+      },
       { open: false },
     )
     expect(shared).toEqual({
       total: 30,
       names: results.names.slice(-PHONE_WHEEL_NAMES),
       winner: "Name 2",
+      earlier: ["Name 7"],
     })
   })
 

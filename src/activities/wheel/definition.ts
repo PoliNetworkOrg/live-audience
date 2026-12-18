@@ -6,8 +6,16 @@ export type WheelConfig = z.infer<typeof configSchema>
 /** Joining is the whole answer: the name on the wheel comes from the IdP. */
 const responseSchema = z.object({})
 export type WheelResponse = z.infer<typeof responseSchema>
-/** The spin's outcome, drawn by the server: `index` is the winner's place in `names`. */
-export type WheelDraw = { winner: { name: string }; index: number; drawnAt: number }
+/**
+ * The spin's outcome, drawn by the server: `index` is the winner's place in `names`. Spun again
+ * without a reset, `earlier` lists who won the spins before, oldest first: they can't win again.
+ */
+export type WheelDraw = {
+  winner: { name: string }
+  index: number
+  drawnAt: number
+  earlier?: { name: string }[]
+}
 export type WheelResults = {
   prompt: string
   totalParticipants: number
@@ -15,7 +23,13 @@ export type WheelResults = {
   draw: WheelDraw | null
 }
 /** What phones get: enough to draw a wheel and spin it, not the whole list of names. */
-export type WheelAudienceResults = { total: number; names: string[]; winner: string | null }
+export type WheelAudienceResults = {
+  total: number
+  names: string[]
+  winner: string | null
+  /** Who won the spins before this one, oldest first. */
+  earlier: string[]
+}
 
 /** How many names a phone puts on its wheel: more would not be readable. */
 export const PHONE_WHEEL_NAMES = 16
@@ -41,5 +55,6 @@ export const wheel = defineActivity<WheelConfig, WheelResponse, WheelResults>({
     total: totalParticipants,
     names: names.slice(-PHONE_WHEEL_NAMES),
     winner: draw?.winner.name ?? null,
+    earlier: draw?.earlier?.map(({ name }) => name) ?? [],
   }),
 })

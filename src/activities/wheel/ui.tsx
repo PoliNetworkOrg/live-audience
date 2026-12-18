@@ -69,20 +69,25 @@ function PhoneWheel({
   names,
   winnerIndex,
   drawnAt,
+  round,
   spinning,
   mine,
 }: {
   names: string[]
   winnerIndex: number | null
   drawnAt: number | undefined
+  /** How many spins came before this one without a reset: each spins on from the last. */
+  round: number
   spinning: boolean
   mine: string | null
 }) {
   const segments = names.length ? names : Array.from({ length: 8 }, () => "")
   const size = 360 / segments.length
   // Six turns, then the winner's segment under the pointer; a touch off its centre, as wheels do.
+  // Each spin again adds six more turns, so it carries on from where the last one stopped.
   const jitter = drawnAt === undefined ? 0 : ((drawnAt % 1000) / 1000 - 0.5) * 0.6 * size
-  const target = winnerIndex === null ? 0 : 360 * 6 - (winnerIndex + 0.5) * size + jitter
+  const start = 360 * 6 * round
+  const target = winnerIndex === null ? 0 : start + 360 * 6 - (winnerIndex + 0.5) * size + jitter
   const reduced = useReducedMotion()
   const wheelRef = useRef<SVGSVGElement>(null)
   // While people join it turns slowly, written straight to the element: when the draw comes, the
@@ -136,7 +141,7 @@ function PhoneWheel({
             winnerIndex === null
               ? undefined
               : {
-                  transform: `rotate(${still ? 0 : target}deg)`,
+                  transform: `rotate(${still ? start : target}deg)`,
                   transition:
                     spinning && !still ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.6, 0.08, 1)` : "none",
                 }
@@ -262,12 +267,19 @@ function Audience({
   }
   const winner = outcome?.draw.winner.name ?? live?.winner ?? null
   const drawnAt = outcome?.draw.drawnAt
+  // From the same source as the winner: live results may run a moment ahead of the outcome.
+  const earlier = outcome ? (outcome.draw.earlier?.map(({ name }) => name) ?? []) : (live?.earlier ?? [])
+  const round = earlier.length
   const spinning = useRevealing(winner === null ? undefined : drawnAt, SPIN_MS + 400)
-  // The first draw spins on from the slow turn; another one without a reset seen in between (missed
-  // while offline) gets a fresh wheel, or it would only nudge from where the last spin stopped.
-  const firstDraw = useRef(drawnAt)
-  if (drawnAt === undefined || firstDraw.current === undefined) firstDraw.current = drawnAt
-  const wheelKey = drawnAt === firstDraw.current ? "first" : String(drawnAt)
+  // The first draw spins on from the slow turn, and each spin again from where the last one
+  // stopped. Another first draw without a reset seen in between (missed while offline) gets a
+  // fresh wheel, or it would only nudge from where the last spin stopped.
+  const seen = useRef({ drawnAt, round, key: "first" })
+  if (drawnAt !== seen.current.drawnAt) {
+    const fresh = drawnAt !== undefined && seen.current.drawnAt !== undefined && round <= seen.current.round
+    seen.current = { drawnAt, round, key: fresh ? String(drawnAt) : seen.current.key }
+  }
+  const wheelKey = seen.current.key
   // The winner is always on the phone's wheel, even if they joined long before the latest names.
   const names = [...(live?.names ?? [])]
   if (winner !== null && !names.includes(winner)) names.splice(0, names.length ? 1 : 0, winner)
@@ -284,6 +296,7 @@ function Audience({
             names={names}
             winnerIndex={winnerIndex}
             drawnAt={drawnAt}
+            round={round}
             spinning={spinning}
             mine={response ? me.name : null}
           />
@@ -317,6 +330,10 @@ function Audience({
           <Verdict tone="win" icon="trophy" title="Hai vinto!">
             La ruota si è fermata su di te: <b>{winner}</b>. Complimenti!
           </Verdict>
+        ) : outcome?.youWonBefore ? (
+          <Verdict tone="win" icon="trophy" title="Hai già vinto">
+            La ruota si era fermata su di te al giro prima. Stavolta ha vinto <b>{winner}</b>.
+          </Verdict>
         ) : response ? (
           <Verdict tone="lose" icon="circle-x" title="Non stavolta">
             Ha vinto <b>{winner}</b>. Andrà meglio la prossima volta!
@@ -341,6 +358,12 @@ function Audience({
       ) : (
         <Hint className="text-center">Una sola iscrizione a persona.</Hint>
       )}
+      {winner !== null && !spinning && earlier.length > 0 && (
+        <p className="text-center text-sm text-pretty text-slate-500">
+          {earlier.length === 1 ? "Al giro prima aveva vinto" : "Ai giri prima avevano vinto"}{" "}
+          <b className="font-medium text-slate-700">{earlier.join(", ")}</b>
+        </p>
+      )}
     </div>
   )
 }
@@ -360,6 +383,12 @@ function Results({ results }: { config: WheelConfig; results: WheelResults }) {
           {t({ it: "Vincitore", en: "Winner" })}: {results.draw.winner.name}
         </p>
       )}
+      {results.draw?.earlier?.length ? (
+        <p className="text-sm text-slate-500">
+          {t({ it: "Giri prima", en: "Earlier spins" })}:{" "}
+          {results.draw.earlier.map(({ name }) => name).join(", ")}
+        </p>
+      ) : null}
       <ol className="max-h-80 list-decimal space-y-1.5 overflow-auto pl-6 text-sm text-slate-700 marker:font-display marker:text-slate-400">
         {results.names.map((name, index) => (
           <li

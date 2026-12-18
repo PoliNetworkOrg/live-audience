@@ -204,11 +204,13 @@ export interface AudienceCounts {
  * leaves the server: results only carry `publicDraw(...)`.
  */
 type SavedDraw<Draw> = Draw & { winnerUserId?: string | null }
+/** A wheel's draw also keeps who won its earlier spins, so they can't win again. */
+type SavedWheelDraw = SavedDraw<WheelDraw> & { earlierUserIds?: string[] }
 type AnySavedDraw =
   | SavedDraw<NumberLotteryDraw>
   | SavedDraw<NumberEstimateDraw>
   | SavedDraw<MemoryQuizDraw>
-  | SavedDraw<WheelDraw>
+  | SavedWheelDraw
 
 /** The types decided by a draw, whose outcome phones show. */
 const DRAWN_TYPES = [numberLottery.type, numberEstimate.type, memoryQuiz.type, wheel.type]
@@ -217,6 +219,8 @@ const DRAWN_TYPES = [numberLottery.type, numberEstimate.type, memoryQuiz.type, w
 export interface AudienceOutcome {
   draw: unknown
   youWon: boolean
+  /** A wheel spun again: this person won one of the spins before. */
+  youWonBefore?: boolean
   /** What this person scored in the activity, or null if they did not take part. */
   points: number | null
 }
@@ -310,6 +314,11 @@ export interface StoreEvents {
    * who sees it may have changed. Checked once per change, not once per connected phone.
    */
   visibility: []
+  /**
+   * A decided game was decided again (a wheel spun again) with nothing else changing on its stage:
+   * phones showing it fetch their outcome anew.
+   */
+  outcome: [activityId: string]
 }
 
 interface ActivityRow {
@@ -1028,7 +1037,13 @@ export class Store {
     const score = this.db
       .prepare("SELECT points FROM scores WHERE activity_id = ? AND user_id = ?")
       .get(activity.id, userId) as { points: number } | undefined
-    return { draw: publicDraw(draw), youWon: draw.winnerUserId === userId, points: score?.points ?? null }
+    const wonBefore = "earlierUserIds" in draw && Boolean(draw.earlierUserIds?.includes(userId))
+    return {
+      draw: publicDraw(draw),
+      youWon: draw.winnerUserId === userId,
+      ...(wonBefore ? { youWonBefore: true } : {}),
+      points: score?.points ?? null,
+    }
   }
 
   /**
@@ -1125,6 +1140,40 @@ export class Store {
     // Results first: the phones' next look at the stage carries the winner.
     this.events.emit("results", activity.id)
     announceClosed()
+    return this.getResults(activity.id)
+  }
+
+  /**
+   * Spins a wheel again without a reset, for one more prize: a new winner among those who haven't
+   * won yet, everyone on the wheel still on it. `after` is the `drawnAt` of the spin being
+   * replaced: a retried or doubled request finds it already replaced and spins nothing more.
+   */
+  respinWheel(idOrSlug: string, after: number) {
+    const activity = this.requireActivity(idOrSlug)
+    if (activity.type !== wheel.type) throw new StoreError(400, "This activity is not a wheel")
+    const last = this.getSetting(`wheel-draw:${activity.id}`) as SavedWheelDraw | undefined
+    if (!last) throw new StoreError(409, "Spin the wheel first")
+    if (last.drawnAt !== after) return this.getResults(activity.id)
+    this.assertLive(activity)
+    const winners = new Set([...(last.earlierUserIds ?? []), last.winnerUserId])
+    const entries = this.listResponses(activity.id)
+    const left = entries.flatMap((entry, index) => (winners.has(entry.userId) ? [] : [index]))
+    if (!left.length) throw new StoreError(409, "Everyone on the wheel has already won")
+    const index = left[randomInt(left.length)] as number
+    const winner = entries[index] as StoredResponse
+    const draw: SavedWheelDraw = {
+      winner: { name: winner.userName },
+      index,
+      winnerUserId: winner.userId,
+      // Never the same millisecond as the spin before: phones tell spins apart by it.
+      drawnAt: Math.max(Date.now(), last.drawnAt + 1),
+      earlier: [...(last.earlier ?? []), last.winner],
+      earlierUserIds: [...(last.earlierUserIds ?? []), ...(last.winnerUserId ? [last.winnerUserId] : [])],
+    }
+    this.setSetting(`wheel-draw:${activity.id}`, draw)
+    // Results first, as for the first spin; then each phone's outcome: who won, whether it's them.
+    this.events.emit("results", activity.id)
+    this.events.emit("outcome", activity.id)
     return this.getResults(activity.id)
   }
 
@@ -2837,7 +2886,7 @@ function gameRules(config: unknown): unknown {
 
 function publicDraw(draw: AnySavedDraw | undefined): object | null {
   if (!draw) return null
-  const { winnerUserId: _, ...rest } = draw
+  const { winnerUserId: _, earlierUserIds: __, ...rest } = draw as SavedWheelDraw
   return rest
 }
 
