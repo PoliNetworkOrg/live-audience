@@ -2,6 +2,7 @@ import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
 import { r1, scatter, TRI } from "./liberation.tsx"
+import { PN, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./labour-day.css"
 
@@ -10,6 +11,9 @@ import "./labour-day.css"
  * concert, its stage lit, searchlights sweeping, string lights over the crowd; on the waiting screen
  * a worker's bench with turning gears, a hard hat, a wrench and red carnations tied with the
  * tricolour. Carnation red as the main hue, hard-hat yellow as the accent, denim and steel in support.
+ *
+ * PoliNetwork works too: its logo is the sticker on the hard hat and the cap on the big gear's hub,
+ * a blue PoliNetwork flag waves over the crowd at the concert, and the denim is PoliNetwork blue.
  */
 
 const W = {
@@ -32,8 +36,8 @@ const W = {
   brass: "oklch(80% 0.11 82)",
   brassDeep: "oklch(56% 0.1 70)",
   // Denim and steel.
-  denim: "oklch(47% 0.09 252)",
-  denimDeep: "oklch(32% 0.07 256)",
+  denim: PN.blue,
+  denimDeep: PN.navy,
   denimLight: "oklch(86% 0.04 245)",
   steelLight: "oklch(95% 0.008 250)",
   steel: "oklch(78% 0.015 250)",
@@ -209,10 +213,11 @@ function HardHat() {
       />
       <ellipse cx="-14" cy="-38" rx="3" ry="1.6" fill="white" opacity="0.7" transform="rotate(-40 -14 -38)" />
       <path d="M-50 2 C-50 -6 -30 -9 0 -9" stroke="white" strokeWidth="1.2" fill="none" opacity="0.6" />
-      <g transform="translate(22 -20)">
-        <circle r="7.2" fill="white" opacity="0.92" />
-        <circle r="7.2" fill="none" stroke={W.amber} strokeWidth="0.8" />
-        <path d={GEAR} transform="translate(-5 -5) scale(0.5)" fill={W.carnation} />
+      {/* PoliNetwork's sticker, a little curved with the shell. */}
+      <g transform="translate(21 -21) rotate(8) scale(0.92 1)">
+        <circle r="8.6" fill={W.amber} opacity="0.35" transform="translate(0.6 0.8)" />
+        <PnLogo size={16.4} rim={PN.navy} />
+        <path d="M-5.6 -4.2 A7 7 0 0 1 -1 -7" stroke="white" strokeWidth="1" fill="none" opacity="0.45" />
       </g>
     </g>
   )
@@ -518,6 +523,33 @@ function Stage() {
           <ellipse cx="0" cy="7" rx="4" ry="3" fill={W.plum} />
         </g>
       ))}
+      {/* Someone in the crowd waving PoliNetwork's flag. */}
+      <g transform="translate(1014 300)">
+        <path d="M0 -24 L-3 -118" stroke={W.iron} strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="-3" cy="-119" r="2.4" fill={W.brass} />
+        <g className="labour-wave" style={{ transformOrigin: "-3px -116px" }}>
+          <path
+            d="M-2 -116 C10 -121 22 -111 36 -116 C42 -118 48 -117 52 -114 L52 -82 C46 -85 40 -86 34 -84 C20 -79 10 -89 -2 -84 Z"
+            fill={PN.blue}
+          />
+          <path
+            d="M-2 -116 C10 -121 22 -111 36 -116 C42 -118 48 -117 52 -114"
+            stroke="white"
+            strokeWidth="1"
+            fill="none"
+            opacity="0.4"
+          />
+          <path
+            d="M16 -114 C22 -108 22 -92 16 -86"
+            stroke={PN.navy}
+            strokeWidth="5"
+            fill="none"
+            opacity="0.35"
+          />
+          <PnLogo x={25} y={-100} size={22} rim={null} />
+        </g>
+        <path d="M-2 -30 L-4 -12" stroke={W.plum} strokeWidth="7" strokeLinecap="round" />
+      </g>
       <path d={CROWD_FRONT} fill={W.carnationLight} opacity="0.45" transform="translate(0 -1.6)" />
       <path d={CROWD_FRONT} fill={`url(#${id}-crowd)`} />
     </svg>
@@ -739,8 +771,9 @@ function Hero() {
             opacity="0.5"
           />
         </g>
-        <circle cx={BIG.cx} cy={BIG.cy} r="13" fill={W.iron} opacity="0.85" />
-        <circle cx={BIG.cx} cy={BIG.cy} r="6" fill={`url(#${steel})`} />
+        {/* The hub, capped with PoliNetwork's badge: it stays upright while the gear turns. */}
+        <circle cx={BIG.cx} cy={BIG.cy} r="14" fill={W.iron} opacity="0.85" />
+        <PnLogo x={BIG.cx} y={BIG.cy} size={24} ring={W.steelLight} rim={PN.navy} />
         <path d={SMALL_GEAR} fill={W.inkBrown} opacity="0.14" transform="translate(3 5)" />
         <g className="labour-turn-back" style={{ transformOrigin: `${SMALL.cx}px ${SMALL.cy}px` }}>
           <path d={SMALL_GEAR} fill={`url(#${brass})`} stroke={W.brassDeep} strokeWidth="0.8" />
@@ -895,14 +928,14 @@ export const labourDayLook: Look = {
   words: {
     kind: "pills",
     strong: { fill: sheen("oklch(55% 0.19 24)", W.carnationDeep), text: "white" },
-    weak: { fill: sheen("oklch(62% 0.08 250)", W.denimDeep), text: "white" },
+    weak: { fill: sheen("oklch(58% 0.13 256)", W.denimDeep), text: "white" },
     mine: { fill: sheen(W.yellowLight, W.yellow), text: W.inkBrown },
     cap: null,
   },
   podium: [
     { fill: sheen(W.yellowLight, W.amber), text: W.inkBrown },
     { fill: sheen("oklch(55% 0.19 24)", W.carnationDeep), text: "white" },
-    { fill: sheen("oklch(62% 0.08 250)", W.denimDeep), text: "white" },
+    { fill: sheen("oklch(58% 0.13 256)", W.denimDeep), text: "white" },
   ],
   Hero,
   Topper,

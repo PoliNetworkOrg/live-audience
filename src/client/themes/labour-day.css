@@ -132,6 +132,19 @@
   }
 }
 
+/* PoliNetwork's flag over the crowd, waved from side to side. */
+.labour-wave {
+  animation: labour-wave 2.6s ease-in-out infinite alternate;
+}
+@keyframes labour-wave {
+  from {
+    transform: rotate(-7deg) skewY(2deg);
+  }
+  to {
+    transform: rotate(5deg) skewY(-2deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .labour-fall {
     display: none;
@@ -144,6 +157,7 @@
   .labour-turn,
   .labour-turn-back,
   .labour-cloud,
+  .labour-wave,
   .labour-twinkle {
     animation: none;
   }

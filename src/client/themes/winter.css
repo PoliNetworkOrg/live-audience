@@ -121,17 +121,167 @@
   }
 }
 
+/*
+ * The snowball fight, a 6 s loop: the child on the left winds up and throws over the top, the ball
+ * flies in an arc and bursts on the other fort while the other child ducks behind it; half a loop
+ * later the other one throws back (the same keyframes, mirrored and delayed by half a loop).
+ */
+.winter-throw {
+  animation: winter-throw 6s linear infinite both;
+  animation-delay: var(--throw-delay, 0s);
+}
+@keyframes winter-throw {
+  /* The hand hangs forward, swings back and up, comes over the top and follows through. */
+  0%,
+  2% {
+    transform: rotate(-20deg);
+    animation-timing-function: ease-in-out;
+  }
+  9% {
+    transform: rotate(140deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  12% {
+    transform: rotate(250deg);
+    animation-timing-function: ease-out;
+  }
+  22%,
+  100% {
+    transform: rotate(340deg);
+  }
+}
+.winter-ball-x,
+.winter-ball-y,
+.winter-puff,
+.winter-duck {
+  animation-duration: 6s;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.winter-ball-x {
+  animation-name: winter-ball-x;
+  animation-timing-function: linear;
+}
+@keyframes winter-ball-x {
+  0%,
+  11% {
+    transform: translateX(0);
+  }
+  27%,
+  100% {
+    transform: translateX(var(--dx, 0px));
+  }
+}
+.winter-ball-y {
+  animation-name: winter-ball-y;
+  opacity: 0;
+}
+@keyframes winter-ball-y {
+  0%,
+  10.9% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  11% {
+    opacity: 1;
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.6, 1);
+  }
+  19% {
+    transform: translateY(var(--apex, -20px));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.3);
+  }
+  27% {
+    opacity: 1;
+    transform: translateY(var(--dy, 0px));
+  }
+  27.5%,
+  100% {
+    opacity: 0;
+    transform: translateY(var(--dy, 0px));
+  }
+}
+.winter-puff {
+  animation-name: winter-puff;
+  animation-timing-function: ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+@keyframes winter-puff {
+  0%,
+  26.9% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  27.5% {
+    opacity: 1;
+    transform: scale(0.8);
+  }
+  37%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6) translateY(-3px);
+  }
+}
+.winter-duck {
+  animation-name: winter-duck;
+}
+@keyframes winter-duck {
+  0%,
+  18% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+  }
+  22% {
+    transform: translateY(20px);
+  }
+  34% {
+    transform: translateY(20px);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1.3);
+  }
+  40%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* PoliNetwork's flag, flapping on its pole. */
+.winter-flag {
+  animation: winter-flag 2.4s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+@keyframes winter-flag {
+  from {
+    transform: skewY(-3deg) scaleX(0.96);
+  }
+  to {
+    transform: skewY(4deg) scaleX(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .winter-fall,
   .winter-flake,
-  .winter-steam {
+  .winter-steam,
+  .winter-ball-y,
+  .winter-puff {
     display: none;
   }
   .winter-twinkle,
   .winter-glow,
   .winter-wave,
-  .winter-sway {
+  .winter-sway,
+  .winter-throw,
+  .winter-ball-x,
+  .winter-duck,
+  .winter-flag {
     animation: none;
+  }
+  /* The children stand still behind their forts, arms down. */
+  .winter-throw {
+    transform: rotate(-20deg);
   }
   .winter-twinkle {
     opacity: 0.8;

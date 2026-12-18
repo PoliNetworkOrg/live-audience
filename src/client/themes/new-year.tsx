@@ -1,12 +1,14 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PN_DOTTED, PN_LINKS, PN_NODES, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./new-year.css"
 
 /**
- * New Year's Eve in Milan: a midnight sky over the Duomo, fireworks in champagne, silver, magenta and
- * cyan, and on the waiting screen the year flipping over while a bottle of champagne pops.
+ * New Year's Eve in Milan: a midnight sky over the Duomo, fireworks in champagne, silver, magenta,
+ * and PoliNetwork's blue and white, one of them bursting into PoliNetwork's logo; on the waiting
+ * screen the year flips over, a bottle of champagne pops and the logo bursts above it.
  */
 
 const NY = {
@@ -130,6 +132,165 @@ function Burst({
   )
 }
 
+// ---- PoliNetwork's firework: a shell that bursts into the logo ------------------------------------
+
+/** PoliNetwork's blue, lit up against the night: for rays and sparks. */
+const PN_LIT = "oklch(76% 0.11 255)"
+
+const deg = (radians: number) => round((radians * 180) / Math.PI)
+
+/** A comet from the centre to each node: its angle and length. */
+const PN_TRAILS = PN_NODES.map((node) => ({
+  node,
+  angle: deg(Math.atan2(node.y, node.x)),
+  length: round(Math.hypot(node.x, node.y)),
+}))
+/** The solid links, drawn one after the other from their first node. */
+const PN_DRAWN = PN_LINKS.map(([a, b]) => {
+  const [from, to] = [PN_NODES[a], PN_NODES[b]]
+  return {
+    key: `${a}-${b}`,
+    x: from.x,
+    y: from.y,
+    angle: deg(Math.atan2(to.y - from.y, to.x - from.x)),
+    length: round(Math.hypot(to.x - from.x, to.y - from.y)),
+  }
+})
+/** The white ring of the logo, as a circle of crackling sparks. */
+const PN_RING = Array.from({ length: 30 }, (_, i) => {
+  const angle = (i / 30) * Math.PI * 2
+  return { x: round(Math.sin(angle) * 9.5), y: round(-Math.cos(angle) * 9.5), r: i % 2 ? 0.34 : 0.48 }
+})
+const PN_RAYS = Array.from({ length: 16 }, (_, i) => ({
+  angle: i * 22.5,
+  d: rayPath((i % 2 ? 74 : 96) + (scatter(i, 31) - 0.5) * 10, i % 2 ? 2.4 : 3),
+}))
+
+/**
+ * A shell that bursts into PoliNetwork's logo: rays in blue and white, six sparks flying out to the
+ * six nodes, the links drawing between them, a blue glow for the disc and a ring of crackles, then it
+ * all droops and fades. viewBox −15 −15 30 30, the logo in −10…10. Its timing comes from
+ * `--pn-time` and `--pn-delay`; standing still (reduced motion), it is the finished logo.
+ */
+function PnFirework({
+  size,
+  onLight = false,
+  className,
+  style,
+}: {
+  size: number
+  onLight?: boolean
+  className?: string
+  style?: CSSProperties
+}) {
+  const disc = useSvgId("pn-disc")
+  const ray = useSvgId("pn-ray")
+  const trail = useSvgId("pn-trail")
+  const [rayInk, rayTip] = onLight ? [PN.blue, mix(PN.blue, "white", 60)] : [PN_LIT, "white"]
+  return (
+    <svg
+      aria-hidden
+      viewBox="-15 -15 30 30"
+      width={size}
+      height={size}
+      className={`new-year-pn ${className ?? ""}`}
+      style={style}
+      overflow="visible"
+    >
+      <defs>
+        <radialGradient id={disc}>
+          <stop offset="0" stopColor={mix(PN.blue, "white", 82)} />
+          <stop offset="0.6" stopColor={PN.blue} />
+          <stop offset="0.84" stopColor={PN.blue} stopOpacity="0.92" />
+          <stop offset="1" stopColor={PN.blue} stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={ray} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor={rayInk} stopOpacity="0" />
+          <stop offset="0.7" stopColor={rayInk} stopOpacity="0.85" />
+          <stop offset="1" stopColor={rayTip} />
+        </linearGradient>
+        <linearGradient id={trail} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={onLight ? PN.blue : PN_LIT} stopOpacity="0" />
+          <stop offset="1" stopColor={onLight ? PN.blue : "white"} />
+        </linearGradient>
+      </defs>
+      <g className="new-year-pn-rays">
+        <g transform="scale(0.14)">
+          {PN_RAYS.map((r) => (
+            <path key={r.angle} d={r.d} transform={`rotate(${r.angle})`} fill={`url(#${ray})`} />
+          ))}
+        </g>
+      </g>
+      <circle r="11.4" fill={`url(#${disc})`} className="new-year-pn-disc" />
+      <g fill={PN.white}>
+        {PN_RING.map((spark, i) => (
+          <circle
+            key={`${spark.x}-${spark.y}`}
+            cx={spark.x}
+            cy={spark.y}
+            r={spark.r}
+            className="new-year-pn-ring"
+            style={{ "--i": i % 10 } as CSSProperties}
+          />
+        ))}
+      </g>
+      {PN_TRAILS.map(({ node, angle, length }) => (
+        <g key={node.x} transform={`rotate(${angle})`}>
+          <path
+            d={`M0 0 L${length} ${-node.r * 0.7} L${length} ${node.r * 0.7} Z`}
+            fill={`url(#${trail})`}
+            className="new-year-pn-trail"
+          />
+        </g>
+      ))}
+      <g
+        stroke={PN.white}
+        strokeWidth="0.24"
+        strokeLinecap="round"
+        strokeDasharray="0.01 0.4"
+        className="new-year-pn-dotted"
+      >
+        {PN_DOTTED.map(([a, b]) => (
+          <line
+            key={`${a}-${b}`}
+            x1={PN_NODES[a].x}
+            y1={PN_NODES[a].y}
+            x2={PN_NODES[b].x}
+            y2={PN_NODES[b].y}
+          />
+        ))}
+      </g>
+      {PN_DRAWN.map((link, i) => (
+        <g key={link.key} transform={`translate(${link.x} ${link.y}) rotate(${link.angle})`}>
+          <rect
+            x="0"
+            y="-0.25"
+            width={link.length}
+            height="0.5"
+            rx="0.25"
+            fill={PN.white}
+            className="new-year-pn-link"
+            style={{ "--i": i } as CSSProperties}
+          />
+        </g>
+      ))}
+      {PN_NODES.map((node) => (
+        <g key={node.x} transform={`translate(${node.x} ${node.y})`}>
+          <circle
+            r={node.r}
+            fill={PN.white}
+            // On a white card the flying sparks need an edge; on the disc it disappears into the blue.
+            stroke={onLight ? PN.blue : undefined}
+            strokeWidth={onLight ? 0.35 : undefined}
+            className="new-year-pn-node"
+            style={{ "--x": `${-node.x}px`, "--y": `${-node.y}px` } as CSSProperties}
+          />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 // ---- the scene -------------------------------------------------------------------------------
 
 const FIREWORKS: {
@@ -143,10 +304,61 @@ const FIREWORKS: {
 }[] = [
   { x: "15%", y: "27%", size: 150, colors: [NY.champagne, NY.white], duration: 6.2, delay: -0.3, rise: 300 },
   { x: "84%", y: "24%", size: 126, colors: [NY.magenta, NY.champagne], duration: 7, delay: -2.6, rise: 280 },
-  { x: "56%", y: "34%", size: 170, colors: [NY.cyan, NY.silver], duration: 7.6, delay: -4.8, rise: 340 },
+  // PoliNetwork's: blue and white.
+  { x: "56%", y: "34%", size: 170, colors: [PN_LIT, NY.white], duration: 7.6, delay: -4.8, rise: 340 },
   { x: "22%", y: "55%", size: 118, colors: [NY.silver, NY.magenta], duration: 6.6, delay: -5.4, rise: 240 },
-  { x: "80%", y: "52%", size: 140, colors: [NY.champagne, NY.cyan], duration: 8, delay: -1.4, rise: 260 },
+  { x: "80%", y: "52%", size: 140, colors: [NY.white, PN_LIT], duration: 8, delay: -1.4, rise: 260 },
 ]
+
+/**
+ * Where PoliNetwork's own firework bursts: in the strip of sky between the header and the card on a
+ * phone, and once more beside the card on wide screens.
+ */
+const PN_FIREWORKS = [
+  { left: "71%", top: "max(118px, 15%)", size: 112, duration: 8, delay: -0.6, rise: 260, wide: false },
+  { left: "13%", top: "40%", size: 150, duration: 9, delay: -5.2, rise: 300, wide: true },
+]
+
+function PnFireworkInSky({ left, top, size, duration, delay, rise, wide }: (typeof PN_FIREWORKS)[number]) {
+  const timing = { animationDuration: `${duration}s`, animationDelay: `${delay}s` }
+  return (
+    <div className={wide ? "absolute hidden md:block" : "absolute"} style={{ left, top }}>
+      <span
+        className="new-year-rocket absolute top-0 -left-px block h-16 w-0.5 rounded-full"
+        style={
+          {
+            ...timing,
+            "--rise": `${rise}px`,
+            background: `linear-gradient(${NY.white}, ${PN_LIT} 20%, transparent)`,
+          } as CSSProperties
+        }
+      />
+      <span
+        className="new-year-glow absolute block rounded-full"
+        style={{
+          ...timing,
+          width: size * 1.6,
+          height: size * 1.6,
+          left: -size * 0.8,
+          top: -size * 0.8,
+          background: `radial-gradient(closest-side, ${mix(PN_LIT, "transparent", 30)}, transparent)`,
+        }}
+      />
+      <PnFirework
+        size={size}
+        className="absolute"
+        style={
+          {
+            left: -size / 2,
+            top: -size / 2,
+            "--pn-time": `${duration}s`,
+            "--pn-delay": `${delay}s`,
+          } as CSSProperties
+        }
+      />
+    </div>
+  )
+}
 
 function Firework({ x, y, size, colors, duration, delay, rise }: (typeof FIREWORKS)[number]) {
   const timing = { animationDuration: `${duration}s`, animationDelay: `${delay}s` }
@@ -248,6 +460,9 @@ function Scene() {
         ))}
         {FIREWORKS.map((firework) => (
           <Firework key={firework.x} {...firework} />
+        ))}
+        {PN_FIREWORKS.map((firework) => (
+          <PnFireworkInSky key={firework.left} {...firework} />
         ))}
         <Skyline />
       </div>
@@ -670,7 +885,8 @@ function Bottle({ className }: { className?: string }) {
           stroke={NY.champagne}
           strokeWidth="0.7"
         />
-        <path d={SPARK} transform="translate(24 106) scale(0.6)" fill={NY.indigo} />
+        {/* PoliNetwork's own cuvée: the logo on the label. */}
+        <PnLogo x={30} y={111.5} size={14} />
         <path
           d="M21 124.5 H39 M24 129 H36"
           stroke={NY.champagneDeep}
@@ -683,7 +899,7 @@ function Bottle({ className }: { className?: string }) {
           fill={`url(#${foil})`}
         />
         <path d="M25.5 20 V48" stroke="white" strokeWidth="1.3" strokeLinecap="round" opacity="0.55" />
-        <rect x="22.4" y="38" width="15.2" height="8" rx="1" fill={NY.midnight} />
+        <rect x="22.4" y="38" width="15.2" height="8" rx="1" fill={PN.blue} />
         <path d="M22.4 38.6 H37.6 M22.4 45.4 H37.6" stroke={NY.champagne} strokeWidth="0.8" />
         <path d={SPARK} transform="translate(27.2 39.2) scale(0.28)" fill={NY.champagne} />
         {/* The open mouth, seen once the cork is gone. */}
@@ -741,9 +957,8 @@ function Bottle({ className }: { className?: string }) {
 
 const HERO_BURSTS: { left: number; top: number; size: number; colors: [string, string]; delay: number }[] = [
   // Kept inside the card's padding: higher, they would spill over its top edge onto the sky.
-  { left: 10, top: -2, size: 104, colors: [NY.champagneDeep, NY.magenta], delay: 0 },
-  { left: 144, top: -8, size: 84, colors: [NY.magenta, NY.champagneDeep], delay: 0.45 },
-  { left: 94, top: -14, size: 60, colors: [NY.cyanDeep, NY.champagneDeep], delay: 0.9 },
+  { left: -4, top: 8, size: 84, colors: [NY.champagneDeep, NY.magenta], delay: 0.45 },
+  { left: 160, top: -4, size: 70, colors: [NY.magenta, NY.champagneDeep], delay: 0.9 },
 ]
 
 const HERO_GLINTS = [
@@ -777,6 +992,13 @@ function Hero() {
           <path d={SPARKLE_PATH} fill={NY.champagneDeep} />
         </svg>
       ))}
+      {/* PoliNetwork's shell goes up as the cork pops (a third of the way into the 9 s loop). */}
+      <PnFirework
+        size={104}
+        onLight
+        className="absolute"
+        style={{ left: 66, top: -16, "--pn-time": "9s", "--pn-delay": "1.6s" } as CSSProperties}
+      />
       <div className="absolute bottom-3 left-1">
         <FlipClock />
       </div>
@@ -787,7 +1009,7 @@ function Hero() {
 
 // ---- the piggy bank's hat, and what falls in small boxes ------------------------------------------
 
-/** A striped party hat, midnight and champagne, with a tinsel pompom. */
+/** A party hat striped in PoliNetwork's blue and white, a champagne brim and a tinsel pompom. */
 function Topper() {
   const clip = useSvgId("hat")
   const shade = useSvgId("hat-shade")
@@ -810,24 +1032,17 @@ function Topper() {
           <stop offset="1" stopColor={NY.champagneDeep} />
         </radialGradient>
       </defs>
-      <path d={cone} fill={NY.indigo} />
+      <path d={cone} fill={PN.blue} />
       <g clipPath={`url(#${clip})`}>
         {[-22, -13, -4, 5].map((y) => (
-          <path key={y} d={`M-16 ${y + 6} L16 ${y - 4} V${y} L-16 ${y + 10} Z`} fill={NY.champagne} />
+          <path key={y} d={`M-16 ${y + 6} L16 ${y - 4} V${y} L-16 ${y + 10} Z`} fill={PN.white} />
         ))}
         {[-17.5, -8.5, 0.5].map((y) => (
-          <circle key={y} cx={y / 3} cy={y + 2} r="0.9" fill={NY.silver} />
+          <circle key={y} cx={y / 3} cy={y + 2} r="0.9" fill={NY.champagne} />
         ))}
         <rect x="-12" y="-26" width="24" height="30" fill={`url(#${shade})`} />
       </g>
-      <path
-        d={cone}
-        fill="none"
-        stroke={NY.midnight}
-        strokeWidth="0.8"
-        strokeLinejoin="round"
-        opacity="0.6"
-      />
+      <path d={cone} fill="none" stroke={PN.navy} strokeWidth="0.8" strokeLinejoin="round" opacity="0.6" />
       {/* The brim and the pompom of tinsel. */}
       <path d="M-12 -1 Q0 3 12 -1 L12.5 1.6 Q0 6 -12.5 1.6 Z" fill={NY.champagneDeep} />
       <path d="M-11 -0.4 Q0 3.2 11 -0.4" stroke={NY.champagneLight} strokeWidth="0.8" fill="none" />
@@ -853,7 +1068,7 @@ const GLITTER = Array.from({ length: 14 }, (_, i) => ({
 
 const STREAMERS = Array.from({ length: 6 }, (_, i) => ({
   left: round(((i + 0.5) / 6) * 100 + (scatter(i, 60) - 0.5) * 10),
-  color: [NY.magenta, NY.champagneDeep, NY.cyan, NY.indigo][i % 4] as string,
+  color: [NY.magenta, NY.champagneDeep, PN.blue, NY.cyan, PN.navy, NY.indigo][i % 6] as string,
   duration: round(7 + scatter(i, 61) * 4),
   delay: round(-scatter(i, 62) * 11),
   drift: round((scatter(i, 63) - 0.5) * 60),
@@ -941,7 +1156,7 @@ export const newYearLook: Look = {
     segments: [
       { fill: NY.midnight, text: NY.white },
       { fill: NY.champagne, text: NY.navy },
-      { fill: NY.indigo, text: NY.white },
+      { fill: PN.blue, text: NY.white },
       { fill: NY.silver, text: NY.navy },
       // A shade deeper than `magenta`, so the small white names read well (4.5:1).
       { fill: "oklch(55% 0.22 352)", text: NY.white },
@@ -950,9 +1165,9 @@ export const newYearLook: Look = {
     mine: { fill: NY.cyan, text: NY.navy },
     rim: NY.navy,
     seam: NY.champagneDeep,
-    bulbs: [NY.champagne, NY.white, NY.magenta, NY.cyan],
+    bulbs: [NY.champagne, NY.white, NY.magenta, PN_LIT],
   },
-  confetti: [NY.champagne, NY.silver, NY.magenta, NY.cyan, NY.indigo, NY.white, NY.champagneDeep],
+  confetti: [NY.champagne, NY.silver, NY.magenta, PN.blue, NY.cyan, PN.white, NY.indigo, NY.champagneDeep],
   bars: {
     mine: stripes(NY.champagneDeep, NY.champagne),
     other: stripes(NY.silverDeep, NY.silver),

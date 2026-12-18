@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./ferragosto.css"
 
@@ -7,6 +8,8 @@ import "./ferragosto.css"
  * Ferragosto, the 15th of August: a beach evening as the sun sets into a violet sea, festoon
  * lights strung between two umbrella pines, a grill with skewers sending up soft smoke and
  * watermelon on a blanket. Magenta and dusky violet, with the last sun's gold as the accent.
+ * It is PoliNetwork's barbecue: its logo is enamelled on the grill, its blue-and-white cooler keeps
+ * the drinks cold beside it, and the cook's toque wears its badge.
  */
 
 const DUSK = {
@@ -280,6 +283,17 @@ function Grill({ smoke = true }: { smoke?: boolean }) {
         opacity="0.45"
       />
       <rect x="54" y="84" width="12" height="3" rx="1.5" fill={DUSK.steel} opacity="0.7" />
+      {/* PoliNetwork's badge enamelled on the bowl, catching the coals' light along its top. */}
+      <circle cx="60.6" cy="70.8" r="8.6" fill="black" opacity="0.3" />
+      <PnLogo x={60} y={70} size={16} />
+      <path
+        d="M53.6 65.2 A8 8 0 0 1 64.6 63.4"
+        stroke={DUSK.apricot}
+        strokeWidth="0.9"
+        strokeLinecap="round"
+        opacity="0.55"
+        fill="none"
+      />
       {/* The open bowl: glowing coals, the grate, the skewers on it. */}
       <ellipse cx="60" cy="51" rx="46" ry="9" fill={mix(DUSK.enamel, "black", 50)} />
       <ellipse cx="60" cy="52" rx="42" ry="7" fill={`url(#${id}-f)`} />
@@ -318,6 +332,56 @@ function Grill({ smoke = true }: { smoke?: boolean }) {
             style={{ animationDelay: `${i * 1.5}s` }}
           />
         ))}
+    </g>
+  )
+}
+
+// ---- the cooler --------------------------------------------------------------------------------
+
+/**
+ * PoliNetwork's cooler: a blue box with a white lid and handle, the logo on the front.
+ * viewBox 0 0 50 44, standing on the ground at y 40.
+ */
+function Cooler() {
+  const id = useSvgId("cooler")
+  return (
+    <g>
+      <defs>
+        <linearGradient id={`${id}-b`} x1="0" y1="0" x2="1" y2="0.5">
+          <stop offset="0" stopColor={mix(PN.blue, "white", 72)} />
+          <stop offset="0.5" stopColor={PN.blue} />
+          <stop offset="1" stopColor={mix(PN.navy, DUSK.plum, 55)} />
+        </linearGradient>
+        <linearGradient id={`${id}-l`} x1="0" y1="0" x2="1" y2="0.6">
+          <stop offset="0" stopColor="white" />
+          <stop offset="0.6" stopColor={DUSK.cream} />
+          <stop offset="1" stopColor={DUSK.lavender} />
+        </linearGradient>
+        <radialGradient id={`${id}-s`}>
+          <stop offset="0" stopColor="black" stopOpacity="0.35" />
+          <stop offset="1" stopColor="black" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="27" cy="40.5" rx="25" ry="3.2" fill={`url(#${id}-s)`} />
+      {/* The handle, folded up over the lid. */}
+      <path d="M11 11 C11 2 39 2 39 11" stroke={DUSK.steel} strokeWidth="2.4" fill="none" />
+      <path d="M17 5.2 H33" stroke="white" strokeWidth="3.6" strokeLinecap="round" />
+      <rect x="4" y="16" width="42" height="24" rx="3" fill={`url(#${id}-b)`} />
+      <path d="M41 17 V39" stroke="black" strokeOpacity="0.18" strokeWidth="5" />
+      <path d="M4 35 H46" stroke="white" strokeOpacity="0.85" strokeWidth="1.6" />
+      <rect x="2.4" y="9.6" width="45.2" height="8" rx="2.6" fill={`url(#${id}-l)`} />
+      <path d="M4 16.6 H46" stroke={DUSK.plum} strokeOpacity="0.25" strokeWidth="1" />
+      <rect x="2" y="11" width="5" height="5.6" rx="1.2" fill={DUSK.steel} />
+      <rect x="43" y="11" width="5" height="5.6" rx="1.2" fill={mix(DUSK.steel, DUSK.plum, 60)} />
+      <PnLogo x={24} y={26} size={13} />
+      <path
+        d="M7 20 C7 18.4 8 17.8 9.4 17.8"
+        stroke="white"
+        strokeWidth="1"
+        strokeLinecap="round"
+        opacity="0.6"
+        fill="none"
+      />
     </g>
   )
 }
@@ -770,6 +834,18 @@ function Scene() {
         >
           <Grill />
         </svg>
+        <svg
+          aria-hidden
+          viewBox="0 0 50 44"
+          className="absolute h-auto"
+          style={{
+            right: "calc(4% + clamp(92px, 27vw, 150px) - 0.5rem)",
+            bottom: "1%",
+            width: "clamp(46px, 13vw, 70px)",
+          }}
+        >
+          <Cooler />
+        </svg>
       </div>
     </div>
   )
@@ -903,8 +979,11 @@ function Hero() {
         <g transform="translate(-4 136) scale(0.66)">
           <Picnic />
         </g>
-        <g transform="translate(132 72) scale(0.98)">
+        <g transform="translate(142 80) scale(0.92)">
           <Grill />
+        </g>
+        <g transform="translate(110 156) scale(0.86)">
+          <Cooler />
         </g>
         {/* The festoon draped across the top. */}
         <path d="M22 26 Q130 86 238 26" stroke={DUSK.wire} strokeWidth="1.2" fill="none" />
@@ -930,7 +1009,7 @@ function Hero() {
 
 // ---- small pieces ------------------------------------------------------------------------------
 
-/** A grill chef's toque, puffed and pleated, for the piggy bank and friends. */
+/** A grill chef's toque, puffed and pleated, with PoliNetwork's badge: for the piggy bank and friends. */
 function Topper() {
   const puff = useSvgId("toque")
   const band = useSvgId("toque-band")
@@ -969,7 +1048,8 @@ function Topper() {
       <g stroke={DUSK.lavender} strokeWidth="0.7">
         <path d="M-5.5 -6.8 V0 M-2 -6.8 V0.4 M1.6 -6.8 V0.4 M5.2 -6.8 V0" />
       </g>
-      <rect x="-9" y="-1.4" width="18" height="2.2" rx="1" fill={DUSK.magenta} opacity="0.85" />
+      <rect x="-9" y="-1.4" width="18" height="2.2" rx="1" fill={PN.blue} opacity="0.9" />
+      <PnLogo x={0} y={-3.6} size={6.6} dotted={false} />
     </g>
   )
 }
@@ -1036,7 +1116,7 @@ export const ferragostoLook: Look = {
       // A shade deeper than `magenta`, so the small white names read well (4.5:1).
       { fill: "oklch(52% 0.2 355)", text: "white" },
       { fill: "oklch(86% 0.07 12)", text: DUSK.plum },
-      { fill: "oklch(44% 0.14 300)", text: "white" },
+      { fill: PN.blue, text: "white" },
       { fill: DUSK.gold, text: DUSK.plum },
     ],
     mine: { fill: DUSK.lime, text: DUSK.plum },
@@ -1044,7 +1124,7 @@ export const ferragostoLook: Look = {
     seam: DUSK.apricot,
     bulbs: [DUSK.bulb, DUSK.bulbWarm, "white", DUSK.rose],
   },
-  confetti: [DUSK.magenta, DUSK.orange, DUSK.gold, DUSK.violet, DUSK.lime, DUSK.rose, "white"],
+  confetti: [DUSK.magenta, DUSK.orange, DUSK.gold, PN.blue, DUSK.lime, DUSK.rose, "white"],
   bars: {
     mine: stripes(DUSK.magenta, "oklch(66% 0.17 0)"),
     other: stripes(DUSK.apricot, "oklch(91% 0.06 70)"),

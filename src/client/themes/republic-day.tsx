@@ -2,6 +2,7 @@ import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
 import { Cockade, Flag, r1, scatter, TRI } from "./liberation.tsx"
+import { PN, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./republic-day.css"
 
@@ -10,6 +11,10 @@ import "./republic-day.css"
  * of Rome, and the Frecce Tricolori drawing their green, white and red smoke across it; on the
  * waiting screen the jets climbing in a tricolour arc over a rooftop flag, sealed with the cockade.
  * Summer blue as the main hue, gold (the star of the Republic) as the accent.
+ *
+ * PoliNetwork celebrates like everyone else: its blue banner hangs among the tricolour drapes on
+ * the balconies, in the city and on the rooftop by the flag, and its logo is the heart of the
+ * cockade.
  */
 
 const R = {
@@ -127,6 +132,51 @@ function Trail({ y, to, color, fade }: { y: number; to: number; color: string; f
     </g>
   )
 }
+
+// ---- drapes on the balconies -------------------------------------------------------------------
+
+/** A banner hung over a railing from (0, 0), 16 wide and 22 long, cut in a point. */
+const DRAPE = "M-8 0 H8 V17 L0 22 L-8 17 Z"
+
+/** A tricolour drape, as hung from balconies on the 2nd of June. */
+function TricolourDrape() {
+  return (
+    <g>
+      <path d={DRAPE} fill={TRI.white} />
+      <path d="M-8 0 H-2.7 V19.3 L-8 17 Z" fill={TRI.green} />
+      <path d="M2.7 0 H8 V17 L2.7 19.3 Z" fill={TRI.red} />
+      <path d={DRAPE} fill="none" stroke={R.navy} strokeOpacity="0.25" strokeWidth="0.5" />
+      <path d="M-9 0 H9" stroke={R.stoneDeep} strokeWidth="1.6" strokeLinecap="round" />
+    </g>
+  )
+}
+
+/** PoliNetwork's banner: blue, a navy hem, the logo in the middle and a little gold fringe. */
+function PoliNetworkDrape() {
+  return (
+    <g>
+      <path d={DRAPE} fill={PN.blue} />
+      <path d="M-8 0 H8 V2.2 H-8 Z" fill={PN.navy} />
+      <path d="M-8 17 L0 22 L8 17" stroke={R.gold} strokeWidth="0.9" fill="none" strokeLinejoin="round" />
+      <path d="M-5.6 2.2 V16" stroke="white" strokeOpacity="0.18" strokeWidth="1.4" />
+      <PnLogo y={10} size={11} rim={PN.navy} />
+      <path d="M-9 0 H9" stroke={R.stoneDeep} strokeWidth="1.6" strokeLinecap="round" />
+    </g>
+  )
+}
+
+/** Drapes on the palazzi's upper windows: x of the window and which drape. */
+const CITY_DRAPES = [
+  { x: 1018, pn: false },
+  { x: 1044, pn: true },
+  { x: 1070, pn: false },
+  { x: 1198, pn: false },
+  { x: 228, pn: false },
+  { x: 398, pn: true },
+  { x: 450, pn: false },
+  { x: 1518, pn: true },
+  { x: 1570, pn: false },
+]
 
 // ---- the scene ---------------------------------------------------------------------------------
 
@@ -443,6 +493,16 @@ function City() {
           )}
         </g>
       ))}
+      {/* Drapes over the upper sills: the tricolour, and PoliNetwork's blue among them. */}
+      {CITY_DRAPES.map((drape) => {
+        const house = PALAZZI.find((one) => drape.x > one.x && drape.x < one.x + one.w)
+        if (!house) return null
+        return (
+          <g key={drape.x} transform={`translate(${drape.x + 5} ${220 - house.h + 33}) scale(0.9)`}>
+            {drape.pn ? <PoliNetworkDrape /> : <TricolourDrape />}
+          </g>
+        )
+      })}
       {/* Umbrella pines. */}
       {PINES.map((tree) => (
         <g key={tree.trunk} transform="translate(0 220)">
@@ -690,6 +750,10 @@ function Hero() {
           <g transform="translate(174 82) scale(0.82)">
             <Flag pole={76} />
           </g>
+          {/* PoliNetwork's banner over the parapet, beside the flag. */}
+          <g transform="translate(214 150) scale(1.1)">
+            <PoliNetworkDrape />
+          </g>
         </g>
         <path d={panel} fill="none" stroke="white" strokeWidth="4" />
         {/* The jets at the head of the arc, rocking a little in the air. */}
@@ -704,8 +768,8 @@ function Hero() {
           ))}
         </g>
         {/* The cockade, sealing the panel's lower edge like a medal. */}
-        <g transform="translate(62 176) scale(0.95)">
-          <Cockade />
+        <g transform="translate(62 176) scale(1.05)">
+          <Cockade logo />
         </g>
         {HERO_SPARKLES.map((sparkle) => (
           <g

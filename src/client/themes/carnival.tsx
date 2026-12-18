@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo, PnLogoSvg, PnNetwork } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./carnival.css"
 
@@ -9,6 +10,9 @@ import "./carnival.css"
  * an ivory backdrop with the lozenges faded into it, coriandoli and stelle filanti raining down, and
  * on the waiting screen a colombina mask painted in harlequin, trimmed in gold, with a plume.
  * Harlequin red, gold as the precious accent, and green, yellow and blue in support.
+ * The blue is PoliNetwork's: its lozenges on the mask carry the network, the plume is pinned with
+ * the logo, some coriandoli are the logo, streamers come in PoliNetwork blue and white, and the
+ * stage's apron bears PoliNetwork's crest.
  */
 
 const C = {
@@ -26,7 +30,8 @@ const C = {
   yellow: "oklch(86% 0.16 90)",
   ochre: "oklch(72% 0.15 72)",
   sky: "oklch(79% 0.08 250)",
-  blue: "oklch(52% 0.15 258)",
+  // The harlequin's blue is PoliNetwork's.
+  blue: PN.blue,
   navy: "oklch(36% 0.12 262)",
   // …gold for every trim…
   goldLight: "oklch(95% 0.055 92)",
@@ -82,13 +87,13 @@ const odd = (n: number) => ((n % 2) + 2) % 2
 function harlequin(box: [number, number, number, number], w: number, h: number, ox: number, oy: number) {
   const [x0, y0, x1, y1] = box
   const reach = Math.ceil(Math.max((x1 - x0) / w, (y1 - y0) / h)) * 2 + 4
-  const cells: { d: string; tone: number }[] = []
+  const cells: { d: string; tone: number; x: number; y: number }[] = []
   for (let a = -reach; a <= reach; a++) {
     for (let b = -reach; b <= reach; b++) {
       const x = ox + ((a - b) * w) / 2
       const y = oy + ((a + b) * h) / 2
       if (x < x0 - w / 2 || x > x1 + w / 2 || y < y0 - h / 2 || y > y1 + h / 2) continue
-      cells.push({ d: lozenge(x, y, w, h), tone: odd(a) + 2 * odd(b) })
+      cells.push({ d: lozenge(x, y, w, h), tone: odd(a) + 2 * odd(b), x, y })
     }
   }
   return cells
@@ -159,6 +164,7 @@ const PAPER = {
   green: [C.green, C.pine, C.mint],
   blue: [C.blue, C.navy, C.sky],
   yellow: [C.yellow, C.ochre, C.lemon],
+  white: [C.white, mix(C.sky, C.cream, 50), C.white],
 } as const
 type Paper = keyof typeof PAPER
 
@@ -245,6 +251,10 @@ const LACE = (() => {
 
 /** The mask's lozenges, centred on the nose bridge. */
 const MASK_CELLS = harlequin([30, 44, 230, 136], 24, 30, 130, 89)
+/** The middle of each blue lozenge, where its network is painted. */
+const MASK_NETS = MASK_CELLS.filter((cell) => cell.tone === 3).map(
+  (cell) => [r1(cell.x), r1(cell.y)] as const,
+)
 
 /** A feather on its quill, its base at (0, 0), pointing up and bending `bend` to the right at the tip. */
 function Feather({
@@ -570,6 +580,12 @@ function Hero() {
                 />
               )
             })}
+            {/* PoliNetwork's network painted in white on every blue lozenge. */}
+            {MASK_NETS.map(([x, y]) => (
+              <g key={`n${x}-${y}`} transform={`translate(${x} ${y}) scale(0.78)`} opacity="0.92">
+                <PnNetwork dotted={false} nodeScale={1.15} />
+              </g>
+            ))}
             <rect x="30" y="40" width="200" height="100" fill={url("round")} />
             <path
               d="M44 60 C60 68 90 64 116 74"
@@ -637,9 +653,18 @@ function Hero() {
                 strokeWidth="0.4"
               />
             ))}
-            <circle r="6.2" fill={url("trim")} stroke={C.bronze} strokeWidth="0.7" />
-            <circle r="3.6" fill={url("ruby")} />
-            <circle cx="-1.2" cy="-1.3" r="1" fill="white" opacity="0.8" />
+            {/* PoliNetwork's logo set in gold, pinning the plume. */}
+            <circle r="6.6" fill={url("trim")} stroke={C.bronze} strokeWidth="0.7" />
+            <PnLogo size={10.6} rim={C.bronze} />
+            <ellipse
+              cx="-2"
+              cy="-2.6"
+              rx="1.6"
+              ry="0.8"
+              fill="white"
+              opacity="0.6"
+              transform="rotate(-35 -2 -2.6)"
+            />
           </g>
           {/* A satin bow where the stick meets the mask. */}
           <g transform="translate(58 122) rotate(-8) scale(0.78)">
@@ -901,6 +926,59 @@ function Curtain({ side }: { side: "left" | "right" }) {
   )
 }
 
+/**
+ * PoliNetwork's crest on the front of the stage, where a theatre has its coat of arms: the logo in a
+ * gold frame of beads, with a gold scroll curling out on each side. viewBox −40 −24 80 48.
+ */
+function StageCrest() {
+  const id = useSvgId("crest")
+  const scroll = "M-22 4 C-28 6 -34 4 -36 -1 C-37.6 -5 -34 -8.6 -30.6 -6.4 C-28 -4.6 -29.6 -1 -32 -2.2"
+  return (
+    <svg aria-hidden viewBox="-40 -24 80 48" className="block w-full" overflow="visible">
+      <defs>
+        <linearGradient id={`${id}-gold`} x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0" stopColor={C.goldLight} />
+          <stop offset="0.45" stopColor={C.gold} />
+          <stop offset="1" stopColor={C.bronze} />
+        </linearGradient>
+        <radialGradient id={`${id}-bead`} cx="0.35" cy="0.3" r="0.75">
+          <stop offset="0" stopColor="white" />
+          <stop offset="0.35" stopColor={C.gold} />
+          <stop offset="1" stopColor={C.bronze} />
+        </radialGradient>
+      </defs>
+      <ellipse cy="21" rx="30" ry="3" fill={C.wine} opacity="0.35" />
+      {[1, -1].map((side) => (
+        <g key={side} transform={`scale(${side} 1)`}>
+          <path
+            d={scroll}
+            transform="translate(0 0.8)"
+            stroke={C.wine}
+            strokeWidth="4.4"
+            fill="none"
+            strokeLinecap="round"
+            opacity="0.35"
+          />
+          <path d={scroll} stroke={`url(#${id}-gold)`} strokeWidth="3.4" fill="none" strokeLinecap="round" />
+        </g>
+      ))}
+      {Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2).map((a) => (
+        <circle key={a} cx={r1(Math.cos(a) * 21)} cy={r1(Math.sin(a) * 21)} r="2" fill={`url(#${id}-bead)`} />
+      ))}
+      <circle r="19.4" fill={`url(#${id}-gold)`} stroke={C.bronze} strokeWidth="0.8" />
+      <PnLogo size={32} rim={C.bronze} />
+      <path
+        d="M-10 -12.6 C-6 -15 -1 -15.6 3 -15"
+        stroke="white"
+        strokeWidth="1.4"
+        fill="none"
+        strokeLinecap="round"
+        opacity="0.4"
+      />
+    </svg>
+  )
+}
+
 /** Planks converging on the middle of the stage, in a 1000 × 48 box. */
 const PLANKS = Array.from({ length: 23 }, (_, i) => {
   const bottom = (i - 1) * 50
@@ -918,8 +996,8 @@ const HANGING: {
 }[] = [
   { side: "left", at: "3%", length: 150, paper: "gold", delay: 0, wide: false },
   { side: "left", at: "9%", length: 110, paper: "green", delay: -2.2, wide: true },
-  { side: "right", at: "3.5%", length: 130, paper: "yellow", delay: -1.2, wide: false },
-  { side: "right", at: "10%", length: 170, paper: "blue", delay: -3.1, wide: true },
+  { side: "right", at: "3.5%", length: 130, paper: "blue", delay: -1.2, wide: false },
+  { side: "right", at: "10%", length: 170, paper: "white", delay: -3.1, wide: true },
 ]
 
 function HangingStreamer({ length, paper }: { length: number; paper: Paper }) {
@@ -932,7 +1010,7 @@ function HangingStreamer({ length, paper }: { length: number; paper: Paper }) {
 }
 
 /** A short streamer, falling. */
-const FALLING_CURLS = (["red", "gold", "blue", "green", "yellow"] as const).map((paper, i) => ({
+const FALLING_CURLS = (["red", "gold", "blue", "white", "green", "yellow"] as const).map((paper, i) => ({
   paper,
   path: curl([8, 0], [8 + (scatter(i, 9) - 0.5) * 6, 44], 4.6, 2.6, i),
 }))
@@ -960,10 +1038,12 @@ const CORIANDOLI = Array.from({ length: 22 }, (_, i) => {
     drift: Math.round((scatter(i, 6) - 0.5) * 70),
     spin: Math.round(120 + scatter(i, 7) * 300) * (i % 2 ? 1 : -1),
     opacity: r1(0.75 + scatter(i, 8) * 0.25),
+    /** One in four is PoliNetwork's logo, a little bigger so it reads. */
+    logo: i % 4 === 2,
   }
 })
 
-const SCENE_STREAMERS = [6, 30, 58, 80, 94].map((left, i) => {
+const SCENE_STREAMERS = [6, 30, 58, 80, 94, 44].map((left, i) => {
   const duration = 16 + scatter(i, 12) * 8
   return {
     left,
@@ -1050,6 +1130,10 @@ function Scene() {
               boxShadow: "0 -3px 6px rgb(40 10 10 / 0.25)",
             }}
           />
+          {/* PoliNetwork's crest at the middle of the apron. */}
+          <div className="absolute bottom-[3px] left-1/2 w-[76px] -translate-x-1/2">
+            <StageCrest />
+          </div>
         </div>
         <Curtain side="left" />
         <Curtain side="right" />
@@ -1103,9 +1187,9 @@ function Scene() {
             style={
               {
                 left: `${dot.left}%`,
-                width: dot.size,
-                height: dot.size,
-                background: disc(dot.ink),
+                width: dot.logo ? dot.size + 6 : dot.size,
+                height: dot.logo ? dot.size + 6 : dot.size,
+                background: dot.logo ? undefined : disc(dot.ink),
                 animationDuration: `${dot.duration}s`,
                 animationDelay: `${dot.delay}s`,
                 "--drift": `${dot.drift}px`,
@@ -1114,7 +1198,9 @@ function Scene() {
                 "--peak": dot.opacity,
               } as CSSProperties
             }
-          />
+          >
+            {dot.logo && <PnLogoSvg className="block size-full" />}
+          </span>
         ))}
         <Valance />
       </div>
@@ -1223,11 +1309,12 @@ function Topper() {
       />
       {[
         [-7.5, 2.2, C.red],
-        [0, 1.2, C.green],
-        [7.5, 2.2, C.blue],
+        [7.5, 2.2, C.green],
       ].map(([x, y, ink]) => (
         <path key={String(x)} d={lozenge(Number(x), Number(y), 3.2, 3.4)} fill={String(ink)} />
       ))}
+      {/* PoliNetwork's logo set in the middle of the band, like a jewel. */}
+      <PnLogo y={1.6} size={5.4} rim={C.bronze} dotted={false} />
     </g>
   )
 }
@@ -1242,6 +1329,7 @@ const BOX_FALLING = Array.from({ length: 13 }, (_, i) => {
     delay: r1(-scatter(i, 24) * duration),
     drift: Math.round((scatter(i, 25) - 0.5) * 44),
     spin: Math.round(160 + scatter(i, 26) * 200) * (i % 2 ? 1 : -1),
+    logo: i % 4 === 1,
   }
 })
 
@@ -1264,16 +1352,18 @@ function Particles() {
             className="carnival-tumble absolute bottom-0 left-0 block rounded-full"
             style={
               {
-                width: dot.size,
-                height: dot.size,
-                background: disc(dot.ink === C.white ? C.cream : dot.ink),
+                width: dot.logo ? dot.size + 5 : dot.size,
+                height: dot.logo ? dot.size + 5 : dot.size,
+                background: dot.logo ? undefined : disc(dot.ink === C.white ? C.cream : dot.ink),
                 animationDuration: `${r1(dot.duration / 3)}s`,
                 animationDelay: `${dot.delay}s`,
                 "--drift": `${dot.drift}px`,
                 "--spin": `${dot.spin > 0 ? 360 : -360}deg`,
               } as CSSProperties
             }
-          />
+          >
+            {dot.logo && <PnLogoSvg className="block size-full" />}
+          </span>
         </span>
       ))}
       {[
@@ -1338,7 +1428,7 @@ export const carnivalLook: Look = {
     seam: C.gold,
     bulbs: [C.goldLight, C.gold, C.white, C.coral],
   },
-  confetti: [C.red, C.yellow, C.green, C.blue, C.gold, C.white, C.coral, C.sky],
+  confetti: [C.red, C.yellow, C.green, PN.blue, C.gold, PN.white, C.coral, C.sky],
   bars: {
     mine: lozengeBar([C.red, C.yellow, C.green, C.blue], C.ink),
     other: lozengeBar(

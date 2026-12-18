@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo, PnNetwork } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./santa-lucia.css"
 
@@ -9,7 +10,8 @@ import "./santa-lucia.css"
  * moon, Bergamo's Città Alta and a row of poplars on the horizon, light snow. Saint Lucy walks with
  * her lantern, leading the donkey with baskets of oranges, sweets and chocolate coins towards a house
  * where the children left hay. Her name means light: honey-gold lantern light as the main hue, silver
- * as the accent.
+ * as the accent. PoliNetwork's touches stay gentle: the donkey's basket carries the logo as an enamel
+ * badge, the chocolate coins are stamped with its network, and she leaves biscuits iced in its blue.
  */
 
 const L = {
@@ -183,7 +185,7 @@ function Orange({ r }: { r: number }) {
   )
 }
 
-/** A chocolate coin in gold foil, centred on (0, 0), radius `r`, seen a little from the side. */
+/** A chocolate coin in gold foil stamped with the network, centred on (0, 0), radius `r`, seen a little from the side. */
 function Coin({ r }: { r: number }) {
   const id = useSvgId("coin")
   return (
@@ -205,10 +207,13 @@ function Coin({ r }: { r: number }) {
         strokeWidth={r * 0.1}
         opacity="0.6"
       />
-      <path
-        d={`M${-r * 0.3} ${-r * 0.2} L0 ${-r * 0.42} L${r * 0.3} ${-r * 0.2} L${r * 0.2} ${r * 0.3} H${-r * 0.2} Z`}
-        fill={L.goldDeep}
-        opacity="0.45"
+      {/* Stamped with PoliNetwork's network. */}
+      <PnNetwork
+        color={L.goldDeep}
+        dotted={false}
+        nodeScale={1.2}
+        opacity="0.6"
+        transform={`scale(${round(r * 0.062)} ${round(r * 0.053)})`}
       />
       <path
         d={`M${-r * 0.75} ${-r * 0.2} A${r * 0.8} ${r * 0.7} 0 0 1 ${-r * 0.1} ${-r * 0.78}`}
@@ -217,6 +222,50 @@ function Coin({ r }: { r: number }) {
         opacity="0.7"
         fill="none"
         strokeLinecap="round"
+      />
+    </g>
+  )
+}
+
+/**
+ * A round shortbread biscuit with a fluted edge, iced in PoliNetwork's blue with the network piped
+ * on in white icing: the logo as a sweet. Centred on (0, 0), radius `r`, standing face on.
+ */
+function PnBiscuit({ r }: { r: number }) {
+  const id = useSvgId("biscuit")
+  const bumps = 14
+  const edge = (cy: number) =>
+    `${Array.from({ length: bumps }, (_, i) => {
+      const a0 = (i / bumps) * Math.PI * 2
+      const a1 = ((i + 0.5) / bumps) * Math.PI * 2
+      const a2 = ((i + 1) / bumps) * Math.PI * 2
+      const [x0, y0] = [Math.cos(a0) * r, cy + Math.sin(a0) * r]
+      const [x1, y1] = [Math.cos(a1) * r * 1.12, cy + Math.sin(a1) * r * 1.12]
+      const [x2, y2] = [Math.cos(a2) * r, cy + Math.sin(a2) * r]
+      return `${i ? "" : `M${round(x0)} ${round(y0)} `}Q${round(x1)} ${round(y1)} ${round(x2)} ${round(y2)}`
+    }).join(" ")} Z`
+  return (
+    <g>
+      <defs>
+        <radialGradient id={id} cx="0.38" cy="0.32" r="0.8">
+          <stop offset="0" stopColor={lighter(L.honeyLight, 40)} />
+          <stop offset="0.6" stopColor={L.honeyLight} />
+          <stop offset="1" stopColor={L.honey} />
+        </radialGradient>
+      </defs>
+      <ellipse cy={r * 1.05} rx={r * 1.05} ry={r * 0.22} fill={L.ink} opacity="0.2" />
+      <path d={edge(r * 0.14)} fill={L.honeyDeep} />
+      <path d={edge(0)} fill={`url(#${id})`} />
+      <PnLogo size={r * 1.56} disc={PN.blue} ring={null} rim={null} dotted={r > 8} />
+      <circle r={r * 0.78} fill="none" stroke="white" strokeWidth={r * 0.07} opacity="0.85" />
+      <ellipse
+        cx={-r * 0.32}
+        cy={-r * 0.42}
+        rx={r * 0.22}
+        ry={r * 0.1}
+        fill="white"
+        opacity="0.45"
+        transform={`rotate(-35 ${round(-r * 0.32)} ${round(-r * 0.42)})`}
       />
     </g>
   )
@@ -461,6 +510,18 @@ function Donkey({ grazing = false }: { grazing?: boolean }) {
         strokeWidth="0.8"
       />
       <path d="M70 50.6 H104" stroke="white" strokeWidth="0.8" opacity="0.5" />
+      {/* PoliNetwork's badge, in enamel with a brass rim, tied to the basket. */}
+      <path d="M84 55.4 L88 59 L92 55.4" stroke={L.red} strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      <PnLogo x={88} y={66.5} size={14} ring={L.silver} rim={L.brass} />
+      <ellipse
+        cx="85"
+        cy="62.6"
+        rx="2.2"
+        ry="1"
+        fill="white"
+        opacity="0.35"
+        transform="rotate(-30 85 62.6)"
+      />
       {/* The breast strap. */}
       <path d="M67 42 C61 50 57 58 55 66" stroke={L.wood} strokeWidth="2" fill="none" strokeLinecap="round" />
       {/* The neck and head, lowered to the hay when grazing. */}
@@ -774,8 +835,10 @@ function House() {
         <Hay />
       </g>
       <ellipse cx="86" cy="107" rx="7" ry="1.8" fill={L.silver} stroke={L.silverDeep} strokeWidth="0.6" />
-      <circle cx="84" cy="105.6" r="2" fill={L.honey} />
-      <circle cx="88" cy="105.8" r="2" fill={L.honeyDeep} />
+      <circle cx="83.4" cy="105.6" r="2" fill={L.honey} />
+      <g transform="translate(88 104.6)">
+        <PnBiscuit r={2.8} />
+      </g>
     </svg>
   )
 }
@@ -1262,7 +1325,10 @@ function Hero() {
           <Orange r={5.5} />
         </g>
         <g transform="translate(140 190) rotate(-12)">
-          <Coin r={4.6} />
+          <Coin r={5} />
+        </g>
+        <g transform="translate(66 187) rotate(-8)">
+          <PnBiscuit r={8} />
         </g>
 
         {HERO_SPARKLES.map((sparkle) => (
@@ -1355,7 +1421,7 @@ export const santaLuciaLook: Look = {
     segments: [
       { fill: L.night, text: L.honeyLight },
       { fill: L.honey, text: L.night },
-      { fill: L.blueSoft, text: L.white },
+      { fill: PN.blue, text: L.white },
       { fill: L.snow, text: L.ink },
       { fill: L.redDeep, text: L.white },
       { fill: L.honeyLight, text: L.ink },
@@ -1365,7 +1431,7 @@ export const santaLuciaLook: Look = {
     seam: L.honeyLight,
     bulbs: [L.candle, L.white, L.honey, L.orange],
   },
-  confetti: [L.honey, L.white, L.silver, L.orange, L.red, L.blueSoft, L.candle],
+  confetti: [L.honey, L.white, L.silver, L.orange, L.red, PN.blue, L.candle],
   bars: {
     mine: stripes(L.honey, L.honeyLight),
     other: stripes(L.haze, L.ice),

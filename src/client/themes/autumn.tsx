@@ -1,12 +1,15 @@
 import type { CSSProperties } from "react"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo, PnNetwork } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./autumn.css"
 
 /**
  * Autumn: a soft, misty afternoon with a light drizzle, rolling hills of orange and russet trees,
  * leaves drifting down, chestnuts in their husk and a burgundy umbrella left on the leaves. Amber,
- * russet and burgundy, with old gold as the accent.
+ * russet and burgundy, with old gold as the accent. PoliNetwork is in it too: the tea steams in its
+ * blue mug with the logo, some maple leaves have the network for veins, and the umbrella left on
+ * the leaves is PoliNetwork's, navy and blue with the logo.
  */
 
 const AUT = {
@@ -85,8 +88,11 @@ function r1(value: number) {
 
 const LEAF_COLORS = [AUT.orange, AUT.russet, AUT.amber, AUT.burgundyLight, AUT.gold]
 
-/** A leaf in its own box 0 0 20 20, lit from the top left, its veins pressed in. */
-function LeafShape({ color, maple }: { color: string; maple: boolean }) {
+/**
+ * A leaf in its own box 0 0 20 20, lit from the top left, its veins pressed in. With `pn`, a maple
+ * leaf whose veins are PoliNetwork's network, the stem running into its lowest node.
+ */
+function LeafShape({ color, maple, pn = false }: { color: string; maple: boolean; pn?: boolean }) {
   const id = useSvgId("leaf")
   return (
     <g>
@@ -97,23 +103,37 @@ function LeafShape({ color, maple }: { color: string; maple: boolean }) {
           <stop offset="1" stopColor={mix(color, AUT.cocoa, 70)} />
         </linearGradient>
       </defs>
-      <path d={maple ? MAPLE : OVAL} fill={`url(#${id})`} />
-      <path
-        d={maple ? MAPLE_VEINS : OVAL_VEINS}
-        stroke={mix(color, AUT.cocoa, 45)}
-        strokeWidth="0.6"
-        strokeLinecap="round"
-        fill="none"
-        opacity="0.6"
-      />
+      <path d={maple || pn ? MAPLE : OVAL} fill={`url(#${id})`} />
+      {pn ? (
+        <g opacity="0.9">
+          <path
+            d="M10.3 13.3 L10.4 19.4"
+            stroke={mix(color, "white", 22)}
+            strokeWidth="0.55"
+            strokeLinecap="round"
+          />
+          <g transform="translate(10 9.5) scale(0.78)">
+            <PnNetwork color={mix(color, "white", 22)} nodeScale={0.85} />
+          </g>
+        </g>
+      ) : (
+        <path
+          d={maple ? MAPLE_VEINS : OVAL_VEINS}
+          stroke={mix(color, AUT.cocoa, 45)}
+          strokeWidth="0.6"
+          strokeLinecap="round"
+          fill="none"
+          opacity="0.6"
+        />
+      )}
     </g>
   )
 }
 
-function Leaf({ color, maple, size }: { color: string; maple: boolean; size: number }) {
+function Leaf({ color, maple, pn, size }: { color: string; maple: boolean; pn?: boolean; size: number }) {
   return (
     <svg aria-hidden viewBox="0 0 20 20" width={size} height={size} className="block overflow-visible">
-      <LeafShape color={color} maple={maple} />
+      <LeafShape color={color} maple={maple} pn={pn} />
     </svg>
   )
 }
@@ -126,6 +146,8 @@ function leaves(count: number, salt: number, fall: string, sizes: [number, numbe
       size: sizes[layer] as number,
       color: LEAF_COLORS[Math.floor(scatter(i, salt + 1) * LEAF_COLORS.length)] as string,
       maple: scatter(i, salt + 2) > 0.45,
+      // One leaf in four has PoliNetwork's network for veins (it shows on the bigger ones).
+      pn: i % 4 === 2,
       opacity: [0.7, 0.85, 1][layer] as number,
       duration: ([22, 17, 13][layer] as number) + scatter(i, salt + 3) * 6,
       delay: -scatter(i, salt + 4) * 26,
@@ -161,7 +183,7 @@ function Leaffall({ items }: { items: ReturnType<typeof leaves> }) {
           }
         >
           <span className="autumn-flutter block" style={{ animationDuration: `${leaf.flutter}s` }}>
-            <Leaf color={leaf.color} maple={leaf.maple} size={leaf.size} />
+            <Leaf color={leaf.color} maple={leaf.maple} pn={leaf.pn} size={leaf.size} />
           </span>
         </span>
       ))}
@@ -303,8 +325,11 @@ const UMBRELLA = `M60 12 Q${ribCtrl(0)} 6 52 ${Array.from({ length: RIBS }, (_, 
 
 const TIPS = Array.from({ length: RIBS + 1 }, (_, i) => [r1(tipX(i)), r1(tipY(i))] as const)
 
-/** A burgundy rain umbrella, viewBox 0 0 120 110, its J handle at the bottom. */
-function Umbrella() {
+/**
+ * A rain umbrella, viewBox 0 0 120 110, its J handle at the bottom: burgundy, or PoliNetwork's in
+ * navy and blue with the logo on the panel right of the middle.
+ */
+function Umbrella({ pn = false }: { pn?: boolean }) {
   const id = useSvgId("brolly")
   return (
     <g>
@@ -336,9 +361,18 @@ function Umbrella() {
         fill="none"
       />
       {UMBRELLA_PANELS.map((d, i) => (
-        <path key={d} d={d} fill={i % 2 ? AUT.burgundyLight : AUT.burgundy} />
+        <path
+          key={d}
+          d={d}
+          fill={pn ? (i % 2 ? PN.blue : PN.navy) : i % 2 ? AUT.burgundyLight : AUT.burgundy}
+        />
       ))}
       <g clipPath={`url(#${id}-c)`}>
+        {pn && (
+          <g transform="translate(71.5 36) rotate(8) scale(0.92 1)">
+            <PnLogo size={16} rim={null} />
+          </g>
+        )}
         <rect x="0" y="8" width="120" height="50" fill={`url(#${id}-v)`} />
         <ellipse cx="38" cy="26" rx="20" ry="7" fill={`url(#${id}-h)`} transform="rotate(-22 38 26)" />
       </g>
@@ -631,7 +665,7 @@ function Hills() {
           transform: "rotate(-18deg)",
         }}
       >
-        <Umbrella />
+        <Umbrella pn />
       </svg>
       <svg
         aria-hidden
@@ -729,10 +763,10 @@ function Hero() {
             <stop offset="1" stopColor={AUT.wood} />
           </linearGradient>
           <linearGradient id={cup} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor={AUT.burgundyLight} />
-            <stop offset="0.3" stopColor={mix(AUT.burgundyLight, "white", 75)} />
-            <stop offset="0.45" stopColor={AUT.burgundyLight} />
-            <stop offset="1" stopColor={mix(AUT.burgundy, AUT.cocoa, 60)} />
+            <stop offset="0" stopColor={PN.blue} />
+            <stop offset="0.28" stopColor={mix(PN.blue, "white", 62)} />
+            <stop offset="0.45" stopColor={PN.blue} />
+            <stop offset="1" stopColor={mix(PN.navy, AUT.cocoa, 65)} />
           </linearGradient>
           <radialGradient id={tea} cx="0.4" cy="0.4" r="0.7">
             <stop offset="0" stopColor={AUT.teaLight} />
@@ -849,7 +883,7 @@ function Hero() {
         <rect x="20" y="158" width="220" height="10" rx="2" fill={AUT.wood} />
         <rect x="20" y="166" width="220" height="2" fill={AUT.woodDeep} opacity="0.5" />
         <path d="M24 150 H236" stroke="white" strokeOpacity="0.45" strokeWidth="1" />
-        {/* A cup of tea on its saucer, steaming. */}
+        {/* Tea steaming in PoliNetwork's mug, on its saucer. */}
         {[0, 1, 2].map((i) => (
           <path
             key={i}
@@ -867,18 +901,14 @@ function Hero() {
         <ellipse cx="145" cy="151.6" rx="20" ry="3.6" fill={mix(AUT.cream, AUT.wood, 80)} />
         <path
           d="M171 125 C182 123 184 140 170 141"
-          stroke={AUT.burgundy}
+          stroke={PN.navy}
           strokeWidth="4.2"
           fill="none"
           strokeLinecap="round"
         />
-        <path
-          d="M171.5 126.4 C179 126 180 137 170.6 138.4"
-          stroke={AUT.burgundyLight}
-          strokeWidth="1.2"
-          fill="none"
-        />
+        <path d="M171.5 126.4 C179 126 180 137 170.6 138.4" stroke={PN.blue} strokeWidth="1.2" fill="none" />
         <path d="M121 118 C121 134 128 151 145 151 C162 151 169 134 169 118 Z" fill={`url(#${cup})`} />
+        <PnLogo x={144} y={133.5} size={17} rim={null} />
         <ellipse cx="145" cy="118" rx="24" ry="5" fill={AUT.cream} />
         <ellipse cx="145" cy="118.8" rx="21" ry="3.8" fill={`url(#${tea})`} />
         <path
@@ -906,8 +936,8 @@ function Hero() {
         <g transform="translate(95 147)">
           <Chestnut turn={18} />
         </g>
-        <g transform="translate(193 140) rotate(30) scale(1.3)">
-          <LeafShape color={AUT.orange} maple />
+        <g transform="translate(188 132) rotate(26) scale(1.65)">
+          <LeafShape color={AUT.orange} maple pn />
         </g>
         <g transform="translate(206 148) rotate(-50) scale(0.9)">
           <LeafShape color={AUT.burgundyLight} maple={false} />
@@ -919,7 +949,7 @@ function Hero() {
 
 // ---- small pieces ------------------------------------------------------------------------------
 
-/** A felt beret with a maple leaf tucked in, for the piggy bank and friends. */
+/** A felt beret with a maple leaf tucked in and a PoliNetwork pin, for the piggy bank and friends. */
 function Topper() {
   const felt = useSvgId("beret")
   return (
@@ -960,6 +990,7 @@ function Topper() {
       <g transform="translate(6 -9) rotate(24) scale(0.55)">
         <LeafShape color={AUT.amber} maple />
       </g>
+      <PnLogo x={-6.5} y={-5.6} size={6} dotted={false} />
     </g>
   )
 }
@@ -995,7 +1026,7 @@ export const autumnLook: Look = {
       // A shade deeper than `russet`, so the small white names read well (4.5:1).
       { fill: "oklch(50% 0.14 38)", text: "white" },
       { fill: "oklch(94% 0.03 80)", text: AUT.cocoa },
-      { fill: "oklch(40% 0.06 55)", text: "white" },
+      { fill: PN.blue, text: "white" },
       { fill: "oklch(80% 0.12 60)", text: AUT.cocoa },
     ],
     mine: { fill: AUT.gold, text: AUT.cocoa },
@@ -1003,7 +1034,7 @@ export const autumnLook: Look = {
     seam: AUT.cream,
     bulbs: [AUT.amber, AUT.cream, AUT.orange, AUT.gold],
   },
-  confetti: [AUT.orange, AUT.russet, AUT.amber, AUT.burgundy, AUT.gold, AUT.cream, AUT.burgundyLight],
+  confetti: [AUT.orange, AUT.russet, AUT.amber, AUT.burgundy, AUT.gold, AUT.cream, PN.blue],
   bars: {
     mine: tweed(AUT.russet, "oklch(60% 0.15 42)"),
     other: tweed("oklch(84% 0.09 72)", "oklch(90% 0.06 78)"),
