@@ -96,10 +96,17 @@ export function ThemeCalendarEditor({ today, onSaved }: { today: Day; onSaved: (
       },
     )
   const reset = () =>
-    send(api<Calendar>("/api/admin/theme-calendar", { method: "DELETE" }), {
-      it: "Calendario non ripristinato",
-      en: "Calendar not reset",
-    })
+    send(
+      api<Calendar>("/api/admin/theme-calendar", {
+        method: "DELETE",
+        // Like a save: refused if another admin changed the calendar since this editor loaded it.
+        body: { previous: saved?.periods },
+      }),
+      {
+        it: "Calendario non ripristinato",
+        en: "Calendar not reset",
+      },
+    )
 
   const update = (key: string, next: CalendarPeriod) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...next, key } : row)))
@@ -469,8 +476,8 @@ function Upcoming({ today, calendar, lang }: { today: Day; calendar: CalendarPer
       </ul>
       <p className="text-xs text-slate-500">
         {t({
-          it: "Gli altri giorni restano senza tema. I periodi di un tema ancora in arrivo restano senza tema finché non è pronto, poi partono da soli.",
-          en: "Other days have no theme. The periods of a theme still to come have no theme until it is ready, then start by themselves.",
+          it: "Gli altri giorni restano senza tema. Un periodo di un tema ancora in arrivo si salta (vale quello sotto) finché il tema non è pronto, poi parte da solo.",
+          en: "Other days have no theme. A period of a theme still to come is skipped (the one below applies) until the theme is ready, then it starts by itself.",
         })}
       </p>
     </div>

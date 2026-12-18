@@ -89,6 +89,7 @@ const themeBody = z.union([
 const calendarTheme = z.enum(CALENDAR_THEMES as [ThemeId, ...ThemeId[]])
 const monthDay = z.string().refine(isMonthDay, "Expected a date as MM-DD")
 const easterDays = z.number().int().min(-EASTER_REACH).max(EASTER_REACH)
+const calendarReset = z.object({ previous: z.array(z.unknown()).optional() })
 const calendarBody = z.object({
   /** The calendar the editor started from, if it says: the save is refused if it changed since. */
   previous: z.array(z.unknown()).optional(),
@@ -652,7 +653,14 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
       store.setThemeCalendar(body.periods)
       return c.json(describeCalendar(store))
     })
-    .delete("/theme-calendar", (c) => {
+    .delete("/theme-calendar", async (c) => {
+      // An empty body resets unconditionally; `previous` makes it refuse if the calendar changed since.
+      const body = await parseBody(c, calendarReset)
+      if (body.previous && JSON.stringify(body.previous) !== JSON.stringify(store.getThemeCalendar()))
+        throw new StoreError(
+          409,
+          "The calendar was changed meanwhile: reload it before restoring the default",
+        )
       store.setThemeCalendar(null)
       return c.json(describeCalendar(store))
     })

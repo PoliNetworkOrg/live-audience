@@ -506,7 +506,11 @@ describe("the automatic theme's calendar", () => {
     expect(stale.status).toBe(409)
     const fresh = await call(path, { as: "admin", method: "PUT", body: { periods: [], previous: first } })
     expect(fresh.status).toBe(200)
-    await call(path, { as: "admin", method: "DELETE" })
+    // So is a reset from an editor that loaded an older calendar; one from the current one goes through.
+    const staleReset = await call(path, { as: "admin", method: "DELETE", body: { previous: first } })
+    expect(staleReset.status).toBe(409)
+    expect((await call(path, { as: "admin", method: "DELETE", body: { previous: [] } })).status).toBe(200)
+    expect(await get()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
     // The default calendar saves as it is.
     expect((await put(DEFAULT_CALENDAR)).status).toBe(200)
     await call(path, { as: "admin", method: "DELETE" })

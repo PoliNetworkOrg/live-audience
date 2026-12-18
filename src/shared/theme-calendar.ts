@@ -111,7 +111,7 @@ export function isMonthDay(value: unknown): value is MonthDay {
 
 /**
  * Themes a period may name: every theme but none. One not drawn yet may sit in the calendar too: its
- * days have no theme until it is ready, then it starts by itself.
+ * period is skipped (the next one holding the day applies) until it is ready, then starts by itself.
  */
 export const CALENDAR_THEMES = THEMES.map((theme) => theme.id).filter((id) => id !== "default") as ThemeId[]
 
