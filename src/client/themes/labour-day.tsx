@@ -894,14 +894,14 @@ export const labourDayLook: Look = {
   },
   words: {
     kind: "pills",
-    strong: { fill: sheen(W.carnationLight, W.carnationDeep), text: "white" },
+    strong: { fill: sheen("oklch(55% 0.19 24)", W.carnationDeep), text: "white" },
     weak: { fill: sheen("oklch(62% 0.08 250)", W.denimDeep), text: "white" },
     mine: { fill: sheen(W.yellowLight, W.yellow), text: W.inkBrown },
     cap: null,
   },
   podium: [
     { fill: sheen(W.yellowLight, W.amber), text: W.inkBrown },
-    { fill: sheen(W.carnationLight, W.carnationDeep), text: "white" },
+    { fill: sheen("oklch(55% 0.19 24)", W.carnationDeep), text: "white" },
     { fill: sheen("oklch(62% 0.08 250)", W.denimDeep), text: "white" },
   ],
   Hero,

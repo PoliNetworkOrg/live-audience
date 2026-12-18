@@ -478,7 +478,8 @@ const STRANDS = [
 
 function Festoon() {
   return (
-    <div className="absolute inset-x-0 top-0 h-24">
+    // Only where the screen is tall enough to give it its own strip above the header, below the notch.
+    <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] hidden h-24 tall:block">
       {STRANDS.map((strand) => (
         <div key={strand.size} className="absolute inset-0" style={{ opacity: strand.opacity }}>
           <svg

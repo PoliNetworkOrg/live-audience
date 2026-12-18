@@ -33,6 +33,11 @@ export interface Look {
     /** Headings and values drawn on white. */
     ink: string
   }
+  /**
+   * A day of remembrance, not a feast: a win gets no confetti and reveals no burst of sparks.
+   * Leave it out for every festive theme.
+   */
+  quiet?: boolean
   /** Snow sits on top of boxes, steps and bags. */
   snowy: boolean
   wheel: {

@@ -501,10 +501,11 @@ const BOX_CONFETTI = confetti(14, 37, "18rem").map((piece) => ({
 function Confetti({ items }: { items: ReturnType<typeof confetti> }) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {items.map((piece) => (
+      {items.map((piece, index) => (
         <svg
           aria-hidden
-          key={piece.left}
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, never reordered
+          key={index}
           viewBox="0 0 20 20"
           width={piece.size}
           height={piece.size}

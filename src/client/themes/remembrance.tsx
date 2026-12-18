@@ -6,7 +6,8 @@ import "./remembrance.css"
  * Giornata della Memoria (27 January): a day of remembrance, not a feast. Quiet on purpose: pale
  * stone, a lit memorial candle, and at the foot of the page a Milanese pavement with two brass
  * pietre d'inciampo, the stones set before the homes of the deported (left without names: they
- * would be real people's). No hat on the piggy bank, nothing falling, muted colours everywhere.
+ * would be real people's). No hat on the piggy bank, nothing falling, no confetti or sparks on a
+ * win (`quiet`), muted colours everywhere.
  */
 
 const STONE = {
@@ -28,9 +29,12 @@ const STONE = {
   flameEdge: "oklch(68% 0.16 52)",
 }
 
-/** A flame, in a 0 0 20 20 box: the theme's symbol. */
-const FLAME =
-  "M10 1.2 C11.6 4.4 15.6 7.6 15.6 12.2 C15.6 15.9 13.1 18.6 10 18.6 C6.9 18.6 4.4 15.9 4.4 12.2 C4.4 9.6 5.9 8 7.1 6.3 C7.4 8.3 8.4 9.4 9.4 9.6 C8.9 6.9 9.3 3.9 10 1.2 Z"
+/**
+ * The theme's symbol, in a 0 0 20 20 box: a small square plaque with a bevelled edge, like the
+ * brass stones. Not the candle's flame, which would spin and fall wherever symbols do.
+ */
+const PLAQUE =
+  "M4 3 H16 A1 1 0 0 1 17 4 V16 A1 1 0 0 1 16 17 H4 A1 1 0 0 1 3 16 V4 A1 1 0 0 1 4 3 Z M5.5 5.5 V14.5 H14.5 V5.5 Z"
 
 // ---- the scene -----------------------------------------------------------------------------
 
@@ -302,7 +306,8 @@ export const remembranceLook: Look = {
   strip: false,
   night: false,
   cards: false,
-  motif: FLAME,
+  motif: PLAQUE,
+  quiet: true,
   colors: {
     light: "oklch(70% 0.02 255)",
     main: STONE.slate,
@@ -323,7 +328,8 @@ export const remembranceLook: Look = {
     mine: { fill: STONE.brass, text: "oklch(24% 0.03 70)" },
     rim: STONE.paper,
     seam: STONE.paper,
-    bulbs: [STONE.brassLight, STONE.paper],
+    // One colour, and `quiet` keeps them from blinking.
+    bulbs: [STONE.brassLight],
   },
   // A win still gets its moment, in quiet stone and brass.
   confetti: [STONE.slate, STONE.stoneDeep, STONE.brass, "oklch(88% 0.008 80)", STONE.slateDeep],

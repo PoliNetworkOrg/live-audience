@@ -972,13 +972,13 @@ export const springLook: Look = {
   },
   words: {
     kind: "pills",
-    strong: { fill: sheen("oklch(70% 0.15 138)", SP.greenDeep), text: SP.white },
+    strong: { fill: sheen("oklch(55% 0.14 140)", SP.greenDeep), text: SP.white },
     weak: { fill: sheen(SP.petal, SP.blush), text: SP.forest },
     mine: { fill: sheen(mix(SP.butter, "white", 40), SP.butter), text: SP.forest },
     cap: null,
   },
   podium: [
-    { fill: sheen("oklch(70% 0.15 138)", SP.greenDeep), text: SP.white },
+    { fill: sheen("oklch(55% 0.14 140)", SP.greenDeep), text: SP.white },
     { fill: sheen(SP.blush, SP.pink), text: SP.forest },
     { fill: sheen(mix(SP.butter, "white", 40), SP.butter), text: SP.forest },
   ],

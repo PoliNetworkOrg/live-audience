@@ -1041,22 +1041,23 @@ function Hero() {
           )
         })}
         {HERO_PETALS.map((petal) => (
-          <path
-            key={petal.x}
-            d={PETAL}
-            transform={`translate(${petal.x} ${petal.y}) scale(0.9)`}
-            fill={L.blossom}
-            stroke={L.blossomDeep}
-            strokeWidth="0.4"
-            className="lib-petal"
-            style={
-              {
-                animationDuration: `${petal.duration}s`,
-                animationDelay: `${petal.delay}s`,
-                "--drift": `${petal.drift}px`,
-              } as CSSProperties
-            }
-          />
+          // The animation's CSS transform would replace an SVG transform on the same element.
+          <g key={petal.x} transform={`translate(${petal.x} ${petal.y}) scale(0.9)`}>
+            <path
+              d={PETAL}
+              fill={L.blossom}
+              stroke={L.blossomDeep}
+              strokeWidth="0.4"
+              className="lib-petal"
+              style={
+                {
+                  animationDuration: `${petal.duration}s`,
+                  animationDelay: `${petal.delay}s`,
+                  "--drift": `${petal.drift}px`,
+                } as CSSProperties
+              }
+            />
+          </g>
         ))}
         {[
           { x: 48, y: 52, size: 9, delay: 0 },
@@ -1172,13 +1173,13 @@ export const liberationLook: Look = {
     kind: "pills",
     strong: { fill: sheen("oklch(60% 0.14 150)", TRI.greenDeep), text: "white" },
     weak: { fill: sheen("white", "oklch(91% 0.05 135)"), text: TRI.greenDeep },
-    mine: { fill: sheen(TRI.redLight, "oklch(50% 0.18 24)"), text: "white" },
+    mine: { fill: sheen("oklch(55% 0.19 24)", "oklch(46% 0.17 24)"), text: "white" },
     cap: null,
   },
   podium: [
     { fill: sheen("oklch(60% 0.14 150)", TRI.greenDeep), text: "white" },
     { fill: sheen("white", TRI.whiteShade), text: TRI.greenDeep },
-    { fill: sheen(TRI.redLight, "oklch(50% 0.18 24)"), text: "white" },
+    { fill: sheen("oklch(55% 0.19 24)", "oklch(46% 0.17 24)"), text: "white" },
   ],
   Hero,
   Topper,
