@@ -101,6 +101,9 @@ const migrations: (string | ((db: Database) => void))[] = [
   DROP TABLE general_group;`,
   // Named stages replace the single stage, the home board and each activity's "Visible to".
   migrateToStages,
+  // The theme follows the time of year from now on: a theme picked by hand goes back to automatic
+  // (Settings can still pick one).
+  `DELETE FROM settings WHERE key = 'theme';`,
 ]
 
 /**

@@ -5,6 +5,16 @@ import { cors } from "hono/cors"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { activityDefinitions } from "../activities/registry.ts"
+import {
+  CALENDAR_THEMES,
+  dayInMilan,
+  EASTER_REACH,
+  GREETING_MAX,
+  greetingOfDay,
+  isMonthDay,
+  sameList,
+  seasonalTheme,
+} from "../shared/theme-calendar.ts"
 import { READY_THEMES, type ThemeId } from "../shared/themes.ts"
 import type { AuthVariables, SessionUser } from "./auth.ts"
 import { sse, throttleByKey } from "./sse.ts"
@@ -76,9 +86,47 @@ const presentationBody = z.object({
 const archiveBody = z.object({ archived: z.boolean() })
 // `theme` picks one of the ready themes; `{ christmas }` is the older on/off switch, still accepted.
 const themeBody = z.union([
-  z.object({ theme: z.enum(READY_THEMES as [ThemeId, ...ThemeId[]]) }),
+  z.object({ theme: z.enum(["auto", ...READY_THEMES] as ["auto", ...ThemeId[]]) }),
   z.object({ christmas: z.boolean() }),
 ])
+const calendarTheme = z.enum(CALENDAR_THEMES as [ThemeId, ...ThemeId[]])
+const monthDay = z.string().refine(isMonthDay, "Expected a date as MM-DD")
+const easterDays = z.number().int().min(-EASTER_REACH).max(EASTER_REACH)
+const calendarReset = z.object({ previous: z.array(z.unknown()).optional() })
+const calendarBody = z.object({
+  /** The calendar the editor started from, if it says: the save is refused if it changed since. */
+  previous: z.array(z.unknown()).optional(),
+  periods: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ theme: calendarTheme, kind: z.literal("fixed"), from: monthDay, to: monthDay }),
+        z.object({ theme: calendarTheme, kind: z.literal("easter"), from: easterDays, to: easterDays }),
+      ]),
+    )
+    .max(100)
+    .refine(
+      (periods) => periods.every((period) => period.kind !== "easter" || period.from <= period.to),
+      "An Easter period must end after it starts",
+    ),
+})
+const greetingText = z.string().trim().min(1).max(GREETING_MAX)
+const greetingsBody = z.object({
+  /** The wishes the editor started from, if it says: the save is refused if they changed since. */
+  previous: z.array(z.unknown()).optional(),
+  greetings: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ text: greetingText, kind: z.literal("fixed"), from: monthDay, to: monthDay }),
+        z.object({ text: greetingText, kind: z.literal("easter"), from: easterDays, to: easterDays }),
+      ]),
+    )
+    .max(100)
+    .refine(
+      (greetings) =>
+        greetings.every((greeting) => greeting.kind !== "easter" || greeting.from <= greeting.to),
+      "An Easter period must end after it starts",
+    ),
+})
 const respondBody = z.object({ activityId: z.string(), response: z.unknown() })
 const santaAdminEdit = z.object({
   revision: z.string().regex(/^[a-f0-9]{64}$/),
@@ -104,6 +152,28 @@ const santaRemoval = z.object({
 
 async function parseBody<T>(c: { req: { json: () => Promise<unknown> } }, schema: z.ZodType<T>): Promise<T> {
   const body = await c.req.json().catch(() => ({}))
+  const parsed = schema.safeParse(body)
+  if (!parsed.success) throw new StoreError(400, "Invalid request body", parsed.error.issues)
+  return parsed.data
+}
+
+/**
+ * A body that may be left out: none at all reads as `{}`, but one that is there and is not JSON is
+ * refused, so a broken conditional request never passes as an unconditional one.
+ */
+async function parseOptionalBody<T>(
+  c: { req: { text: () => Promise<string> } },
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const text = await c.req.text()
+  let body: unknown = {}
+  if (text.trim() !== "") {
+    try {
+      body = JSON.parse(text)
+    } catch {
+      throw new StoreError(400, "Invalid request body")
+    }
+  }
   const parsed = schema.safeParse(body)
   if (!parsed.success) throw new StoreError(400, "Invalid request body", parsed.error.issues)
   return parsed.data
@@ -370,7 +440,7 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
   app.get("/api/me", (c) => c.json({ user: c.get("user") }))
 
   // Public: the sign-in screen is themed too.
-  app.get("/api/theme", (c) => c.json(describeTheme(store.getTheme())))
+  app.get("/api/theme", (c) => c.json(describeTheme(store)))
 
   // Live results for phones (words arriving, people joining the wheel): worked out at most once a
   // second per activity, however many phones show it, then forwarded to each of them.
@@ -614,8 +684,47 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     )
     .put("/theme", async (c) => {
       const body = await parseBody(c, themeBody)
-      const theme = "theme" in body ? body.theme : body.christmas ? "christmas" : "default"
-      return c.json(describeTheme(store.setTheme(theme)))
+      store.setTheme("theme" in body ? body.theme : body.christmas ? "christmas" : "default")
+      return c.json(describeTheme(store))
+    })
+    // The automatic theme's calendar, in order: the higher a period, the more it wins.
+    .get("/theme-calendar", (c) => c.json(describeCalendar(store)))
+    .put("/theme-calendar", async (c) => {
+      const body = await parseBody(c, calendarBody)
+      if (body.previous && !sameList(body.previous, store.getThemeCalendar()))
+        throw new StoreError(409, "The calendar was changed meanwhile: reload it before saving")
+      store.setThemeCalendar(body.periods)
+      return c.json(describeCalendar(store))
+    })
+    .delete("/theme-calendar", async (c) => {
+      // An empty body resets unconditionally; `previous` makes it refuse if the calendar changed since.
+      const body = await parseOptionalBody(c, calendarReset)
+      if (body.previous && !sameList(body.previous, store.getThemeCalendar()))
+        throw new StoreError(
+          409,
+          "The calendar was changed meanwhile: reload it before restoring the default",
+        )
+      store.setThemeCalendar(null)
+      return c.json(describeCalendar(store))
+    })
+    // The wishes of the feast days, in order: the higher one wins.
+    .get("/theme-greetings", (c) => c.json(describeGreetings(store)))
+    .put("/theme-greetings", async (c) => {
+      const body = await parseBody(c, greetingsBody)
+      if (body.previous && !sameList(body.previous, store.getGreetings()))
+        throw new StoreError(409, "The wishes were changed meanwhile: reload them before saving")
+      store.setGreetings(body.greetings)
+      return c.json(describeGreetings(store))
+    })
+    .delete("/theme-greetings", async (c) => {
+      const body = await parseOptionalBody(c, calendarReset)
+      if (body.previous && !sameList(body.previous, store.getGreetings()))
+        throw new StoreError(
+          409,
+          "The wishes were changed meanwhile: reload them before restoring the default",
+        )
+      store.setGreetings(null)
+      return c.json(describeGreetings(store))
     })
     .get("/api-key", (c) => c.json({ apiKey: store.getApiKey() }))
     .post("/api-key", (c) => c.json({ apiKey: store.regenerateApiKey() }))
@@ -764,7 +873,32 @@ function toAudience(body: z.infer<typeof stageAudienceBody>) {
     : { kind: body.kind }
 }
 
-/** The audience theme, plus `christmas` for pages that only know the older on/off switch. */
-function describeTheme(theme: ThemeId) {
-  return { theme, christmas: theme === "christmas" }
+/** The automatic theme's calendar, and whether it is the admins' own or the default one. */
+function describeCalendar(store: Store) {
+  return { periods: store.getThemeCalendar(), custom: store.hasOwnThemeCalendar() }
+}
+
+/** The wishes of the feast days, and whether they are the admins' own or the default ones. */
+function describeGreetings(store: Store) {
+  return { greetings: store.getGreetings(), custom: store.hasOwnGreetings() }
+}
+
+/**
+ * The audience theme now, today's wish if it is a feast day (null otherwise), what the admins chose
+ * (`auto`: the time of year's), the time of year's theme and today's date in Milan (for Settings,
+ * so it does not trust the browser's clock), and `christmas` for pages that only know the older
+ * on/off switch.
+ */
+function describeTheme(store: Store) {
+  const now = new Date()
+  const theme = store.getTheme(now)
+  const today = dayInMilan(now)
+  return {
+    theme,
+    greeting: greetingOfDay(today, store.getGreetings()),
+    choice: store.getThemeChoice(),
+    seasonal: seasonalTheme(now, store.getThemeCalendar()),
+    today,
+    christmas: theme === "christmas",
+  }
 }

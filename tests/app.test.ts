@@ -1,10 +1,11 @@
 import type { MiddlewareHandler } from "hono"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { wheel } from "../src/activities/wheel/definition.ts"
 import { createApp } from "../src/server/app.ts"
 import type { AuthVariables, SessionUser } from "../src/server/auth.ts"
 import { openDatabase } from "../src/server/db.ts"
 import { Store } from "../src/server/store.ts"
+import { DEFAULT_CALENDAR, DEFAULT_GREETINGS } from "../src/shared/theme-calendar.ts"
 
 const admin: SessionUser = { id: "admin", name: "Ada", canParticipate: true, isAdmin: true }
 const socio: SessionUser = { id: "socio", name: "Sara", canParticipate: true, isAdmin: false }
@@ -364,11 +365,40 @@ describe("the audience theme", () => {
     return res.json()
   }
   const put = (body: unknown, as?: string) => call("/api/admin/theme", { as, method: "PUT", body })
+  /** A summer day, unless a test moves the clock. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-01T10:00:00Z"))
+  })
+  afterEach(() => vi.useRealTimers())
+  const summer = {
+    theme: "summer",
+    greeting: null,
+    choice: "auto",
+    seasonal: "summer",
+    today: "2026-08-01",
+    christmas: false,
+  }
 
-  it("is off by default and public to read, signed in or not", async () => {
-    expect(await read()).toEqual({ theme: "default", christmas: false })
-    expect(await read("guest")).toEqual({ theme: "default", christmas: false })
-    expect(await read("admin")).toEqual({ theme: "default", christmas: false })
+  it("follows the time of year by default, and is public to read, signed in or not", async () => {
+    expect(await read()).toEqual(summer)
+    expect(await read("guest")).toEqual(summer)
+    expect(await read("admin")).toEqual(summer)
+    // Milan's day, not the server's: 23:30 UTC on 30 November is already 1 December there.
+    vi.setSystemTime(new Date("2026-11-30T23:30:00Z"))
+    expect(await read()).toEqual({
+      theme: "christmas",
+      greeting: null,
+      choice: "auto",
+      seasonal: "christmas",
+      today: "2026-12-01",
+      christmas: true,
+    })
+    // So is the wish: 23:30 UTC on 24 December is already Christmas Day there.
+    vi.setSystemTime(new Date("2026-12-24T23:30:00Z"))
+    expect(await read()).toMatchObject({ theme: "christmas", greeting: "Buon Natale!" })
+    vi.setSystemTime(new Date("2026-12-31T12:00:00Z"))
+    expect(await read()).toMatchObject({ theme: "new-year", choice: "auto" })
   })
 
   it("can only be changed by admins, with a valid body", async () => {
@@ -377,37 +407,210 @@ describe("the audience theme", () => {
     expect((await put({ christmas: true }, "guest")).status).toBe(403)
     expect((await put({ christmas: "yes" }, "admin")).status).toBe(400)
     expect((await put({}, "admin")).status).toBe(400)
-    expect(await read()).toEqual({ theme: "default", christmas: false })
+    expect(await read()).toEqual(summer)
   })
 
   it("is switched by an admin, seen by everyone and persisted", async () => {
     const on = await put({ christmas: true }, "admin")
     expect(on.status).toBe(200)
-    expect(await on.json()).toEqual({ theme: "christmas", christmas: true })
-    expect(await read()).toEqual({ theme: "christmas", christmas: true })
-    expect(await read("socio")).toEqual({ theme: "christmas", christmas: true })
+    const christmas = { theme: "christmas", choice: "christmas", seasonal: "summer", christmas: true }
+    expect(await on.json()).toMatchObject(christmas)
+    expect(await read()).toMatchObject(christmas)
+    expect(await read("socio")).toMatchObject(christmas)
 
     // Survives a restart: a new store and app over the same database read it back.
     app = createApp({ store: new Store(storeDb), session })
-    expect(await read()).toEqual({ theme: "christmas", christmas: true })
+    expect(await read()).toMatchObject(christmas)
 
-    expect(await (await put({ christmas: false }, "admin")).json()).toEqual({
+    // The older off switch picks "Nessuno": no theme, even when the calendar has one.
+    expect(await (await put({ christmas: false }, "admin")).json()).toMatchObject({
       theme: "default",
+      choice: "default",
       christmas: false,
     })
-    expect(await read()).toEqual({ theme: "default", christmas: false })
   })
 
-  it("takes a theme by name, only among the ready ones", async () => {
-    const set = await put({ theme: "christmas" }, "admin")
+  it("takes a theme by name, only among the ready ones, or goes back to automatic", async () => {
+    const set = await put({ theme: "carnival" }, "admin")
     expect(set.status).toBe(200)
-    expect(await set.json()).toEqual({ theme: "christmas", christmas: true })
+    // Picked by hand: it stays whatever the day.
+    expect(await set.json()).toMatchObject({ theme: "carnival", choice: "carnival", christmas: false })
     expect((await put({ theme: "nope" }, "admin")).status).toBe(400)
-    expect(await read()).toEqual({ theme: "christmas", christmas: true })
-    expect(await (await put({ theme: "default" }, "admin")).json()).toEqual({
-      theme: "default",
+    expect(await read()).toMatchObject({ theme: "carnival" })
+    vi.setSystemTime(new Date("2027-01-04T12:00:00Z"))
+    expect(await (await put({ theme: "auto" }, "admin")).json()).toMatchObject({
+      theme: "epiphany",
+      choice: "auto",
       christmas: false,
     })
+  })
+})
+
+describe("the automatic theme's calendar", () => {
+  const path = "/api/admin/theme-calendar"
+  const get = async () => (await call(path, { as: "admin" })).json()
+  const put = (periods: unknown, as = "admin") => call(path, { as, method: "PUT", body: { periods } })
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-01T10:00:00Z"))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("is the default one until admins change it, and only admins see or change it", async () => {
+    expect(await get()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
+    expect((await call(path)).status).toBe(401)
+    expect((await call(path, { as: "socio" })).status).toBe(403)
+    expect((await put([], "socio")).status).toBe(403)
+  })
+
+  it("takes the admins' periods, the same theme many times, and drives the automatic theme", async () => {
+    const periods = [
+      { theme: "christmas", kind: "fixed", from: "08-01", to: "08-01" },
+      { theme: "winter", kind: "fixed", from: "07-20", to: "08-10" },
+      { theme: "winter", kind: "fixed", from: "12-01", to: "01-31" },
+      { theme: "carnival", kind: "easter", from: -59, to: -41 },
+    ]
+    const saved = await put(periods)
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toEqual({ periods, custom: true })
+    expect(await (await call("/api/theme")).json()).toMatchObject({
+      theme: "christmas",
+      seasonal: "christmas",
+    })
+    vi.setSystemTime(new Date("2026-08-02T10:00:00Z"))
+    expect(await (await call("/api/theme")).json()).toMatchObject({ theme: "winter" })
+    // Survives a restart.
+    app = createApp({ store: new Store(storeDb), session })
+    expect(await get()).toEqual({ periods, custom: true })
+    // Back to the default one.
+    const reset = await call(path, { as: "admin", method: "DELETE" })
+    expect(await reset.json()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
+    expect(await (await call("/api/theme")).json()).toMatchObject({ theme: "summer" })
+  })
+
+  it("refuses periods it cannot hold", async () => {
+    const bad = [
+      [{ theme: "winter", kind: "fixed", from: "02-30", to: "03-01" }],
+      [{ theme: "winter", kind: "fixed", from: "1-5", to: "03-01" }],
+      [{ theme: "default", kind: "fixed", from: "10-31", to: "10-31" }],
+      [{ theme: "nope", kind: "fixed", from: "10-31", to: "10-31" }],
+      [{ theme: "carnival", kind: "easter", from: 2, to: 1 }],
+      [{ theme: "carnival", kind: "easter", from: -100, to: 1 }],
+      [{ theme: "carnival", kind: "weekly", from: 1, to: 2 }],
+      Array.from({ length: 101 }, () => ({ theme: "winter", kind: "fixed", from: "01-01", to: "01-02" })),
+    ]
+    for (const periods of bad) expect((await put(periods)).status, JSON.stringify(periods[0])).toBe(400)
+    // A save from an editor that loaded an older calendar is refused.
+    const first = [{ theme: "winter", kind: "fixed", from: "01-01", to: "01-31" }]
+    expect((await put(first)).status).toBe(200)
+    const stale = await call(path, {
+      as: "admin",
+      method: "PUT",
+      body: { periods: [], previous: DEFAULT_CALENDAR },
+    })
+    expect(stale.status).toBe(409)
+    const fresh = await call(path, { as: "admin", method: "PUT", body: { periods: [], previous: first } })
+    expect(fresh.status).toBe(200)
+    // So is a reset from an editor that loaded an older calendar; one from the current one goes through.
+    const staleReset = await call(path, { as: "admin", method: "DELETE", body: { previous: first } })
+    expect(staleReset.status).toBe(409)
+    expect((await call(path, { as: "admin", method: "DELETE", body: { previous: [] } })).status).toBe(200)
+    expect(await get()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
+    // The default calendar saves as it is.
+    expect((await put(DEFAULT_CALENDAR)).status).toBe(200)
+    await call(path, { as: "admin", method: "DELETE" })
+    expect(await get()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
+  })
+})
+
+describe("the feast-day wishes", () => {
+  const path = "/api/admin/theme-greetings"
+  const get = async () => (await call(path, { as: "admin" })).json()
+  const put = (greetings: unknown, as = "admin") => call(path, { as, method: "PUT", body: { greetings } })
+  const greeting = async () => (await (await call("/api/theme")).json()).greeting
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-25T10:00:00Z"))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("are the default ones until admins change them, and only admins see or change them", async () => {
+    expect(await get()).toEqual({ greetings: DEFAULT_GREETINGS, custom: false })
+    expect(await greeting()).toBe("Buon Natale!")
+    vi.setSystemTime(new Date("2026-12-27T10:00:00Z"))
+    expect(await greeting()).toBeNull()
+    expect((await call(path)).status).toBe(401)
+    expect((await call(path, { as: "socio" })).status).toBe(403)
+    expect((await put([], "socio")).status).toBe(403)
+  })
+
+  it("show whatever the theme, follow the admins' list and come back on reset", async () => {
+    expect(
+      (await call("/api/admin/theme", { as: "admin", method: "PUT", body: { theme: "default" } })).status,
+    ).toBe(200)
+    expect(await greeting()).toBe("Buon Natale!")
+    const greetings = [
+      { text: "Auguri da PoliNetwork!", kind: "fixed", from: "12-24", to: "12-26" },
+      { text: "Buona Pasqua!", kind: "easter", from: 0, to: 0 },
+    ]
+    const saved = await put(greetings)
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toEqual({ greetings, custom: true })
+    expect(await greeting()).toBe("Auguri da PoliNetwork!")
+    // Survives a restart.
+    app = createApp({ store: new Store(storeDb), session })
+    expect(await get()).toEqual({ greetings, custom: true })
+    // None at all.
+    expect((await put([])).status).toBe(200)
+    expect(await greeting()).toBeNull()
+    const reset = await call(path, { as: "admin", method: "DELETE" })
+    expect(await reset.json()).toEqual({ greetings: DEFAULT_GREETINGS, custom: false })
+  })
+
+  it("trim the text and refuse wishes they cannot hold, or saved over another admin's", async () => {
+    const saved = await put([{ text: "  Ciao!  ", kind: "fixed", from: "12-25", to: "12-25" }])
+    expect((await saved.json()).greetings[0].text).toBe("Ciao!")
+    const bad = [
+      [{ text: "", kind: "fixed", from: "12-25", to: "12-25" }],
+      [{ text: "   ", kind: "fixed", from: "12-25", to: "12-25" }],
+      [{ text: "x".repeat(61), kind: "fixed", from: "12-25", to: "12-25" }],
+      [{ text: "Ciao", kind: "fixed", from: "02-30", to: "03-01" }],
+      [{ text: "Ciao", kind: "easter", from: 2, to: 1 }],
+      [{ kind: "fixed", from: "12-25", to: "12-25" }],
+    ]
+    for (const greetings of bad) expect((await put(greetings)).status, JSON.stringify(greetings[0])).toBe(400)
+    const stale = await call(path, {
+      as: "admin",
+      method: "PUT",
+      body: { greetings: [], previous: DEFAULT_GREETINGS },
+    })
+    expect(stale.status).toBe(409)
+    const staleReset = await call(path, {
+      as: "admin",
+      method: "DELETE",
+      body: { previous: DEFAULT_GREETINGS },
+    })
+    expect(staleReset.status).toBe(409)
+    // The default list saves as it is.
+    expect((await put(DEFAULT_GREETINGS)).status).toBe(200)
+  })
+
+  it("compare `previous` by content, and never reset on a body that is not JSON", async () => {
+    const greetings = [{ text: "Ciao!", kind: "fixed", from: "12-25", to: "12-25" }]
+    expect((await put(greetings)).status).toBe(200)
+    // The same list with its keys in another order is not a change.
+    const reordered = [{ to: "12-25", from: "12-25", kind: "fixed", text: "Ciao!" }]
+    const fresh = await call(path, { as: "admin", method: "PUT", body: { greetings, previous: reordered } })
+    expect(fresh.status).toBe(200)
+    for (const url of [path, "/api/admin/theme-calendar"]) {
+      const broken = await app.request(url, {
+        method: "DELETE",
+        headers: { "x-test-user": "admin", "content-type": "application/json" },
+        body: '{"previous":',
+      })
+      expect(broken.status, url).toBe(400)
+    }
+    expect(await get()).toEqual({ greetings, custom: true })
   })
 })
 

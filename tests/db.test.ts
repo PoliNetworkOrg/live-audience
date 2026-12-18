@@ -53,7 +53,7 @@ describe("openDatabase", () => {
     old.close()
 
     const db = openDatabase(path)
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(9)
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(10)
     expect(tables(db)).toEqual(
       expect.arrayContaining(["presentations", "scores", "secret_santa_admin_actions", "stages"]),
     )
@@ -78,7 +78,7 @@ describe("openDatabase", () => {
     const path = tempPath()
     openDatabase(path).close()
     const db = openDatabase(path)
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(9)
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(10)
     db.close()
   })
 })
@@ -302,6 +302,24 @@ describe("the stages migration", () => {
     const rows = stages(db)
     expect(rows.map((row) => row.activity_id)).toEqual([null, null])
     expect(String(rows[0]?.name)).toHaveLength(60)
+    db.close()
+  })
+})
+
+describe("the automatic theme migration", () => {
+  it("puts a theme picked by hand back on automatic, and nothing else", () => {
+    const path = tempPath()
+    const old = openDatabase(path)
+    old.exec(
+      `PRAGMA user_version = 9; INSERT INTO settings (key, value) VALUES ('theme', '"christmas"'), ('showLeaderboard', 'true');`,
+    )
+    old.close()
+    const db = openDatabase(path)
+    const keys = (db.prepare("SELECT key FROM settings ORDER BY key").all() as { key: string }[]).map(
+      (row) => row.key,
+    )
+    expect(keys).toContain("showLeaderboard")
+    expect(keys).not.toContain("theme")
     db.close()
   })
 })

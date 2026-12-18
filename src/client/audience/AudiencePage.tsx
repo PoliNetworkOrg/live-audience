@@ -1,4 +1,12 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react"
+import {
+  type CSSProperties,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 import { SecretSantaTeasers, useSecretSantas } from "../../activities/secret-santa/ui.tsx"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import type { ThemeId } from "../../shared/themes.ts"
@@ -7,7 +15,7 @@ import { ApiError, api, loginUrl, logout, type Me, useEventStream, useMe } from 
 import { CountsToLeaderboard, Leaderboard, type LeaderboardView, MyPlace } from "../audience-ui.tsx"
 import { Backdrop, Orbit, Wordmark } from "../brand.tsx"
 import { Icon } from "../icons.tsx"
-import { AudienceLook, type Look, useThemeLook } from "../themes/index.ts"
+import { AudienceLook, type Look, useLook, useThemeLook } from "../themes/index.ts"
 import { cx } from "../ui.tsx"
 import { activityName, type ShownActivity } from "./shown.ts"
 import { LockedArt, WaitingArt } from "./waiting.tsx"
@@ -31,19 +39,26 @@ interface AudienceView {
 /** How often an open page asks which theme the admins picked. */
 const THEME_RECHECK_MS = 60_000
 
+/** Today's wish ("Buon Natale!") on a feast day, null on the others: the waiting screen shows it. */
+const Greeting = createContext<string | null>(null)
+
 /**
- * The theme the admins picked (Admin → Impostazioni; see `src/shared/themes.ts`).
+ * The theme the admins picked (Admin → Impostazioni; see `src/shared/themes.ts`), and today's wish.
  * Asked on load and every minute, so phones that stay open follow the switch without a reload.
  * Each theme's scene, colours and pictures are in `src/client/themes/` (themes not drawn yet
  * look like the default).
  */
 function useTheme() {
-  const [theme, setTheme] = useState<ThemeId>("default")
+  const [today, setToday] = useState<{ theme: ThemeId; greeting: string | null }>({
+    theme: "default",
+    greeting: null,
+  })
   useEffect(() => {
     let cancelled = false
     const check = () => {
-      api<{ theme: ThemeId }>("/api/theme")
-        .then((answer) => !cancelled && setTheme(answer.theme))
+      api<{ theme: ThemeId; greeting?: string | null }>("/api/theme")
+        // An older server has no wishes.
+        .then((answer) => !cancelled && setToday({ theme: answer.theme, greeting: answer.greeting ?? null }))
         // Offline or restarting: keep the current look and ask again next time.
         .catch(() => {})
     }
@@ -54,7 +69,7 @@ function useTheme() {
       clearInterval(timer)
     }
   }, [])
-  return theme
+  return today
 }
 
 /**
@@ -68,7 +83,7 @@ export function cardBackground(look: Look): CSSProperties {
 export function AudiencePage() {
   const me = useMe()
   const user = me.data?.user
-  const theme = useTheme()
+  const { theme, greeting } = useTheme()
   const look = useThemeLook(theme)
   const { Scene } = look
   const carded = look.cards
@@ -80,43 +95,45 @@ export function AudiencePage() {
 
   return (
     <AudienceLook.Provider value={look}>
-      <div className="relative flex min-h-dvh flex-col text-slate-950" style={cardBackground(look)}>
-        {Scene ? <Scene /> : <Backdrop />}
-        <header
-          className={cx(
-            "relative z-10 flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 tall:pb-3 sm:px-5",
-            look.strip
-              ? "tall:pt-[calc(env(safe-area-inset-top)+2.5rem)]"
-              : "tall:pt-[max(1.25rem,env(safe-area-inset-top))]",
-          )}
-        >
-          {/* On the narrowest phones "Live" makes room for the menu. Over a dark scene, on a light pill. */}
-          <Wordmark
-            suffix="Live"
+      <Greeting.Provider value={greeting}>
+        <div className="relative flex min-h-dvh flex-col text-slate-950" style={cardBackground(look)}>
+          {Scene ? <Scene /> : <Backdrop />}
+          <header
             className={cx(
-              "shrink-0 max-[22.5rem]:[&>.kicker]:hidden",
-              look.night && "rounded-full bg-white/90 py-1.5 pr-4 pl-2 shadow-sm",
+              "relative z-10 flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 tall:pb-3 sm:px-5",
+              look.strip
+                ? "tall:pt-[calc(env(safe-area-inset-top)+2.5rem)]"
+                : "tall:pt-[max(1.25rem,env(safe-area-inset-top))]",
             )}
-          />
-          {user && (
-            <div className={cx("min-w-0", look.night && "rounded-full bg-white/90 px-1 py-0.5 shadow-sm")}>
-              <UserMenu user={user} />
+          >
+            {/* On the narrowest phones "Live" makes room for the menu. Over a dark scene, on a light pill. */}
+            <Wordmark
+              suffix="Live"
+              className={cx(
+                "shrink-0 max-[22.5rem]:[&>.kicker]:hidden",
+                look.night && "rounded-full bg-white/90 py-1.5 pr-4 pl-2 shadow-sm",
+              )}
+            />
+            {user && (
+              <div className={cx("min-w-0", look.night && "rounded-full bg-white/90 px-1 py-0.5 shadow-sm")}>
+                <UserMenu user={user} />
+              </div>
+            )}
+          </header>
+          <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            {/* Signed-in content has separate cards; sign-in keeps its own frosted backdrop. */}
+            <div className="relative">
+              {carded && !user && (
+                <div
+                  aria-hidden
+                  className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-(--card-bg) shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-(--card-blur)"
+                />
+              )}
+              {content}
             </div>
-          )}
-        </header>
-        <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          {/* Signed-in content has separate cards; sign-in keeps its own frosted backdrop. */}
-          <div className="relative">
-            {carded && !user && (
-              <div
-                aria-hidden
-                className="absolute -inset-x-3 -inset-y-3 -z-10 rounded-[28px] border-[1.5px] border-white bg-(--card-bg) shadow-[0_30px_60px_-36px_rgb(17_86_174/0.45)] backdrop-blur-(--card-blur)"
-              />
-            )}
-            {content}
-          </div>
-        </main>
-      </div>
+          </main>
+        </div>
+      </Greeting.Provider>
     </AudienceLook.Provider>
   )
 }
@@ -379,13 +396,26 @@ function SignIn() {
   )
 }
 
-/** Nothing to answer: between games (when the leaderboard shows) or before the first. */
+/**
+ * Nothing to answer: between games (when the leaderboard shows) or before the first. On a feast
+ * day the title is the day's wish, in the theme's ink.
+ */
 export function Waiting({ between, footer }: { between: boolean; footer?: ReactNode }) {
+  const greeting = useContext(Greeting)
+  const look = useLook()
   return (
     <Centered
       art={<WaitingArt />}
       kicker={between ? "Tra un gioco e l'altro" : "Ci sei"}
-      title={between ? "Riprendi fiato" : "Per ora niente a cui rispondere"}
+      title={
+        greeting ? (
+          <span style={{ color: look.colors.ink }}>{greeting}</span>
+        ) : between ? (
+          "Riprendi fiato"
+        ) : (
+          "Per ora niente a cui rispondere"
+        )
+      }
       text="Tieni aperta questa pagina: le domande compaiono qui appena vengono poste."
       footer={footer}
     />
