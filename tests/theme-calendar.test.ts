@@ -75,6 +75,12 @@ describe("the automatic theme calendar", () => {
     expect(periods.at(-1)).toEqual({ theme: "christmas", from: "2027-12-01", to: "2027-12-27" })
   })
 
+  it("lists the next twelve calendar months, a leap day included", () => {
+    // From 8 March 2027 the twelve months end on 7 March 2028, the day winter's run starts again.
+    expect(upcomingThemes("2027-03-08").at(-1)?.theme).toBe("winter")
+    expect(upcomingThemes("2027-03-08").at(-1)?.from).toBe("2028-03-07")
+  })
+
   it("counts days in Milan, not on the machine's clock", () => {
     expect(seasonalTheme(new Date("2026-11-30T22:59:00Z"))).toBe("default")
     expect(seasonalTheme(new Date("2026-11-30T23:00:00Z"))).toBe("christmas")

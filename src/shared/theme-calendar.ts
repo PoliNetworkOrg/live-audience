@@ -113,12 +113,19 @@ export function seasonalTheme(now: Date): ThemeId {
   return themeOfDay(dayInMilan(now))
 }
 
+/** How many days from `from` to the same date a year later (366 across a 29 February). */
+function daysToNextYear(from: Day): number {
+  const [year, month, date] = from.split("-").map(Number) as [number, number, number]
+  return Math.round((Date.parse(day(year + 1, month, date)) - Date.parse(from)) / DAY_MS)
+}
+
 /**
- * What the automatic choice will show from `from` on, for about `days` days: one entry per run of
- * days with the same theme, those with no theme left out. The last run is followed to its end, so
- * it never reads as shorter than it is. For the admins, to see what is coming.
+ * What the automatic choice will show from `from` on, for `days` days (the next twelve months
+ * unless told otherwise): one entry per run of days with the same theme, those with no theme left
+ * out. The last run is followed to its end, so it never reads as shorter than it is. For the
+ * admins, to see what is coming.
  */
-export function upcomingThemes(from: Day, days = 365): ThemePeriod[] {
+export function upcomingThemes(from: Day, days = daysToNextYear(from)): ThemePeriod[] {
   const out: ThemePeriod[] = []
   for (let n = 0; ; n++) {
     const of = addDays(from, n)

@@ -19,6 +19,8 @@ export function SettingsPage() {
 }
 
 type ThemeChoice = ThemeId | "auto"
+/** How often an open Settings page asks the server again (the audience page does the same). */
+const THEME_RECHECK_MS = 60_000
 type ThemeAnswer = { theme: ThemeId; choice: ThemeChoice; seasonal: ThemeId; today: Day }
 
 /** The choices, automatic first: the time of year's theme, or one theme for good. */
@@ -46,8 +48,16 @@ function ThemeSettings() {
     api<ThemeAnswer>("/api/theme")
       .then((data) => !cancelled && setAnswer(data))
       .catch(() => !cancelled && setError({ it: "Tema non caricato", en: "Could not load the theme" }))
+    // Asked again every minute, like the phones, so "Ora" and the calendar follow midnight; a failed
+    // refresh keeps what is shown.
+    const timer = setInterval(() => {
+      api<ThemeAnswer>("/api/theme")
+        .then((data) => !cancelled && setAnswer(data))
+        .catch(() => {})
+    }, THEME_RECHECK_MS)
     return () => {
       cancelled = true
+      clearInterval(timer)
     }
   }, [attempt])
 
