@@ -1,0 +1,238 @@
+/* A crystal ball (crystal.tsx): timed from the mount, the mist clearing on the value at 2.7s. */
+
+/* The ball and its stand rise into place. */
+@keyframes crystal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.crystal-rig {
+  transform-origin: 50% 95%;
+  animation: crystal-enter 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+/* Just before the mist clears, the ball trembles with what it holds. */
+@keyframes crystal-hum {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate(-1px, 0.5px);
+  }
+  40% {
+    transform: translate(1.2px, -0.5px);
+  }
+  60% {
+    transform: translate(-1.2px, -0.5px);
+  }
+  80% {
+    transform: translate(1px, 0.5px);
+  }
+}
+.crystal-hum {
+  animation: crystal-hum 0.09s 2.05s linear 4;
+}
+
+@keyframes crystal-aura {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  45% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+  88% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+}
+.crystal-aura {
+  animation: crystal-aura 3.1s 0.1s ease-in both;
+}
+
+/* The mist: each puff turns on its own, and the whole of it speeds up. */
+@keyframes crystal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.crystal-spin {
+  animation: crystal-spin 4s linear infinite;
+}
+@keyframes crystal-speed {
+  to {
+    transform: rotate(640deg);
+  }
+}
+.crystal-speed {
+  animation: crystal-speed 2.6s cubic-bezier(0.55, 0, 0.85, 0.5) both;
+}
+@keyframes crystal-speed-calm {
+  to {
+    transform: rotate(200deg);
+  }
+}
+.crystal-speed-calm {
+  animation: crystal-speed-calm 2.6s ease-in-out both;
+}
+@keyframes crystal-mist {
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+.crystal-mist {
+  animation: crystal-mist 0.6s 2.3s ease-in forwards;
+}
+
+/* The light in the heart of the ball, pulsing brighter until it fills it. */
+@keyframes crystal-core {
+  0% {
+    opacity: 0.1;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 0.42;
+    transform: scale(0.62);
+  }
+  37% {
+    opacity: 0.26;
+    transform: scale(0.56);
+  }
+  60% {
+    opacity: 0.68;
+    transform: scale(0.84);
+  }
+  67% {
+    opacity: 0.5;
+    transform: scale(0.78);
+  }
+  90% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+.crystal-core {
+  animation: crystal-core 2.9s 0.05s ease-in-out both;
+}
+@keyframes crystal-core-calm {
+  0% {
+    opacity: 0.1;
+    transform: scale(0.45);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.7);
+  }
+  90% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+.crystal-core-calm {
+  animation: crystal-core-calm 2.9s 0.05s ease-in-out both;
+}
+
+/* The mist gone, the glass is clear and lit. */
+@keyframes crystal-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.crystal-clear {
+  animation: crystal-in 0.45s 2.4s ease-out both;
+}
+.crystal-wisps {
+  animation: crystal-in 0.8s 2.6s ease-out both;
+}
+
+/* A burst of white as the mist goes; on quiet days only a soft brightening. */
+@keyframes crystal-flash {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.crystal-flash {
+  animation: crystal-flash 0.75s 2.25s ease-out both;
+}
+@keyframes crystal-flash-calm {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.crystal-flash-calm {
+  animation: crystal-flash-calm 1s 2.1s ease-in-out both;
+}
+
+/* The value swims up from the glass's depth, magnified, and settles. */
+@keyframes crystal-value {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+    filter: blur(6px);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.14);
+    filter: blur(0);
+  }
+  65% {
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.crystal-value {
+  animation: crystal-value 0.8s 2.36s cubic-bezier(0.25, 0.9, 0.4, 1) both;
+}
+
+@keyframes crystal-glint {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0) rotate(0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+.crystal-glint {
+  animation: crystal-glint 0.9s ease-in-out 2 both;
+}

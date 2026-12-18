@@ -1,0 +1,143 @@
+/* A slot machine (slot.tsx): timed from the mount, the value showing at 2.7s. */
+
+/* The lights chase round until the last reel stops (2.4s), then all flash together. */
+@keyframes slot-chase {
+  0%,
+  33% {
+    opacity: 1;
+  }
+  34%,
+  100% {
+    opacity: 0.12;
+  }
+}
+@keyframes slot-win {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.slot-bulb {
+  animation:
+    slot-chase 0.45s steps(1) 5.4,
+    slot-win 0.22s ease-in-out 7 alternate forwards;
+}
+@keyframes slot-halo {
+  from {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+.slot-halo {
+  transform-origin: 118px 38px;
+  animation: slot-halo 0.7s ease-in-out infinite alternate;
+}
+
+/* 0.25–1s: the lever is pulled down to 0.62s, then springs back. */
+@keyframes slot-arm {
+  0%,
+  100% {
+    transform: none;
+  }
+  40%,
+  52% {
+    transform: scaleY(-0.55);
+  }
+  80% {
+    transform: scaleY(1.06);
+  }
+}
+@keyframes slot-ball {
+  0%,
+  100% {
+    transform: none;
+  }
+  40%,
+  52% {
+    transform: translateY(112px);
+  }
+  80% {
+    transform: translateY(-4px);
+  }
+}
+.slot-arm {
+  animation: slot-arm 0.95s 0.25s ease-in-out both;
+}
+.slot-ball {
+  animation: slot-ball 0.95s 0.25s ease-in-out both;
+}
+
+/* Each reel from 0.62s to its stop (set inline): fast and blurred, slowing, a little bounce. */
+@keyframes slot-spin {
+  0% {
+    transform: translateY(var(--from));
+    animation-timing-function: cubic-bezier(0.25, 0.5, 0.4, 1);
+  }
+  90% {
+    transform: translateY(7px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes slot-blur {
+  0% {
+    filter: none;
+  }
+  6%,
+  60% {
+    filter: blur(2px);
+  }
+  82%,
+  100% {
+    filter: none;
+  }
+}
+.slot-strip {
+  animation-name: slot-spin, slot-blur;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+/* The win: a flash over the reels, the window bumping once, the arrows lighting up. */
+@keyframes slot-flash {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.slot-flash {
+  animation: slot-flash 0.36s 2.36s ease-out both;
+}
+@keyframes slot-win-pulse {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: scale(1.05);
+  }
+}
+.slot-win-pulse {
+  animation: slot-win-pulse 0.4s 2.4s ease-out both;
+}
+@keyframes slot-arrow {
+  to {
+    fill: white;
+  }
+}
+.slot-arrow {
+  animation: slot-arrow 0.22s 2.45s 7 alternate forwards;
+}

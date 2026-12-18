@@ -12,9 +12,9 @@ import {
   Verdict,
 } from "../../client/audience-ui.tsx"
 import { plural, useT } from "../../client/i18n.tsx"
-import { MAGIC_MS, MagicReveal, RevealField } from "../../client/reveals.tsx"
+import { MAGIC_MS, MagicReveal, RevealField, usePreloadReveals } from "../../client/reveals/index.tsx"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
-import { type Reveal, revealFor } from "../reveal.ts"
+import type { Reveal } from "../reveal.ts"
 import { defineActivityUI } from "../ui-types.ts"
 import {
   type NumberLotteryConfig,
@@ -74,6 +74,7 @@ function Audience({
   submit: (response: NumberLotteryResponse) => Promise<void>
 }) {
   const sawUndecided = useSawUndecided(outcome !== null)
+  usePreloadReveals(config.reveal)
   const [number, setNumber] = useState(response ? String(response.number) : "")
   const [saving, setSaving] = useState(false)
   useEffect(() => {
@@ -159,7 +160,8 @@ function LotteryReveal({
   return revealing ? (
     <MagicReveal
       key={props.draw.drawnAt}
-      kind={revealFor(reveal, props.draw.drawnAt)}
+      reveal={reveal}
+      drawnAt={props.draw.drawnAt}
       value={String(props.draw.number)}
     />
   ) : (

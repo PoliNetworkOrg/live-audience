@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { poll } from "../src/activities/poll/definition.ts"
 import { PHONE_BANDS, purchaseInterest } from "../src/activities/purchase-interest/definition.ts"
-import { revealFor } from "../src/activities/reveal.ts"
+import { REVEAL_KINDS, revealFor } from "../src/activities/reveal.ts"
 import { PHONE_WHEEL_NAMES, phoneWheel, wheel } from "../src/activities/wheel/definition.ts"
 import { PHONE_CLOUD_WORDS, wordCloud } from "../src/activities/word-cloud/definition.ts"
 
@@ -78,6 +78,12 @@ describe("live results on phones", () => {
     expect(revealFor("cards", 123)).toBe("cards")
     expect(revealFor("random", 1000)).toBe(revealFor(undefined, 1000))
     const kinds = new Set(Array.from({ length: 30 }, (_, index) => revealFor("random", index * 7)))
-    expect(kinds).toEqual(new Set(["bag", "cards", "potion"]))
+    expect(kinds).toEqual(new Set(REVEAL_KINDS))
+    expect(REVEAL_KINDS).not.toContain("random")
+    // A quiet day's surprises come from a shorter list, the same on every phone.
+    const calm = ["bag", "envelope"] as const
+    const quiet = new Set(Array.from({ length: 30 }, (_, index) => revealFor("random", index * 7, calm)))
+    expect(quiet).toEqual(new Set(calm))
+    expect(revealFor("slot", 7, calm)).toBe("slot")
   })
 })

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react"
+import { REVEAL_KINDS, type RevealKind } from "../../activities/reveal.ts"
 import { activityUIs } from "../../activities/ui-registry.ts"
 import { THEMES, type ThemeId } from "../../shared/themes.ts"
 import { cardBackground, SociOnly, Waiting } from "../audience/AudiencePage.tsx"
@@ -6,6 +7,7 @@ import { CountsToLeaderboard, Leaderboard, type LeaderboardView, useReducedMotio
 import { Backdrop } from "../brand.tsx"
 import { type Text, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
+import { preloadAllReveals, REVEAL_INFO } from "../reveals/index.tsx"
 import { AudienceLook, hasLook, useLook, useThemeLook } from "../themes/index.ts"
 import { Button, cx, Select } from "../ui.tsx"
 import { PageHeader } from "./AdminLayout.tsx"
@@ -31,7 +33,7 @@ const WORDS = [
   "eventi",
   "open source",
 ]
-type Kind = "bag" | "cards" | "potion"
+type Kind = RevealKind
 
 export function PreviewPage() {
   const t = useT()
@@ -39,6 +41,7 @@ export function PreviewPage() {
   const [theme, setTheme] = useState<ThemeId>("default")
   const look = useThemeLook(theme)
   const reduced = useReducedMotion()
+  useEffect(preloadAllReveals, [])
   return (
     <div className="space-y-8">
       <PageHeader kicker="Live admin" title={t({ it: "Anteprima animazioni", en: "Animation preview" })}>
@@ -409,7 +412,7 @@ const DRAW_SCENES = {
   },
 } as const
 
-/** Games decided by a draw, revealed with a bag, a deck of cards or a potion. */
+/** Games decided by a draw, revealed by one of the reveals in `reveals/`. */
 function DrawScene({ type }: { type: keyof typeof DRAW_SCENES }) {
   const t = useT()
   const scene = DRAW_SCENES[type]
@@ -422,8 +425,8 @@ function DrawScene({ type }: { type: keyof typeof DRAW_SCENES }) {
     <Phone
       title={scene.title}
       what={{
-        it: "Il numero o la risposta esce dal sacchetto, da una carta magica o dalla nuvola di una pozione (scegli qui sotto; nell'attività si sceglie nel modulo). Poi il verdetto.",
-        en: "The number or answer comes out of a bag, a magic card or a potion's cloud (pick below; activities pick it in their form). Then the verdict.",
+        it: "Il numero o la risposta esce da un sacchetto, una carta magica, uno scrigno, una slot machine… (scegli qui sotto; nell'attività si sceglie nel modulo). Poi il verdetto.",
+        en: "The number or answer comes out of a bag, a magic card, a treasure chest, a slot machine… (pick below; activities pick it in their form). Then the verdict.",
       }}
       controls={
         <>
@@ -431,12 +434,8 @@ function DrawScene({ type }: { type: keyof typeof DRAW_SCENES }) {
           <Select
             value={kind}
             onChange={(value) => setKind(value as Kind)}
-            className="w-40"
-            options={[
-              { value: "bag", label: t({ it: "Sacchetto", en: "Bag" }) },
-              { value: "cards", label: t({ it: "Mazzo di carte", en: "Deck of cards" }) },
-              { value: "potion", label: t({ it: "Pozione", en: "Potion" }) },
-            ]}
+            className="w-48"
+            options={REVEAL_KINDS.map((reveal) => ({ value: reveal, label: t(REVEAL_INFO[reveal].short) }))}
           />
           <WinToggle value={youWin} onChange={setYouWin} />
           {drawnAt !== null && <Restart onClick={() => setDrawnAt(null)} />}

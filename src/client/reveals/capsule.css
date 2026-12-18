@@ -1,0 +1,266 @@
+/* A capsule-toy machine (capsule.tsx): timed from the mount, the value showing at 2.7s. */
+
+/* The knob turns three clicks, 0.35–1.3s, each a little past and back. */
+@keyframes capsule-knob {
+  0%,
+  10% {
+    transform: rotate(0);
+  }
+  26% {
+    transform: rotate(100deg);
+  }
+  32%,
+  42% {
+    transform: rotate(90deg);
+  }
+  58% {
+    transform: rotate(190deg);
+  }
+  64%,
+  74% {
+    transform: rotate(180deg);
+  }
+  90% {
+    transform: rotate(280deg);
+  }
+  96%,
+  100% {
+    transform: rotate(270deg);
+  }
+}
+.capsule-knob {
+  animation: capsule-knob 1.25s 0.2s ease-in-out both;
+}
+
+/* The capsules tumble in the dome with each click. */
+@keyframes capsule-tumble-a {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translate(3px, -6px) rotate(8deg);
+  }
+  30% {
+    transform: translate(-2px, 1px) rotate(-4deg);
+  }
+  45% {
+    transform: translate(-4px, -8px) rotate(-12deg);
+  }
+  60% {
+    transform: translate(2px, 0) rotate(5deg);
+  }
+  75% {
+    transform: translate(4px, -9px) rotate(14deg);
+  }
+  88% {
+    transform: translate(-1px, 2px) rotate(-3deg);
+  }
+}
+@keyframes capsule-tumble-b {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translate(-4px, -4px) rotate(-10deg);
+  }
+  30% {
+    transform: translate(2px, 2px) rotate(5deg);
+  }
+  45% {
+    transform: translate(5px, -7px) rotate(14deg);
+  }
+  60% {
+    transform: translate(-2px, 1px) rotate(-6deg);
+  }
+  75% {
+    transform: translate(-5px, -8px) rotate(-16deg);
+  }
+  88% {
+    transform: translate(1px, 2px) rotate(4deg);
+  }
+}
+.capsule-tumble-a {
+  animation: capsule-tumble-a 1.2s 0.3s ease-in-out both;
+}
+.capsule-tumble-b {
+  animation: capsule-tumble-b 1.2s 0.3s ease-in-out both;
+}
+
+/* The flap of the chute swings up as the capsule comes through, about 1.5s. */
+@keyframes capsule-flap {
+  0%,
+  100% {
+    transform: none;
+  }
+  30%,
+  60% {
+    transform: perspective(200px) rotateX(70deg);
+  }
+}
+.capsule-flap {
+  animation: capsule-flap 0.5s 1.45s ease-out both;
+}
+
+/* 1.45–2.3s: out of the chute, onto the floor, two bounces, rolling to the right. */
+@keyframes capsule-roll {
+  0% {
+    opacity: 0;
+    transform: translate(-91px, -11px) scale(0.45);
+    animation-timing-function: ease-out;
+  }
+  10% {
+    opacity: 1;
+  }
+  22% {
+    transform: translate(-80px, -10px) scale(1);
+    animation-timing-function: ease-in;
+  }
+  36% {
+    transform: translate(-62px, 0) scale(1.06, 0.92);
+    animation-timing-function: ease-out;
+  }
+  52% {
+    transform: translate(-38px, -26px) scale(1);
+    animation-timing-function: ease-in;
+  }
+  66% {
+    transform: translate(-18px, 0) scale(1.04, 0.95);
+    animation-timing-function: ease-out;
+  }
+  76% {
+    transform: translate(-9px, -8px) scale(1);
+    animation-timing-function: ease-in;
+  }
+  86% {
+    transform: translate(-3px, 0);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.capsule-roll {
+  transform-origin: 50% 100%;
+  animation: capsule-roll 0.85s 1.45s linear both;
+}
+@keyframes capsule-spin {
+  0% {
+    transform: rotate(-500deg);
+  }
+  22% {
+    transform: rotate(-440deg);
+  }
+  66% {
+    transform: rotate(-80deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+.capsule-spin {
+  animation: capsule-spin 0.85s 1.45s ease-out both;
+}
+@keyframes capsule-shadow {
+  from {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.capsule-shadow {
+  animation: capsule-shadow 0.5s 1.8s ease-out both;
+}
+
+/* 2.1s: it twists, then the lid pops off at 2.28s and the light bursts out of it. */
+@keyframes capsule-twist {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-9deg) scale(1.04);
+  }
+  50% {
+    transform: rotate(8deg) scale(1.06);
+  }
+  75% {
+    transform: rotate(-5deg) scale(1.08, 1.02);
+  }
+}
+.capsule-twist {
+  animation: capsule-twist 0.2s 2.1s ease-in-out both;
+}
+@keyframes capsule-pop {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-8px, -20px) rotate(-40deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-30px, -62px) rotate(-110deg);
+  }
+}
+.capsule-pop {
+  animation: capsule-pop 0.6s 2.28s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+}
+@keyframes capsule-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.capsule-burst {
+  animation: capsule-burst 0.8s 2.32s ease-out both;
+}
+
+/* The machine steps back while the value shows. */
+@keyframes capsule-dim {
+  to {
+    opacity: 0.25;
+  }
+}
+.capsule-dim {
+  animation: capsule-dim 0.5s 2.4s ease-out forwards;
+}
+
+/* The value pops out of the capsule and flies up to the middle, readable from 2.6s. */
+@keyframes capsule-value {
+  0% {
+    opacity: 0;
+    transform: translate(82px, 136px) scale(0.1);
+    animation-timing-function: ease-out;
+  }
+  22% {
+    opacity: 1;
+    transform: translate(80px, 112px) scale(0.45);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.3, 1);
+  }
+  68% {
+    transform: translate(0, -6px) scale(1.12);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.capsule-value {
+  animation: capsule-value 0.54s 2.34s linear both;
+}
