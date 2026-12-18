@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN_DOTTED, PN_LINKS, PN_NODES, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./womens-day.css"
 
@@ -9,6 +10,10 @@ import "./womens-day.css"
  * leaves, reaching across a powder-pink backdrop, a few pompoms drifting down; on the waiting screen
  * a bouquet of mimosa wrapped in paper and tied with a satin ribbon. Mimosa yellow as the precious
  * accent, dusty mauve and sage: a florist's window, not a valentine.
+ *
+ * PoliNetwork's part: below the header a sprig grown into the logo (a ring of feathered leaves,
+ * pompoms on the six nodes, twigs along the links), and the bouquet's bow knotted round the logo
+ * in mauve and mimosa yellow.
  */
 
 const W = {
@@ -226,6 +231,98 @@ function Sprig({ shape, faded = false }: { shape: SprigShape; faded?: boolean })
   )
 }
 
+// ---- PoliNetwork in mimosa ----------------------------------------------------------------------
+
+/** The logo's ring as a garland of feathered leaves: little leaflets either side of a circle. */
+const RING_LEAFLETS = (() => {
+  let d = ""
+  const count = 64
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2
+    const size = 1.15 + scatter(i, 61) * 0.5
+    for (const [side, lean] of [
+      [1, 0.55],
+      [-1, 0.55],
+    ] as const) {
+      // Leaflets lean along the ring, outwards and inwards, like the pinnae of a frond.
+      const b = a + side * (Math.PI / 2 - lean)
+      const x = Math.cos(a) * 9.2
+      const y = Math.sin(a) * 9.2
+      d += `M${r1(x)} ${r1(y)} L${r1(x + Math.cos(b) * size)} ${r1(y + Math.sin(b) * size)} `
+    }
+  }
+  return d
+})()
+
+/** Pompoms crowding each node, the biggest on the node itself. */
+const NODE_POMPOMS = PN_NODES.flatMap((node, i) => {
+  const r = node.r * 1.35
+  const extra = node.r > 0.9 ? 2 : 1
+  return [
+    ...Array.from({ length: extra }, (_, k) => {
+      const a = scatter(i * 10 + k, 63) * Math.PI * 2
+      return {
+        key: `${i}-${k}`,
+        x: r1((node.x + Math.cos(a) * r * 0.8) * 10) / 10,
+        y: r1((node.y + Math.sin(a) * r * 0.8) * 10) / 10,
+        r: r1(r * 0.55 * 10) / 10,
+        shape: k % 3,
+        tone: 2 as const,
+      }
+    }),
+    { key: `${i}`, x: node.x, y: node.y, r: r1(r * 10) / 10, shape: i % 3, tone: 0 as const },
+  ]
+})
+
+/**
+ * PoliNetwork's logo grown in mimosa, in the logo's own -10..10 box: a ring of silvery leaves, a
+ * twig along each link, a pompom on each node.
+ */
+function MimosaLogo() {
+  const id = useSvgId("pn-mimosa")
+  return (
+    <g>
+      <MimosaDefs id={id} />
+      <circle r="9.6" fill={W.powder} opacity="0.55" />
+      <g fill="none" strokeLinecap="round">
+        <path d={RING_LEAFLETS} stroke={W.sage} strokeWidth="0.42" />
+        <circle r="9.2" stroke={W.sageDeep} strokeWidth="0.32" />
+        {PN_LINKS.map(([a, b]) => (
+          <line
+            key={`${a}-${b}`}
+            x1={PN_NODES[a].x}
+            y1={PN_NODES[a].y}
+            x2={PN_NODES[b].x}
+            y2={PN_NODES[b].y}
+            stroke={W.stem}
+            strokeWidth="0.42"
+          />
+        ))}
+        {PN_DOTTED.map(([a, b]) => (
+          <line
+            key={`${a}-${b}`}
+            x1={PN_NODES[a].x}
+            y1={PN_NODES[a].y}
+            x2={PN_NODES[b].x}
+            y2={PN_NODES[b].y}
+            stroke={W.sageDeep}
+            strokeWidth="0.3"
+            strokeDasharray="0.01 0.55"
+          />
+        ))}
+      </g>
+      {NODE_POMPOMS.map((ball) => (
+        <path
+          key={ball.key}
+          d={BALLS[ball.shape]}
+          transform={`translate(${ball.x} ${ball.y}) scale(${ball.r})`}
+          fill={`url(#${id}-${ball.tone === 0 ? 0 : 1})`}
+        />
+      ))}
+    </g>
+  )
+}
+
 // ---- the scene ---------------------------------------------------------------------------------
 
 /** A falling pompom, `size` px wide. */
@@ -349,6 +446,15 @@ function Branches() {
           style={{ rotate: "-64deg" }}
         >
           <Sprig shape={SPRIGS.medium} />
+        </svg>
+      </div>
+      {/* PoliNetwork in mimosa, below the header on the left. */}
+      <div
+        className="womens-sway absolute w-[min(25vw,112px)]"
+        style={{ left: "7%", top: "max(4.9rem, 9.5svh)", transformOrigin: "50% 0", animationDelay: "-2s" }}
+      >
+        <svg aria-hidden viewBox="-11 -11 22 22" className="block w-full" style={{ rotate: "-10deg" }}>
+          <MimosaLogo />
         </svg>
       </div>
       {/* A short one from the bottom right. */}
@@ -521,8 +627,8 @@ function Hero() {
             opacity="0.55"
           />
           <path d="M6 -3 C12 -8 20 -8 24 -4" stroke="white" strokeWidth="1" fill="none" opacity="0.4" />
-          <ellipse cx="0" cy="0" rx="4.4" ry="3.8" fill={W.mauveDeep} />
-          <ellipse cx="-1" cy="-1.2" rx="1.6" ry="1" fill="white" opacity="0.4" />
+          {/* The knot: PoliNetwork's logo in mauve and mimosa. */}
+          <PnLogo size={20} disc={W.mauve} rim={W.mauveDeep} ink={W.lemon} />
         </g>
       </svg>
       {/* Pompoms dropping from the bouquet, over the picture so the drawing itself stays still. */}

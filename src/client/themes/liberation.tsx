@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./liberation.css"
 
@@ -9,6 +10,9 @@ import "./liberation.css"
  * meadows in flower under blossoming trees, the tricolour waving on the hill and, on the waiting
  * screen, a pleated tricolour cockade in a garland of spring flowers. Spring green as the main hue,
  * the flag's red as the precious accent.
+ *
+ * PoliNetwork's part: its logo at the heart of the cockade, and a PoliNetwork kite flying in the
+ * spring sky with a tricolour tail.
  *
  * The tricolour pieces (palette, cockade, waving flag) live here and are shared by Labour Day and
  * Republic Day.
@@ -116,9 +120,10 @@ function Tail({ id, angle }: { id: string; angle: number }) {
 
 /**
  * The coccarda tricolore, centred on (0, 0), about 40 across: a pleated red ring, a white one and
- * a green heart with a domed button, two striped tails hanging from behind (to y ≈ 34).
+ * a green heart with a domed button, two striped tails hanging from behind (to y ≈ 34). With
+ * `logo`, PoliNetwork's logo takes the button's place at the heart.
  */
-export function Cockade({ tails = true }: { tails?: boolean }) {
+export function Cockade({ tails = true, logo = false }: { tails?: boolean; logo?: boolean }) {
   const id = useSvgId("cockade")
   return (
     <g>
@@ -175,16 +180,32 @@ export function Cockade({ tails = true }: { tails?: boolean }) {
       <circle r="8.9" fill="none" stroke={darker(TRI.whiteShade, 20)} strokeWidth="0.8" opacity="0.5" />
       <circle r="8.6" fill={`url(#${id}-green)`} />
       <path d={folds(4.6, 8.4, 16, 0)} stroke={TRI.greenDeep} strokeWidth="0.55" opacity="0.4" />
-      <circle r="4.6" fill={`url(#${id}-button)`} stroke={TRI.greenDeep} strokeWidth="0.5" />
-      <ellipse
-        cx="-1.4"
-        cy="-1.7"
-        rx="1.7"
-        ry="1.1"
-        fill="white"
-        opacity="0.55"
-        transform="rotate(-30 -1.4 -1.7)"
-      />
+      {logo ? (
+        <>
+          <circle cx="0.4" cy="0.6" r="5.9" fill={TRI.greenDeep} opacity="0.5" />
+          <PnLogo size={11.4} rim={PN.navy} />
+          <path
+            d="M-3.9 -2.4 A4.6 4.6 0 0 1 -1.2 -4.4"
+            stroke="white"
+            strokeWidth="0.6"
+            fill="none"
+            opacity="0.5"
+          />
+        </>
+      ) : (
+        <>
+          <circle r="4.6" fill={`url(#${id}-button)`} stroke={TRI.greenDeep} strokeWidth="0.5" />
+          <ellipse
+            cx="-1.4"
+            cy="-1.7"
+            rx="1.7"
+            ry="1.1"
+            fill="white"
+            opacity="0.55"
+            transform="rotate(-30 -1.4 -1.7)"
+          />
+        </>
+      )}
       {/* Light from the top left across the whole rosette. */}
       <path
         d="M-16.5 -6 C-14 -13 -8 -17.5 -1 -18"
@@ -654,6 +675,65 @@ function BlossomTree({ far = 0 }: { far?: number }) {
   )
 }
 
+// ---- PoliNetwork's kite ------------------------------------------------------------------------
+
+/** The kite's tail: a wavy string from its foot, with bows in the flag's colours. */
+const KITE_BOWS = [
+  { x: -2, y: 46, fill: TRI.green },
+  { x: 4, y: 60, fill: TRI.white },
+  { x: -1, y: 74, fill: TRI.red },
+  { x: 5, y: 88, fill: TRI.green },
+]
+
+/**
+ * A diamond kite in PoliNetwork blue and navy, the logo where the spars cross at (0, −6), its tail
+ * with tricolour bows; in the box −24 −34 48 130, the line leaving from the cross towards the
+ * bottom left.
+ */
+function Kite() {
+  return (
+    <g>
+      <path
+        d="M0 -6 C-30 30 -40 70 -60 140"
+        stroke={L.doveDeep}
+        strokeWidth="0.6"
+        fill="none"
+        opacity="0.7"
+      />
+      <g className="lib-kite-tail">
+        <path
+          d="M0 34 C-6 42 6 50 0 58 C-6 66 6 74 0 82 C-5 88 4 94 2 100"
+          stroke={L.doveDeep}
+          strokeWidth="0.8"
+          fill="none"
+        />
+        {KITE_BOWS.map((bow) => (
+          <g key={bow.y} transform={`translate(${bow.x} ${bow.y})`}>
+            <path
+              d="M0 0 L-5 -3 L-5 3 Z M0 0 L5 -3 L5 3 Z"
+              fill={bow.fill}
+              stroke={L.doveShade}
+              strokeWidth="0.4"
+            />
+          </g>
+        ))}
+      </g>
+      <path d="M0 -32 L22 -6 L0 34 Z" fill={PN.blue} />
+      <path d="M0 -32 L-22 -6 L0 34 Z" fill={PN.navy} />
+      <path d="M0 -32 L22 -6 L0 -6 Z" fill="white" opacity="0.12" />
+      <path d="M0 -32 V34 M-22 -6 H22" stroke={PN.white} strokeWidth="0.9" opacity="0.55" />
+      <path
+        d="M0 -32 L22 -6 L0 34 L-22 -6 Z"
+        fill="none"
+        stroke={PN.navy}
+        strokeWidth="0.8"
+        strokeLinejoin="round"
+      />
+      <PnLogo y={-6} size={20} rim={PN.navy} />
+    </g>
+  )
+}
+
 // ---- the scene ---------------------------------------------------------------------------------
 
 /** Doves crossing the sky: lane height (% of the sky), size, speed, start along the way. */
@@ -894,6 +974,15 @@ function Scene() {
             </svg>
           </div>
         ))}
+        {/* PoliNetwork's kite, high on the right below the header. */}
+        <div
+          className="lib-kite absolute w-[min(13vw,60px)]"
+          style={{ right: "9%", top: "max(4.6rem, 9svh)" }}
+        >
+          <svg aria-hidden viewBox="-24 -34 48 130" className="block w-full" overflow="visible">
+            <Kite />
+          </svg>
+        </div>
         <Hills />
         <Petals items={SCENE_PETALS} />
       </div>
@@ -1018,7 +1107,7 @@ function Hero() {
         {/* The cockade, its tails falling behind the garland. */}
         <g transform="translate(150 118) scale(1.8)">
           <g className="lib-breathe">
-            <Cockade />
+            <Cockade logo />
           </g>
         </g>
         {/* The garland: leaves along the arc, then the flowers on them. */}

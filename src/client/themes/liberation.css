@@ -203,6 +203,33 @@
   }
 }
 
+/* PoliNetwork's kite riding the wind, its tail swinging. */
+.lib-kite {
+  animation: lib-kite 6s ease-in-out infinite alternate;
+  transform-origin: 50% 20%;
+}
+@keyframes lib-kite {
+  from {
+    transform: translate(0, 0) rotate(-6deg);
+  }
+  to {
+    transform: translate(-6px, 4px) rotate(5deg);
+  }
+}
+.lib-kite-tail {
+  animation: lib-kite-tail 2.2s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+@keyframes lib-kite-tail {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lib-fall,
   .lib-petal {
@@ -217,6 +244,8 @@
   .lib-sway,
   .lib-rays,
   .lib-breathe,
+  .lib-kite,
+  .lib-kite-tail,
   .lib-twinkle {
     animation: none;
   }
