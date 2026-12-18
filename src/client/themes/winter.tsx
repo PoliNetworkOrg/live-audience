@@ -536,7 +536,7 @@ function Kid({ coat, mirrored = false }: { coat: string; mirrored?: boolean }) {
       {/* The throwing arm, from the shoulder, a mitten at its end. */}
       <g transform="translate(5 -14)">
         <g className="winter-throw">
-          <path d="M0 0 L0 10" stroke={`url(#${puffer})`} strokeWidth="5" strokeLinecap="round" />
+          <path d="M0 0 L0 10" stroke={coat} strokeWidth="5" strokeLinecap="round" />
           <circle cx="0" cy="11.5" r="2.8" fill="white" stroke={ICE.shade} strokeWidth="0.6" />
         </g>
       </g>
