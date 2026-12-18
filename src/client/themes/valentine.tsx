@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PnLogo, PnNetwork } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./valentine.css"
 
@@ -8,6 +9,8 @@ import "./valentine.css"
  * Valentine's Day, the elegant way: a blush-to-rose sky with soft bokeh, glossy hearts drifting up,
  * and on the waiting screen a heart-shaped box of chocolates with its lid lifted. Rose and raspberry,
  * rose gold as the precious accent, and chocolate in support: a luxury chocolatier.
+ * With love from PoliNetwork: "xoxo" whose O's are its logo in pink, a heart drawn as a network that
+ * beats, hearts carrying the network, a chocolate piped with it and a love letter sealed with it.
  */
 
 const V = {
@@ -104,7 +107,7 @@ const CUP = cupPath(12, 6.4)
 const CUP_SIDE = cupPath(11, 6)
 const DOME = "M-10.4 0 C-10.8 -12 10.8 -12 10.4 0 C9.2 3.4 -9.2 3.4 -10.4 0 Z"
 
-type Bonbon = "praline" | "heart" | "milk" | "white" | "gold"
+type Bonbon = "praline" | "heart" | "milk" | "white" | "gold" | "pn"
 
 /** The chocolates in their cups, back row first: cup centre, kind, size. */
 const BONBONS: { x: number; y: number; kind: Bonbon; s: number }[] = [
@@ -114,7 +117,7 @@ const BONBONS: { x: number; y: number; kind: Bonbon; s: number }[] = [
   { x: 181, y: 103, kind: "milk", s: 0.94 },
   { x: 68, y: 123, kind: "praline", s: 1 },
   { x: 99, y: 126, kind: "heart", s: 1.02 },
-  { x: 130, y: 127, kind: "milk", s: 1.02 },
+  { x: 130, y: 127, kind: "pn", s: 1.02 },
   { x: 161, y: 126, kind: "white", s: 1.02 },
   { x: 192, y: 123, kind: "heart", s: 1 },
   { x: 101, y: 147, kind: "gold", s: 1.06 },
@@ -183,6 +186,12 @@ function Chocolate({ x, y, kind, s, ids }: (typeof BONBONS)[number] & { ids: Cho
               <circle cx="-0.8" cy="-3.2" r="0.7" fill={V.raspberry} />
             </g>
           )}
+          {kind === "pn" && (
+            // PoliNetwork's network piped in white chocolate on top, seen at the dome's angle.
+            <g transform="translate(0 -4.8) scale(0.74 0.46)">
+              <PnNetwork color={V.cream} nodeScale={1.2} dotted={false} />
+            </g>
+          )}
           {kind === "gold" && (
             // A flake of rose-gold leaf.
             <path
@@ -233,6 +242,92 @@ function Bow({ satin }: { satin: string }) {
       />
       <ellipse cx="0" cy="0" rx="4.6" ry="4.2" fill={`url(#${satin})`} stroke={V.copper} strokeWidth="0.7" />
       <ellipse cx="-1.2" cy="-1.4" rx="1.8" ry="1.1" fill="white" opacity="0.6" />
+    </g>
+  )
+}
+
+/** A wax seal's wavy edge round (0, 0), `r` wide. */
+const SEAL_EDGE = (() => {
+  const points = Array.from({ length: 48 }, (_, i) => {
+    const a = (i / 48) * Math.PI * 2
+    const r = 7.4 + Math.sin(i * 1.7) * 0.45 + Math.sin(i * 0.9 + 1) * 0.35
+    return `${r1(Math.cos(a) * r)} ${r1(Math.sin(a) * r)}`
+  })
+  return `M${points.join(" L")} Z`
+})()
+
+/**
+ * viewBox round (0, 0), 56 × 36: a love letter seen from the back, its flap sealed with raspberry wax
+ * pressed with PoliNetwork's logo.
+ */
+function LoveLetter({ id }: { id: string }) {
+  return (
+    <g>
+      <defs>
+        <linearGradient id={`${id}-paper`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="white" />
+          <stop offset="0.6" stopColor={V.cream} />
+          <stop offset="1" stopColor={V.ivory} />
+        </linearGradient>
+        <radialGradient id={`${id}-wax`} cx="0.36" cy="0.3" r="0.8">
+          <stop offset="0" stopColor={mix(V.rosy, "white", 70)} />
+          <stop offset="0.5" stopColor={V.raspberry} />
+          <stop offset="1" stopColor={V.burgundy} />
+        </radialGradient>
+      </defs>
+      <rect
+        x="-28"
+        y="-18"
+        width="56"
+        height="36"
+        rx="2.4"
+        fill={`url(#${id}-paper)`}
+        stroke={V.gold}
+        strokeWidth="0.7"
+      />
+      {/* The folds: the side flaps meeting under the top one. */}
+      <path
+        d="M-27.4 17.4 L-4 1 M27.4 17.4 L4 1"
+        stroke={V.gold}
+        strokeWidth="0.8"
+        fill="none"
+        opacity="0.8"
+      />
+      <path
+        d="M-28 -17.4 L0 4 L28 -17.4"
+        fill={V.cream}
+        stroke={V.gold}
+        strokeWidth="0.8"
+        strokeLinejoin="round"
+      />
+      <path d="M-24 -16.6 L-2 0" stroke="white" strokeWidth="1" opacity="0.8" />
+      {/* The seal: a drip of wax under it, the pressed edge, the logo in relief. */}
+      <g transform="translate(0 4)">
+        <path d="M3 5 C4 8 6 9 5.4 10.6 C4.6 12 2.6 11 2.8 9 Z" fill={V.raspberry} />
+        <path d={SEAL_EDGE} fill={`url(#${id}-wax)`} />
+        <circle r="5.4" fill="none" stroke={V.burgundy} strokeWidth="0.7" opacity="0.6" />
+        <circle
+          r="5.4"
+          fill="none"
+          stroke={mix(V.rose, "white", 50)}
+          strokeWidth="0.5"
+          opacity="0.5"
+          transform="translate(0.4 0.5)"
+        />
+        <g transform="scale(0.46)">
+          <PnNetwork color={V.burgundy} transform="translate(0.6 0.8)" />
+          <PnNetwork color={mix(V.rose, "white", 40)} />
+        </g>
+        <ellipse
+          cx="-3.6"
+          cy="-4.2"
+          rx="1.8"
+          ry="1"
+          fill="white"
+          opacity="0.45"
+          transform="rotate(-30 -3.6 -4.2)"
+        />
+      </g>
     </g>
   )
 }
@@ -395,6 +490,30 @@ function Hero() {
             <g transform="translate(101.5 32) scale(1.22)">
               <Bow satin={`${id}-satin`} />
             </g>
+            {/* The chocolatier's mark on the lid: PoliNetwork's network stamped in rose-gold foil. */}
+            <g transform="translate(147 66)">
+              <circle r="9.6" fill={`url(#${id}-satin)`} stroke={V.copper} strokeWidth="0.7" />
+              <circle
+                r="8"
+                fill="none"
+                stroke={V.copper}
+                strokeWidth="0.5"
+                strokeDasharray="0.1 1.4"
+                strokeLinecap="round"
+              />
+              <g transform="scale(0.62)">
+                <PnNetwork color={V.copper} />
+              </g>
+              <ellipse
+                cx="-4.4"
+                cy="-5"
+                rx="2.4"
+                ry="1.1"
+                fill="white"
+                opacity="0.55"
+                transform="rotate(-35 -4.4 -5)"
+              />
+            </g>
           </g>
         </g>
         {/* The box: wall, trim, then the rim and the lined tray full of chocolates. */}
@@ -431,8 +550,11 @@ function Hero() {
         {/* Two chocolates that got out of the box. */}
         <ellipse cx="214" cy="194" rx="15" ry="3.2" fill={V.wine} opacity="0.18" />
         <Chocolate x={213} y={186} kind="heart" s={1.05} ids={ids} />
-        <ellipse cx="46" cy="194" rx="14" ry="3" fill={V.wine} opacity="0.18" />
-        <Chocolate x={46} y={187} kind="praline" s={1} ids={ids} />
+        {/* A love letter left by the box, sealed with PoliNetwork's logo. */}
+        <ellipse cx="42" cy="196" rx="30" ry="3.4" fill={V.wine} opacity="0.18" />
+        <g transform="translate(40 177) rotate(-9) scale(1.12)">
+          <LoveLetter id={id} />
+        </g>
         {/* Little hearts rising out of the box. */}
         {HERO_HEARTS.map((heart) => (
           <g
@@ -482,7 +604,10 @@ const TONES = {
 } as const
 type Tone = keyof typeof TONES
 
-/** A glossy heart, an outlined one, or one on a curly ribbon like a balloon; viewBox 0 0 20 20 (+ ribbon). */
+/**
+ * A glossy heart, an outlined one, one on a curly ribbon like a balloon, or one carrying PoliNetwork's
+ * network; viewBox 0 0 20 20 (+ ribbon).
+ */
 function GlossyHeart({
   size,
   tone,
@@ -490,7 +615,7 @@ function GlossyHeart({
 }: {
   size: number
   tone: Tone
-  kind: "glossy" | "outline" | "ribbon"
+  kind: "glossy" | "outline" | "ribbon" | "network"
 }) {
   const id = useSvgId("vheart")
   const [shine, body, edge] = TONES[tone]
@@ -535,6 +660,14 @@ function GlossyHeart({
             </>
           )}
           <path d={HEART} fill={`url(#${id})`} />
+          {kind === "network" && (
+            <g transform="translate(10.2 8.6) scale(0.5)">
+              <PnNetwork
+                color={tone === "rose" || tone === "raspberry" ? "white" : V.raspberry}
+                nodeScale={1.15}
+              />
+            </g>
+          )}
           <path
             d="M4 6.6 C4.2 4.6 5.6 3.6 7.2 3.8"
             stroke="white"
@@ -550,7 +683,7 @@ function GlossyHeart({
   )
 }
 
-const KINDS = ["glossy", "glossy", "ribbon", "glossy", "outline"] as const
+const KINDS = ["glossy", "network", "ribbon", "glossy", "outline", "network"] as const
 const TONE_CYCLE: Tone[] = ["rose", "blush", "raspberry", "gold", "rose", "blush", "raspberry"]
 
 /** Hearts rising up the page, mostly near the sides where the cards leave the scene uncovered. */
@@ -593,24 +726,82 @@ const SCENE_SPARKLES = [
 
 /** Where "xoxo" floats: the second only on wide screens, where the cards leave room beside them. */
 const XOXO = [
-  { left: "70%", top: "88%", width: 72, rotate: 6, delay: -5, wide: false },
-  { left: "5%", top: "40%", width: 64, rotate: -8, delay: 0, wide: true },
+  { left: "58%", top: "88.5%", width: 112, rotate: -6, delay: -5, wide: false },
+  { left: "5%", top: "40%", width: 88, rotate: -8, delay: 0, wide: true },
 ]
 
-/** "xoxo" drawn as strokes: two soft kisses and two hugs. viewBox 0 0 88 24. */
+/**
+ * "xoxo": two kisses drawn as white strokes, and two hugs that are PoliNetwork's logo in pink.
+ * viewBox 0 0 88 24.
+ */
 function Xoxo() {
   return (
-    <svg aria-hidden viewBox="0 0 88 24" className="block w-full" overflow="visible">
-      <g fill="none" strokeLinecap="round" strokeWidth="3.2">
-        <g stroke="white">
-          <path d="M5 4.5 C8.6 9 11.6 14.4 16 19.5 M16.4 4.5 C12 9.4 9 14 4.6 19.5" />
-          <path d="M49 4.5 C52.6 9 55.6 14.4 60 19.5 M60.4 4.5 C56 9.4 53 14 48.6 19.5" />
-        </g>
-        <g stroke={V.goldLight}>
-          <ellipse cx="32" cy="12" rx="7.2" ry="7.8" transform="rotate(-12 32 12)" />
-          <ellipse cx="76" cy="12" rx="7.2" ry="7.8" transform="rotate(-12 76 12)" />
-        </g>
+    <svg
+      aria-hidden
+      viewBox="0 0 88 24"
+      className="block w-full drop-shadow-[0_2px_3px_oklch(51%_0.18_8/0.3)]"
+      overflow="visible"
+    >
+      <g fill="none" strokeLinecap="round" strokeWidth="3" stroke="white">
+        <path d="M5 4.5 C8.6 9 11.6 14.4 16 19.5 M16.4 4.5 C12 9.4 9 14 4.6 19.5" />
+        <path d="M49 4.5 C52.6 9 55.6 14.4 60 19.5 M60.4 4.5 C56 9.4 53 14 48.6 19.5" />
       </g>
+      {[32, 76].map((x) => (
+        <PnLogo key={x} x={x} y={12} size={19} disc={V.rosy} ring="white" rim={V.raspberry} />
+      ))}
+    </svg>
+  )
+}
+
+/**
+ * A heart drawn as a network, PoliNetwork's way: nodes of different sizes round the outline and
+ * inside it, solid links and dotted ones. viewBox −18.5 −14 37 33.
+ */
+const NET_HEART = (() => {
+  // Twelve nodes round the outline, from the cleft clockwise to the point and back up.
+  const sizes = [1.2, 1.9, 1.1, 1.5, 1.2, 1, 2, 1.3, 1.1, 1.7, 1, 1.5]
+  const outline = sizes.map((r, k) => {
+    const [x, y] = heartXY((k / 12) * Math.PI * 2)
+    return { x: r1(x), y: r1(-y), r }
+  })
+  const inner = [
+    { x: -7, y: -3, r: 1.4 },
+    { x: 5.5, y: -1, r: 1.9 },
+    { x: -1.5, y: 6, r: 1.1 },
+  ]
+  const nodes = [...outline, ...inner]
+  // The outline is drawn solid so the heart reads at a glance; the links across it are PoliNetwork's.
+  const solid = [...outline.map((_, k) => [k, (k + 1) % 12]), [12, 13], [13, 14], [13, 2]]
+  const dotted = [
+    [12, 9],
+    [12, 0],
+    [14, 6],
+    [14, 8],
+    [13, 4],
+    [12, 14],
+  ]
+  return { nodes, solid, dotted }
+})()
+
+function NetworkHeart() {
+  const { nodes, solid, dotted } = NET_HEART
+  const line = ([a, b]: number[]) => {
+    const [from, to] = [nodes[a as number], nodes[b as number]]
+    return from && to ? { x1: from.x, y1: from.y, x2: to.x, y2: to.y } : {}
+  }
+  return (
+    <svg aria-hidden viewBox="-18.5 -14 37 33" className="block w-full" overflow="visible">
+      <g stroke="white" strokeLinecap="round">
+        {solid.map((pair) => (
+          <line key={pair.join("-")} {...line(pair)} strokeWidth="0.75" />
+        ))}
+        {dotted.map((pair) => (
+          <line key={pair.join("-")} {...line(pair)} strokeWidth="0.45" strokeDasharray="0.01 0.9" />
+        ))}
+      </g>
+      {nodes.map((node) => (
+        <circle key={`${node.x}-${node.y}`} cx={node.x} cy={node.y} r={node.r} fill="white" />
+      ))}
     </svg>
   )
 }
@@ -666,6 +857,13 @@ function Scene() {
             }}
           />
         ))}
+        {/* PoliNetwork's heart, beating softly in the strip of sky above the card. */}
+        <div
+          className="valentine-beat absolute w-[92px] drop-shadow-[0_2px_6px_oklch(51%_0.18_8/0.35)]"
+          style={{ left: "max(6%, 16px)", top: "max(80px, 10%)" }}
+        >
+          <NetworkHeart />
+        </div>
         {XOXO.map((word) => (
           <div
             key={word.left}
@@ -763,10 +961,11 @@ function Topper() {
         opacity="0.95"
         strokeLinecap="round"
       />
-      {[
-        { x: -9, rotate: -16 },
-        { x: 9, rotate: 16 },
-      ].map((bopper) => (
+      {/* One bopper is a heart, the other PoliNetwork's logo in pink. */}
+      <g transform="translate(9.4 -19.5) rotate(14)">
+        <PnLogo size={14.5} disc={V.rosy} ring="white" rim={V.burgundy} />
+      </g>
+      {[{ x: -9, rotate: -16 }].map((bopper) => (
         <g
           key={bopper.x}
           transform={`translate(${bopper.x * 1.05} -19.5) rotate(${bopper.rotate}) scale(0.74)`}
@@ -801,9 +1000,10 @@ const FALLING = Array.from({ length: 11 }, (_, i) => ({
   delay: r1(-scatter(i, 44) * 12),
   drift: Math.round((scatter(i, 45) - 0.5) * 50),
   spin: Math.round((scatter(i, 46) - 0.5) * 120),
+  logo: i % 4 === 1,
 }))
 
-/** Small hearts drifting down, rose, pink and rose gold. */
+/** Small hearts drifting down, rose, pink and rose gold, and a few pink PoliNetwork logos. */
 function Particles() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -827,15 +1027,21 @@ function Particles() {
             } as CSSProperties
           }
         >
-          <path d={HEART} fill={heart.color} />
-          <path
-            d="M4.2 6.4 C4.4 4.8 5.6 4 6.8 4.2"
-            stroke="white"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            fill="none"
-            opacity="0.7"
-          />
+          {heart.logo ? (
+            <PnLogo x={10} y={10} size={17} disc={V.rosy} ring="white" rim={V.raspberry} dotted={false} />
+          ) : (
+            <>
+              <path d={HEART} fill={heart.color} />
+              <path
+                d="M4.2 6.4 C4.4 4.8 5.6 4 6.8 4.2"
+                stroke="white"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                fill="none"
+                opacity="0.7"
+              />
+            </>
+          )}
         </svg>
       ))}
     </div>

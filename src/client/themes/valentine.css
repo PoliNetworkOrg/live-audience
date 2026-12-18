@@ -143,6 +143,28 @@
   }
 }
 
+/* PoliNetwork's network heart beats: lub-dub, then a rest. */
+.valentine-beat {
+  animation: valentine-beat 2.6s ease-in-out infinite;
+  opacity: 0.9;
+}
+@keyframes valentine-beat {
+  0%,
+  44%,
+  100% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.08);
+  }
+  22% {
+    transform: scale(0.99);
+  }
+  32% {
+    transform: scale(1.05);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .valentine-rise,
   .valentine-fall,
@@ -152,7 +174,8 @@
   .valentine-bokeh,
   .valentine-drift,
   .valentine-twinkle,
-  .valentine-lid {
+  .valentine-lid,
+  .valentine-beat {
     animation: none;
   }
   .valentine-bokeh {

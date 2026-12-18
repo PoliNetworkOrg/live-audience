@@ -1,12 +1,15 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo, PnNetwork } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./winter.css"
 
 /**
  * Winter, not Christmas: a pale icy sky, snowy hills with frosted spruces, an igloo glowing softly
  * and a snowman in a knitted beanie. Ice blues and a deep navy, with silver as the precious accent.
+ * PoliNetwork is in it too: its logo and network falling with the snow, two kids in PoliNetwork
+ * beanies having a snowball fight, its flag planted on the igloo, its blue on every beanie and scarf.
  */
 
 const ICE = {
@@ -314,8 +317,11 @@ function Igloo({ glow = true }: { glow?: boolean }) {
 
 // ---- a snowman ---------------------------------------------------------------------------------
 
-/** A knitted beanie with a pompom: drawn round (0, 0), the top of the head, 26 wide. */
-function Beanie() {
+/**
+ * A knitted beanie in PoliNetwork's blue with a pompom and the logo on the cuff: drawn round (0, 0),
+ * the top of the head, 26 wide. `mirrored` when drawn flipped, so the logo still reads the right way.
+ */
+function Beanie({ mirrored = false }: { mirrored?: boolean }) {
   const wool = useSvgId("wool")
   const cuff = useSvgId("cuff")
   const pom = useSvgId("pompom")
@@ -324,13 +330,13 @@ function Beanie() {
     <g>
       <defs>
         <radialGradient id={wool} cx="0.32" cy="0.25" r="0.9">
-          <stop offset="0" stopColor={mix(ICE.steel, "white", 70)} />
-          <stop offset="0.55" stopColor={ICE.steelDeep} />
-          <stop offset="1" stopColor={ICE.navy} />
+          <stop offset="0" stopColor={mix(PN.blue, "white", 62)} />
+          <stop offset="0.55" stopColor={PN.blue} />
+          <stop offset="1" stopColor={PN.navy} />
         </radialGradient>
         <linearGradient id={cuff} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={mix(ICE.steel, ICE.steelDeep, 40)} />
-          <stop offset="1" stopColor={mix(ICE.steelDeep, ICE.navy, 50)} />
+          <stop offset="0" stopColor={PN.blue} />
+          <stop offset="1" stopColor={mix(PN.navy, ICE.navy, 60)} />
         </linearGradient>
         <radialGradient id={pom} cx="0.35" cy="0.3" r="0.8">
           <stop offset="0" stopColor="white" />
@@ -365,6 +371,10 @@ function Beanie() {
         ))}
       </g>
       <rect x="-12" y="-3.6" width="24" height="1.6" rx="0.8" fill="white" opacity="0.18" />
+      {/* The PoliNetwork patch sewn on the cuff. */}
+      <g transform={mirrored ? "scale(-1 1)" : undefined}>
+        <PnLogo y={-0.4} size={6.6} rim={ICE.navy} />
+      </g>
       {/* A fluffy pompom. */}
       <path
         d="M0 -25.6 C1.6 -25.8 2.4 -24.6 3.4 -24.4 C4.8 -24 5.4 -22.6 5.4 -21.4 C6.4 -20.2 6 -18.4 5 -17.6 C4.6 -16.2 3 -15.6 1.8 -15.8 C0.8 -15 -1 -15 -2 -15.8 C-3.4 -15.8 -4.8 -16.8 -5 -18.2 C-6 -19.2 -5.8 -21 -5 -21.8 C-5 -23.4 -3.8 -24.6 -2.4 -24.6 C-1.8 -25.4 -0.8 -25.6 0 -25.6 Z"
@@ -406,8 +416,8 @@ function Snowman({ waving = true }: { waving?: boolean }) {
           <stop offset="1" stopColor={mix(ICE.carrot, "black", 80)} />
         </linearGradient>
         <linearGradient id={scarf} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={mix(ICE.steel, "white", 80)} />
-          <stop offset="1" stopColor={ICE.steelDeep} />
+          <stop offset="0" stopColor={mix(PN.blue, "white", 72)} />
+          <stop offset="1" stopColor={PN.navy} />
         </linearGradient>
       </defs>
       <ellipse cx="42" cy="106" rx="28" ry="4.5" fill={ICE.shade} opacity="0.6" />
@@ -460,7 +470,7 @@ function Snowman({ waving = true }: { waving?: boolean }) {
       <path d="M37 52.5 L42.6 51.2 M38 57 L43.7 55.6" stroke={ICE.frost} strokeWidth="1.1" opacity="0.8" />
       <path
         d="M39 64.4 l-0.5 2.6 M41 64 l0 2.6 M43 63.5 l0.5 2.5 M44.8 63 l0.8 2.3"
-        stroke={ICE.steelDeep}
+        stroke={PN.navy}
         strokeWidth="0.9"
         strokeLinecap="round"
       />
@@ -471,11 +481,241 @@ function Snowman({ waving = true }: { waving?: boolean }) {
   )
 }
 
+// ---- a snowball fight ----------------------------------------------------------------------------
+
+/**
+ * A child in a puffy coat, seen from the waist up behind a snow fort, facing right: drawn round the
+ * waist (0, 0). The throwing arm is its own piece, so it can wind up and throw.
+ */
+function Kid({ coat, mirrored = false }: { coat: string; mirrored?: boolean }) {
+  const puffer = useSvgId("puffer")
+  const skin = "oklch(86% 0.045 55)"
+  return (
+    <g>
+      <defs>
+        <linearGradient id={puffer} x1="0" y1="0" x2="1" y2="0.4">
+          <stop offset="0" stopColor={mix(coat, "white", 70)} />
+          <stop offset="0.5" stopColor={coat} />
+          <stop offset="1" stopColor={mix(coat, "black", 75)} />
+        </linearGradient>
+      </defs>
+      {/* The other arm, behind, resting on the wall. */}
+      <path
+        d="M-7 -14 C-11 -9 -10 -3 -5 0"
+        stroke={mix(coat, "black", 70)}
+        strokeWidth="5"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* The coat, quilted, with its collar. */}
+      <path d="M-9.5 4 C-10.5 -6 -9 -15 -4.5 -18 H4.5 C9 -15 10.5 -6 9.5 4 Z" fill={`url(#${puffer})`} />
+      <path
+        d="M-9.6 -6 C-3 -4 3 -4 9.6 -6 M-9.4 -11.5 C-3 -9.5 3 -9.5 9.4 -11.5"
+        stroke={mix(coat, "black", 70)}
+        strokeWidth="0.8"
+        fill="none"
+        opacity="0.6"
+      />
+      <path d="M0 -18 V4" stroke={mix(coat, "black", 70)} strokeWidth="0.7" opacity="0.5" />
+      <path d="M-5.5 -18.5 Q0 -15.5 5.5 -18.5 L5 -16 Q0 -13.4 -5 -16 Z" fill="white" />
+      {/* The head: rosy cheeks, two dark eyes looking ahead, a smile. */}
+      <circle cx="0" cy="-25" r="7.2" fill={skin} />
+      <ellipse cx="4.2" cy="-22.6" rx="1.8" ry="1.1" fill="oklch(72% 0.12 20)" opacity="0.5" />
+      <circle cx="1.6" cy="-25.6" r="0.9" fill={ICE.coal} />
+      <circle cx="5" cy="-25.4" r="0.9" fill={ICE.coal} />
+      <path
+        d="M2 -22 Q3.8 -20.6 5.4 -22"
+        stroke={ICE.coal}
+        strokeWidth="0.7"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <g transform="translate(0 -28.6) scale(0.62)">
+        <Beanie mirrored={mirrored} />
+      </g>
+      {/* The throwing arm, from the shoulder, a mitten at its end. */}
+      <g transform="translate(5 -14)">
+        <g className="winter-throw">
+          <path d="M0 0 L0 10" stroke={`url(#${puffer})`} strokeWidth="5" strokeLinecap="round" />
+          <circle cx="0" cy="11.5" r="2.8" fill="white" stroke={ICE.shade} strokeWidth="0.6" />
+        </g>
+      </g>
+    </g>
+  )
+}
+
+/** A low wall of snow blocks round (0, 0), its foot on the ground, 66 wide and 22 high. */
+function Fort() {
+  const block = useSvgId("fort")
+  return (
+    <g>
+      <defs>
+        <linearGradient id={block} x1="0" y1="0" x2="0.3" y2="1">
+          <stop offset="0" stopColor="white" />
+          <stop offset="0.7" stopColor={ICE.snow} />
+          <stop offset="1" stopColor={ICE.frost} />
+        </linearGradient>
+      </defs>
+      <ellipse cx="2" cy="1" rx="38" ry="3.5" fill={ICE.shade} opacity="0.6" />
+      <path
+        d="M-33 1 C-34 -6 -33 -12 -31 -13 H-21 V-20 C-21 -22 -19 -22.5 -17 -22.5 H-7 C-5 -22.5 -4 -21 -4 -19.5 V-13 H4 V-20 C4 -22 6 -22.5 8 -22.5 H18 C20 -22.5 21 -21 21 -19.5 V-13 H31 C33 -12 34 -6 33 1 Z"
+        fill={`url(#${block})`}
+      />
+      <path
+        d="M-33 -6 H33 M-22 -13 V-6 M-4 -13 V-6 M14 -13 V-6 M-12 -6 V1 M6 -6 V1 M22 -6 V1 M-12.5 -22 V-13 M12.5 -22 V-13"
+        stroke={ICE.shade}
+        strokeWidth="1"
+        fill="none"
+      />
+      <path
+        d="M-30 -12.4 H-21.5 M-20.4 -22 H-4.6 M4.6 -22 H20.4 M21.5 -12.4 H30"
+        stroke="white"
+        strokeWidth="1.2"
+      />
+    </g>
+  )
+}
+
+/** A flag on a pole, the pole's foot at (0, 0): PoliNetwork's blue with its network, flapping. */
+function PnFlag({ height = 40 }: { height?: number }) {
+  return (
+    <g>
+      <path d={`M0 0 V${-height}`} stroke={ICE.wood} strokeWidth="1.6" strokeLinecap="round" />
+      <circle cy={-height - 1} r="1.4" fill={ICE.silver} stroke={ICE.silverDeep} strokeWidth="0.4" />
+      <g transform={`translate(0.6 ${-height})`}>
+        <g className="winter-flag">
+          <path d="M0 0 C6 -1.6 12 1.6 20 0 V14 C12 15.6 6 12.4 0 14 Z" fill={PN.blue} />
+          <path d="M0 0 C6 -1.6 12 1.6 20 0 V2 C12 3.6 6 0.4 0 2 Z" fill="white" opacity="0.18" />
+          <g transform="translate(10.2 7) scale(0.62)">
+            <PnNetwork dotted={false} />
+          </g>
+        </g>
+      </g>
+    </g>
+  )
+}
+
+/** Where the children stand, where the snowball leaves the hand, the top of its arc, where it lands. */
+const FIGHT = { width: 320, kid: { x: 50, y: 70 }, from: [62, 46], apex: 26, to: [252, 60] } as const
+
+/**
+ * viewBox 0 0 320 92: two children behind their snow forts, PoliNetwork beanies on, throwing snowballs
+ * at each other in turn. The right half is the left one mirrored and half a loop later.
+ */
+function SnowballFight() {
+  const ball = useSvgId("snowball-fight")
+  const half = { animationDelay: "-3s" }
+  const mirror = `translate(${FIGHT.width} 0) scale(-1 1)`
+  const [fx, fy] = FIGHT.from
+  const [tx, ty] = FIGHT.to
+  const flight = (key: string, style?: CSSProperties) => (
+    <g key={key} transform={`translate(${fx} ${fy})`}>
+      <g className="winter-ball-x" style={{ ...style, "--dx": `${tx - fx}px` } as CSSProperties}>
+        <g
+          className="winter-ball-y"
+          style={{ ...style, "--apex": `${-FIGHT.apex}px`, "--dy": `${ty - fy}px` } as CSSProperties}
+        >
+          <circle r="3.8" fill={`url(#${ball})`} stroke={ICE.glacier} strokeWidth="0.7" />
+        </g>
+      </g>
+    </g>
+  )
+  const puff = (key: string, style?: CSSProperties) => (
+    <g key={key} transform={`translate(${tx} ${ty})`}>
+      <g className="winter-puff" style={style}>
+        {[
+          [-4, -2, 3.4],
+          [2, -4, 3],
+          [5, 1, 2.6],
+          [-1, 2, 2.8],
+          [-7, 2, 2],
+        ].map(([x, y, r]) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="white" stroke={ICE.shade} strokeWidth="0.5" />
+        ))}
+      </g>
+    </g>
+  )
+  const kid = (coat: string, mirrored: boolean) => (
+    <g transform={`translate(${FIGHT.kid.x} ${FIGHT.kid.y})`}>
+      {/* Each one ducks while the other throws, half a loop apart. */}
+      <g className="winter-duck" style={mirrored ? undefined : half}>
+        <g style={mirrored ? ({ "--throw-delay": half.animationDelay } as CSSProperties) : undefined}>
+          <Kid coat={coat} mirrored={mirrored} />
+        </g>
+      </g>
+    </g>
+  )
+  return (
+    <svg aria-hidden viewBox={`0 0 ${FIGHT.width} 92`} overflow="visible" className="block w-full">
+      <defs>
+        <radialGradient id={ball} cx="0.35" cy="0.3" r="0.75">
+          <stop offset="0" stopColor="white" />
+          <stop offset="0.6" stopColor={ICE.snow} />
+          <stop offset="1" stopColor={ICE.shade} />
+        </radialGradient>
+        <clipPath id={`${ball}-ground`}>
+          <rect x="-20" y="-60" width={FIGHT.width + 40} height="146" />
+        </clipPath>
+      </defs>
+      {/* The children (never below the snow when they duck), then their forts in front of them,
+          then the snowballs and where they burst. */}
+      <g clipPath={`url(#${ball}-ground)`}>
+        {kid(PN.blue, false)}
+        <g transform={mirror}>{kid("oklch(64% 0.16 32)", true)}</g>
+      </g>
+      <g transform="translate(297 87)">
+        <PnFlag height={46} />
+      </g>
+      <g transform="translate(52 88)">
+        <Fort />
+      </g>
+      <g transform="translate(268 88) scale(-1 1)">
+        <Fort />
+      </g>
+      {/* A little stock of snowballs by each fort. */}
+      {[
+        [92, 86, 3.6],
+        [99, 86.5, 3.2],
+        [95.5, 81, 3],
+        [224, 86, 3.4],
+        [230.5, 86.5, 3],
+      ].map(([x, y, r]) => (
+        <circle key={x} cx={x} cy={y} r={r} fill={`url(#${ball})`} />
+      ))}
+      {flight("ball")}
+      <g transform={mirror}>{flight("ball-back", half)}</g>
+      {puff("puff")}
+      <g transform={mirror}>{puff("puff-back", half)}</g>
+    </svg>
+  )
+}
+
 // ---- the scene ---------------------------------------------------------------------------------
 
-/** A soft flake: a crystal, or a round tuft of snow. */
-function SceneFlake({ size, crystal }: { size: number; crystal: boolean }) {
-  return crystal ? (
+type FlakeKind = "crystal" | "tuft" | "network" | "logo"
+
+/**
+ * A soft flake: a crystal, a round tuft of snow, or one of PoliNetwork's: its network as a six-pointed
+ * frost crystal (six nodes, like a snowflake's six arms), or the whole logo, like a little badge.
+ */
+function SceneFlake({ size, kind }: { size: number; kind: FlakeKind }) {
+  if (kind === "logo")
+    return (
+      <svg viewBox="-10.5 -10.5 21 21" width={size} height={size} aria-hidden>
+        <circle r="10.4" fill="white" opacity="0.55" />
+        <PnLogo />
+      </svg>
+    )
+  if (kind === "network")
+    return (
+      <svg viewBox="-10 -10 20 20" width={size} height={size} aria-hidden overflow="visible">
+        {/* A halo of frost, then the network in ice blue with white hearts in its nodes. */}
+        <circle r="8.6" fill="white" opacity="0.45" />
+        <PnNetwork color="currentColor" nodeScale={1.25} />
+        <PnNetwork color="white" nodeScale={0.55} dotted={false} strokeOpacity="0" />
+      </svg>
+    )
+  return kind === "crystal" ? (
     <svg viewBox="-10 -10 20 20" width={size} height={size} aria-hidden>
       <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none">
         {[0, 60, 120].map((angle) => (
@@ -498,26 +738,40 @@ function SceneFlake({ size, crystal }: { size: number; crystal: boolean }) {
   )
 }
 
-function flakes(count: number, salt: number, fall: string) {
+/** Every `network`-th flake is PoliNetwork's network, every `logo`-th its logo (counting from 2). */
+function flakes(count: number, salt: number, fall: string, pn: { network: number; logo: number }) {
   return Array.from({ length: count }, (_, i) => {
     const layer = i % 3
-    const crystal = scatter(i, salt + 1) > 0.4
+    const kind: FlakeKind =
+      i % pn.logo === 2
+        ? "logo"
+        : i % pn.network === 4
+          ? "network"
+          : scatter(i, salt + 1) > 0.4
+            ? "crystal"
+            : "tuft"
+    const ours = kind === "logo" || kind === "network"
     return {
       left: scatter(i, salt) * 100,
-      crystal,
-      size: crystal ? ([8, 11, 15][layer] as number) : ([4, 5.5, 7][layer] as number),
-      opacity: [0.5, 0.7, 0.9][layer] as number,
+      kind,
+      size: ours
+        ? ([15, 18, 22][layer] as number)
+        : kind === "crystal"
+          ? ([8, 11, 15][layer] as number)
+          : ([4, 5.5, 7][layer] as number),
+      opacity: ours ? ([0.75, 0.85, 0.95][layer] as number) : ([0.5, 0.7, 0.9][layer] as number),
       duration: ([26, 19, 14][layer] as number) + scatter(i, salt + 2) * 6,
       delay: -scatter(i, salt + 3) * 30,
       drift: (scatter(i, salt + 4) - 0.5) * 80,
-      spin: (scatter(i, salt + 5) - 0.5) * 360,
+      // PoliNetwork's flakes only sway, so the logo is never seen upside down.
+      spin: ours ? (scatter(i, salt + 5) - 0.5) * 50 : (scatter(i, salt + 5) - 0.5) * 360,
       fall,
     }
   })
 }
 
-const SCENE_FLAKES = flakes(18, 11, "calc(100svh + 2rem)")
-const BOX_FLAKES = flakes(12, 23, "17rem")
+const SCENE_FLAKES = flakes(20, 11, "calc(100svh + 2rem)", { network: 6, logo: 7 })
+const BOX_FLAKES = flakes(12, 23, "17rem", { network: 5, logo: 8 })
 
 function Snowfall({ items }: { items: ReturnType<typeof flakes> }) {
   return (
@@ -543,7 +797,7 @@ function Snowfall({ items }: { items: ReturnType<typeof flakes> }) {
             } as CSSProperties
           }
         >
-          <SceneFlake size={flake.size} crystal={flake.crystal} />
+          <SceneFlake size={flake.size} kind={flake.kind} />
         </span>
       ))}
     </div>
@@ -685,15 +939,10 @@ function Hills() {
       {SPRUCES.filter((tree) => !tree.far).map((tree) => (
         <SpruceAt key={`${tree.side}${tree.at}`} {...tree} />
       ))}
-      <svg
-        aria-hidden
-        viewBox="0 0 72 112"
-        className="absolute h-[70px] w-[45px]"
-        style={{ left: "30%", bottom: "9%" }}
-        overflow="visible"
-      >
-        <Snowman waving={false} />
-      </svg>
+      {/* In front, below the card on a phone: the snowball fight. */}
+      <div className="absolute bottom-0 left-1/2 w-[min(100%,400px)] -translate-x-1/2">
+        <SnowballFight />
+      </div>
       {GLINTS.map((glint) => (
         <svg
           aria-hidden
@@ -897,6 +1146,10 @@ function Hero() {
         <g transform="translate(26 70)">
           <Igloo />
         </g>
+        {/* PoliNetwork's flag, planted on top of the igloo. */}
+        <g transform="translate(77 104)">
+          <PnFlag height={36} />
+        </g>
         <g transform="translate(162 60) scale(0.92)">
           <g className="winter-sway">
             <Snowman />
@@ -957,7 +1210,7 @@ export const winterLook: Look = {
   snowy: true,
   wheel: {
     segments: [
-      { fill: ICE.steelDeep, text: "white" },
+      { fill: PN.blue, text: "white" },
       { fill: "oklch(94% 0.025 230)", text: ICE.navy },
       { fill: ICE.steel, text: "white" },
       { fill: ICE.glacier, text: ICE.navy },
@@ -965,9 +1218,9 @@ export const winterLook: Look = {
     mine: { fill: ICE.aqua, text: ICE.navy },
     rim: ICE.navy,
     seam: "white",
-    bulbs: ["white", ICE.glacier, ICE.silver, ICE.aqua],
+    bulbs: ["white", ICE.glacier, PN.blue, ICE.aqua],
   },
-  confetti: [ICE.steel, ICE.glacier, "white", ICE.silver, ICE.navy, ICE.aqua, ICE.frost],
+  confetti: [PN.blue, ICE.glacier, PN.white, ICE.silver, PN.navy, ICE.aqua, ICE.steel],
   bars: {
     mine: frosted(ICE.steel, "oklch(63% 0.095 240)"),
     other: frosted("oklch(84% 0.06 228)", "oklch(90% 0.04 228)"),
