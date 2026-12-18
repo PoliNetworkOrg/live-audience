@@ -1,13 +1,17 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo, PnNetwork } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./christmas.css"
 
 /**
  * Christmas, indoors: a warm cream room lit by a decorated fir and a crackling fireplace, presents
  * under the tree and a pine garland with lights across the top. Snow only outside the window of
- * the waiting picture. Berry red, pine green and gold.
+ * the waiting picture. Berry red, pine green and gold, with PoliNetwork's blue and white: the logo
+ * hangs on the tree as glass baubles, presents come in blue and white paper printed with the
+ * network, Santa's sack is blue, and every 20 s a present drops down the chimney, puts the fire out
+ * and rolls to the rug.
  */
 
 const NOEL = {
@@ -33,6 +37,13 @@ const NOEL = {
   flame: "oklch(92% 0.13 92)",
   ember: "oklch(75% 0.17 58)",
   blaze: "oklch(62% 0.2 35)",
+  blue: PN.blue,
+  navy: PN.navy,
+  blueLight: "oklch(68% 0.13 255)",
+  silver: "oklch(92% 0.012 255)",
+  silverDeep: "oklch(70% 0.02 255)",
+  smoke: "oklch(76% 0.012 60)",
+  smokeLight: "oklch(90% 0.01 70)",
 }
 
 /** A five-point star: the theme's symbol and the top of the tree. */
@@ -103,6 +114,79 @@ function Bough({ rope, needles }: { rope: string; needles: ReturnType<typeof pin
   )
 }
 
+// ---- PoliNetwork's bauble ----------------------------------------------------------------------
+
+/**
+ * A glass bauble that is PoliNetwork's logo: the blue disc, its silver-white ring and white network,
+ * lit from the top left, under a fluted cap with the wire hook it hangs from. Centred on (x, y).
+ */
+function PnBauble({ x, y, r, cap = "gold" }: { x: number; y: number; r: number; cap?: "gold" | "silver" }) {
+  const glass = useSvgId("pn-glass")
+  const metal = useSvgId("pn-cap")
+  const [light, mid, deep] =
+    cap === "gold" ? [NOEL.goldLight, NOEL.gold, NOEL.goldDeep] : ["white", NOEL.silver, NOEL.silverDeep]
+  const cw = Math.max(1.8, r * 0.62)
+  const ch = Math.max(1.3, r * 0.36)
+  const capTop = y - r - ch + r * 0.12
+  return (
+    <g>
+      <defs>
+        <radialGradient id={glass} cx="0.34" cy="0.28" r="0.85">
+          <stop offset="0" stopColor={mix(NOEL.blue, "white", 45)} />
+          <stop offset="0.42" stopColor={NOEL.blue} />
+          <stop offset="1" stopColor={mix(NOEL.navy, "black", 62)} />
+        </radialGradient>
+        <linearGradient id={metal} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={light} />
+          <stop offset="0.5" stopColor={mid} />
+          <stop offset="1" stopColor={deep} />
+        </linearGradient>
+      </defs>
+      <path
+        d={`M${r1(x)} ${r1(capTop)} C${r1(x)} ${r1(capTop - r * 0.55)} ${r1(x + r * 0.55)} ${r1(capTop - r * 0.75)} ${r1(x + r * 0.5)} ${r1(capTop - r * 0.3)}`}
+        stroke={deep}
+        strokeWidth={Math.max(0.35, r * 0.08)}
+        fill="none"
+        strokeLinecap="round"
+      />
+      <PnLogo
+        x={x}
+        y={y}
+        size={2 * r}
+        disc={`url(#${glass})`}
+        ring={NOEL.silver}
+        rim={mix(NOEL.navy, "black", 70)}
+        dotted={r >= 5}
+      />
+      {/* The glass's shine and, lower right, the room reflected in it. */}
+      <ellipse
+        cx={x - r * 0.42}
+        cy={y - r * 0.46}
+        rx={r * 0.3}
+        ry={r * 0.16}
+        fill="white"
+        opacity="0.7"
+        transform={`rotate(-38 ${r1(x - r * 0.42)} ${r1(y - r * 0.46)})`}
+      />
+      <path
+        d={`M${r1(x + r * 0.78)} ${r1(y + r * 0.1)} A${r1(r * 0.8)} ${r1(r * 0.8)} 0 0 1 ${r1(x + r * 0.1)} ${r1(y + r * 0.8)}`}
+        stroke={NOEL.goldLight}
+        strokeWidth={r * 0.1}
+        opacity="0.45"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <rect x={x - cw / 2} y={capTop} width={cw} height={ch} rx={ch * 0.3} fill={`url(#${metal})`} />
+      <path
+        d={`M${r1(x - cw * 0.2)} ${r1(capTop + ch * 0.2)} V${r1(capTop + ch * 0.85)} M${r1(x + cw * 0.15)} ${r1(capTop + ch * 0.2)} V${r1(capTop + ch * 0.85)}`}
+        stroke={deep}
+        strokeWidth={Math.max(0.2, r * 0.05)}
+        opacity="0.6"
+      />
+    </g>
+  )
+}
+
 // ---- a decorated fir ---------------------------------------------------------------------------
 
 /** The fir's layers, top first (viewBox 0 0 120 176): where each starts, ends, and its half width. */
@@ -137,20 +221,21 @@ const BEADS = [
   "M14 141 Q56 158 108 132",
 ]
 
-const BAUBLES = [
-  { x: 52, y: 50, r: 3.2, gold: true },
-  { x: 70, y: 52, r: 3, gold: false },
-  { x: 40, y: 82, r: 3.8, gold: false },
-  { x: 64, y: 76, r: 3.4, gold: true },
-  { x: 84, y: 84, r: 3.6, gold: false },
-  { x: 30, y: 114, r: 4, gold: true },
-  { x: 52, y: 106, r: 4.2, gold: false },
-  { x: 76, y: 116, r: 4, gold: true },
-  { x: 94, y: 108, r: 3.6, gold: false },
-  { x: 22, y: 146, r: 4.4, gold: false },
-  { x: 44, y: 138, r: 4.4, gold: true },
-  { x: 72, y: 147, r: 4.6, gold: false },
-  { x: 97, y: 141, r: 4.4, gold: true },
+/** Glass baubles: red, gold, and PoliNetwork's (the logo, bigger, so its network reads). */
+const BAUBLES: { x: number; y: number; r: number; kind: "red" | "gold" | "pn" }[] = [
+  { x: 52, y: 50, r: 3.2, kind: "gold" },
+  { x: 71, y: 53, r: 4.4, kind: "pn" },
+  { x: 40, y: 82, r: 5.4, kind: "pn" },
+  { x: 64, y: 76, r: 3.4, kind: "gold" },
+  { x: 84, y: 84, r: 3.6, kind: "red" },
+  { x: 30, y: 114, r: 4, kind: "gold" },
+  { x: 53, y: 107, r: 5.8, kind: "pn" },
+  { x: 76, y: 116, r: 4, kind: "gold" },
+  { x: 94, y: 108, r: 3.6, kind: "red" },
+  { x: 21, y: 146, r: 4.4, kind: "red" },
+  { x: 44, y: 138, r: 4.4, kind: "gold" },
+  { x: 73, y: 147, r: 6.6, kind: "pn" },
+  { x: 99, y: 140, r: 4.4, kind: "gold" },
 ]
 
 /** The little lights, in three groups that glow in turn. */
@@ -252,28 +337,37 @@ function Fir({ lit = true }: { lit?: boolean }) {
           />
         </g>
       ))}
-      {BAUBLES.map((bauble) => (
-        <g key={`${bauble.x}-${bauble.y}`}>
-          <rect
-            x={bauble.x - 1}
-            y={bauble.y - bauble.r - 1.4}
-            width="2"
-            height="1.8"
-            rx="0.4"
-            fill={NOEL.goldDeep}
-          />
-          <circle cx={bauble.x} cy={bauble.y} r={bauble.r} fill={`url(#${bauble.gold ? gold : red})`} />
-          <ellipse
-            cx={bauble.x - bauble.r * 0.35}
-            cy={bauble.y - bauble.r * 0.4}
-            rx={bauble.r * 0.32}
-            ry={bauble.r * 0.2}
-            fill="white"
-            opacity="0.75"
-            transform={`rotate(-30 ${bauble.x - bauble.r * 0.35} ${bauble.y - bauble.r * 0.4})`}
-          />
-        </g>
-      ))}
+      {BAUBLES.map((bauble) =>
+        bauble.kind === "pn" ? (
+          <PnBauble key={`${bauble.x}-${bauble.y}`} x={bauble.x} y={bauble.y} r={bauble.r} />
+        ) : (
+          <g key={`${bauble.x}-${bauble.y}`}>
+            <rect
+              x={bauble.x - 1}
+              y={bauble.y - bauble.r - 1.4}
+              width="2"
+              height="1.8"
+              rx="0.4"
+              fill={NOEL.goldDeep}
+            />
+            <circle
+              cx={bauble.x}
+              cy={bauble.y}
+              r={bauble.r}
+              fill={`url(#${bauble.kind === "gold" ? gold : red})`}
+            />
+            <ellipse
+              cx={bauble.x - bauble.r * 0.35}
+              cy={bauble.y - bauble.r * 0.4}
+              rx={bauble.r * 0.32}
+              ry={bauble.r * 0.2}
+              fill="white"
+              opacity="0.75"
+              transform={`rotate(-30 ${bauble.x - bauble.r * 0.35} ${bauble.y - bauble.r * 0.4})`}
+            />
+          </g>
+        ),
+      )}
       {LIGHTS.map((group, index) => (
         <g
           // biome-ignore lint/suspicious/noArrayIndexKey: static decoration
@@ -307,7 +401,8 @@ function Fir({ lit = true }: { lit?: boolean }) {
 
 /**
  * A box seen from the front and a little from the right: its front face `w` × `h`, the top and the
- * side `d` deep. Drawn with its bottom left corner at (0, 0).
+ * side `d` deep. Drawn with its bottom left corner at (0, 0). The paper can be printed with
+ * PoliNetwork's network or with dots, and a little round tag with the logo can hang from the bow.
  */
 function Present({
   w,
@@ -315,15 +410,22 @@ function Present({
   d,
   paper,
   ribbon,
+  print,
+  ink = "white",
+  tag = false,
 }: {
   w: number
   h: number
   d: number
   paper: string
   ribbon: string
+  print?: "network" | "dots"
+  ink?: string
+  tag?: boolean
 }) {
   const front = useSvgId("gift-front")
   const band = useSvgId("gift-band")
+  const pattern = useSvgId("gift-print")
   const lift = d * 0.55
   const rw = Math.max(3, w * 0.14)
   const cx = w / 2
@@ -343,6 +445,28 @@ function Present({
           <stop offset="0" stopColor={mix(ribbon, "white", 70)} />
           <stop offset="1" stopColor={mix(ribbon, "black", 88)} />
         </linearGradient>
+        {print === "network" && (
+          <pattern
+            id={pattern}
+            width="11"
+            height="11"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(-14)"
+          >
+            <PnNetwork
+              color={ink}
+              dotted={false}
+              nodeScale={1.25}
+              transform="translate(5.5 5.5) scale(0.36)"
+            />
+          </pattern>
+        )}
+        {print === "dots" && (
+          <pattern id={pattern} width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="1.5" cy="1.5" r="0.9" fill={ink} />
+            <circle cx="4.5" cy="4.5" r="0.9" fill={ink} />
+          </pattern>
+        )}
       </defs>
       <ellipse
         cx={r1(w / 2 + d * 0.4)}
@@ -358,6 +482,7 @@ function Present({
         fill={mix(paper, "black", 72)}
       />
       <rect x="0" y={-h} width={w} height={h} fill={`url(#${front})`} />
+      {print && <rect x="0" y={-h} width={w} height={h} fill={`url(#${pattern})`} opacity="0.55" />}
       <path d={`M0 ${-h} L${top(0, 1)} L${top(w, 1)} L${w} ${-h} Z`} fill={mix(paper, "white", 70)} />
       {/* The ribbon: down the front, round the side, crossing on the top. */}
       <rect x={r1(cx - rw / 2)} y={-h} width={r1(rw)} height={h} fill={`url(#${band})`} />
@@ -378,6 +503,17 @@ function Present({
       <g transform={`translate(${top(cx, mid)}) scale(${r1(Math.max(0.55, w / 40))})`}>
         <Bow color={ribbon} />
       </g>
+      {tag && (
+        <g>
+          <path
+            d={`M${top(cx, mid)} Q${r1(cx - rw)} ${r1(-h - 1)} ${r1(cx - rw * 0.5 - 4.6)} ${r1(-h + 3.2)}`}
+            stroke={NOEL.goldDeep}
+            strokeWidth="0.5"
+            fill="none"
+          />
+          <PnLogo x={r1(cx - rw * 0.5 - 4.8)} y={r1(-h + 7.4)} size={8.4} rim={NOEL.goldDeep} />
+        </g>
+      )}
     </g>
   )
 }
@@ -519,18 +655,23 @@ function Fireplace() {
         strokeWidth="3"
         fill="none"
       />
-      <ellipse cx="85" cy="136" rx="40" ry="26" fill={`url(#${glow})`} className="noel-glow" />
-      <g transform="translate(85 138)">
-        <g transform="translate(-10 0)">
-          <Flame scale={1.05} delay={0} />
-        </g>
-        <g transform="translate(10 1)">
-          <Flame scale={0.85} delay={-700} />
+      <g className="noel-fire-glow">
+        <ellipse cx="85" cy="136" rx="40" ry="26" fill={`url(#${glow})`} className="noel-glow" />
+      </g>
+      <g className="noel-fire">
+        <g transform="translate(85 138)">
+          <g transform="translate(-10 0)">
+            <Flame scale={1.05} delay={0} />
+          </g>
+          <g transform="translate(10 1)">
+            <Flame scale={0.85} delay={-700} />
+          </g>
         </g>
       </g>
       <rect x="58" y="136" width="54" height="8" rx="4" fill={`url(#${log})`} transform="rotate(-6 85 140)" />
       <rect x="60" y="138" width="52" height="8" rx="4" fill={`url(#${log})`} transform="rotate(7 85 142)" />
       <circle cx="61" cy="141.5" r="3" fill={NOEL.goldLight} opacity="0.5" />
+      <circle cx="98" cy="139" r="2.2" fill={NOEL.ember} opacity="0.55" className="noel-glow" />
       {/* Hearth and mantel shelf. */}
       <rect x="0" y="146" width="170" height="14" rx="3" fill={`url(#${shelf})`} />
       <rect x="0" y="146" width="170" height="2" fill={NOEL.stoneDeep} opacity="0.35" />
@@ -584,6 +725,67 @@ function Fireplace() {
           </g>
         </g>
       ))}
+      <ChimneyDrop />
+    </g>
+  )
+}
+
+/** Where the present that comes down the chimney lands on the hearth, in the fireplace's units. */
+const DROP = { x: 72, y: 157, w: 26, h: 19, d: 8 }
+
+/**
+ * The present that falls down the chimney (seen only inside the opening), lands on the logs, waits
+ * while the fire goes out in a puff of smoke, then hops onto the hearth. `RolledPresent` takes it
+ * from there to the rug. Hidden under reduced motion, when the present just sits on the rug.
+ */
+function ChimneyDrop() {
+  const mouth = useSvgId("fp-mouth")
+  const smoke = useSvgId("fp-smoke")
+  const smokeLight = useSvgId("fp-smoke-light")
+  return (
+    <g className="noel-chimney">
+      <defs>
+        {[
+          [smoke, NOEL.smoke],
+          [smokeLight, NOEL.smokeLight],
+        ].map(([id, color]) => (
+          <radialGradient key={id} id={id}>
+            <stop offset="0" stopColor={color} />
+            <stop offset="0.45" stopColor={color} stopOpacity="0.85" />
+            <stop offset="1" stopColor={color} stopOpacity="0" />
+          </radialGradient>
+        ))}
+        <clipPath id={mouth}>
+          <path d="M38 160 V86 Q38 70 54 70 H116 Q132 70 132 86 V146 H170 V170 H0 V146 H38 Z" />
+        </clipPath>
+      </defs>
+      {/* The smoke: grey puffs billowing out of the opening and up the wall, fading. */}
+      {[
+        { x: 85, y: 132, r: 16, dx: 0, delay: 0, light: false },
+        { x: 68, y: 130, r: 13, dx: -16, delay: 0.15, light: true },
+        { x: 102, y: 130, r: 13, dx: 16, delay: 0.3, light: false },
+        { x: 86, y: 118, r: 17, dx: -4, delay: 0.45, light: true },
+        { x: 64, y: 114, r: 12, dx: -12, delay: 0.7, light: false },
+        { x: 108, y: 113, r: 12, dx: 10, delay: 0.9, light: true },
+        { x: 84, y: 104, r: 14, dx: 4, delay: 1.1, light: false },
+      ].map((puff) => (
+        <circle
+          key={puff.x}
+          cx={puff.x}
+          cy={puff.y}
+          r={puff.r}
+          fill={`url(#${puff.light ? smokeLight : smoke})`}
+          className="noel-smoke"
+          style={{ animationDelay: `${puff.delay}s`, "--dx": `${puff.dx}px` } as CSSProperties}
+        />
+      ))}
+      <g clipPath={`url(#${mouth})`}>
+        <g className="noel-drop">
+          <g transform={`translate(${DROP.x} ${DROP.y - 18})`}>
+            <Present w={DROP.w} h={DROP.h} d={DROP.d} paper={NOEL.blue} ribbon="white" print="network" />
+          </g>
+        </g>
+      </g>
     </g>
   )
 }
@@ -655,6 +857,14 @@ function Garland() {
             fill={bulb.color}
           />
           <ellipse cx="-1" cy="6.2" rx="0.9" ry="1.8" fill="white" opacity="0.6" />
+        </g>
+      ))}
+      {/* At every pin, a PoliNetwork bauble hangs under the bow. */}
+      {Array.from({ length: GARLAND_UNITS + 1 }, (_, unit) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static decoration
+        <g key={unit}>
+          <path d={`M${unit * 150} 10 V18`} stroke={NOEL.goldDeep} strokeWidth="0.8" />
+          <PnBauble x={unit * 150} y={28} r={8} />
         </g>
       ))}
       {Array.from({ length: GARLAND_UNITS + 1 }, (_, unit) => (
@@ -733,7 +943,9 @@ function Room() {
   return (
     <div
       className="absolute inset-x-0 bottom-0 h-[40svh] min-h-60"
-      style={{ "--floor": "clamp(4rem, 11svh, 6.5rem)" } as CSSProperties}
+      style={
+        { "--floor": "clamp(4rem, 11svh, 6.5rem)", "--fp": "clamp(8.5rem, 36vw, 11.5rem)" } as CSSProperties
+      }
     >
       {/* Warm light on the wall from the tree and from the fire. */}
       <div
@@ -784,20 +996,23 @@ function Room() {
         />
       </svg>
       {/* The fire's light on the floor, then the fireplace against the wall on the right. */}
-      <div
-        className="noel-glow absolute right-[-2rem] bottom-0 h-(--floor) w-[clamp(10rem,44vw,14rem)]"
-        style={{
-          background: `radial-gradient(closest-side, ${mix(NOEL.ember, "transparent", 45)}, transparent)`,
-        }}
-      />
+      <div className="noel-fire-glow absolute right-[-2rem] bottom-0 h-(--floor) w-[clamp(10rem,44vw,14rem)]">
+        <div
+          className="noel-glow absolute inset-0"
+          style={{
+            background: `radial-gradient(closest-side, ${mix(NOEL.ember, "transparent", 45)}, transparent)`,
+          }}
+        />
+      </div>
       <svg
         aria-hidden
         viewBox="0 0 170 160"
-        className="absolute right-[-1.75rem] bottom-[calc(var(--floor)-0.75rem)] w-[clamp(8.5rem,36vw,11.5rem)]"
+        className="absolute right-[-1.75rem] bottom-[calc(var(--floor)-0.75rem)] w-(--fp)"
         overflow="visible"
       >
         <Fireplace />
       </svg>
+      <RolledPresent />
       {/* The tree on the left, its presents spilling towards the middle. */}
       <svg
         aria-hidden
@@ -817,20 +1032,65 @@ function Room() {
       </svg>
       <svg
         aria-hidden
-        viewBox="0 0 120 50"
-        className="absolute bottom-[calc(var(--floor)*0.12)] left-[clamp(4.5rem,24vw,9rem)] w-[clamp(6.5rem,28vw,9rem)]"
+        viewBox="0 0 150 50"
+        className="absolute bottom-[calc(var(--floor)*0.12)] left-[clamp(4.5rem,24vw,9rem)] w-[clamp(8.125rem,35vw,11.25rem)]"
         overflow="visible"
       >
-        <g transform="translate(46 44)">
+        <g transform="translate(46 42)">
           <Present w={30} h={22} d={10} paper={NOEL.pine} ribbon={NOEL.gold} />
+        </g>
+        <g transform="translate(84 41)">
+          <Present
+            w={22}
+            h={17}
+            d={8}
+            paper={NOEL.silver}
+            ribbon={NOEL.blue}
+            print="dots"
+            ink={NOEL.blueLight}
+          />
         </g>
         <g transform="translate(4 48)">
           <Present w={38} h={28} d={12} paper={NOEL.red} ribbon={NOEL.gold} />
         </g>
-        <g transform="translate(80 49)">
+        <g transform="translate(56 49)">
+          <Present w={30} h={21} d={10} paper={NOEL.blue} ribbon="white" print="network" tag />
+        </g>
+        <g transform="translate(98 50)">
           <Present w={22} h={15} d={8} paper={NOEL.gold} ribbon={NOEL.red} />
         </g>
+        <g transform="translate(126 50)">
+          <Present w={16} h={12} d={6} paper={NOEL.navy} ribbon={NOEL.silver} />
+        </g>
       </svg>
+    </div>
+  )
+}
+
+/**
+ * The present from the chimney, rolling from the hearth to the rug. Its track runs from the hearth
+ * (top right, where `ChimneyDrop` leaves it) to the rug (bottom left): the mover is as big as the
+ * track, so translating it by 100% of itself goes from one end to the other at any screen width.
+ * Without animation it simply sits on the rug.
+ */
+function RolledPresent() {
+  const { x, y, w, h, d } = DROP
+  return (
+    <div
+      className="absolute left-[60%]"
+      style={{
+        right: `calc(var(--fp) * ${((170 - x) / 170).toFixed(4)} - 1.75rem)`,
+        bottom: "calc(var(--floor) * 0.36)",
+        height: `calc(var(--floor) * 0.64 - 0.75rem + var(--fp) * ${((160 - y) / 170).toFixed(4)})`,
+      }}
+    >
+      <div className="noel-roll absolute inset-0">
+        <div className="absolute bottom-0 left-0 w-[calc(var(--fp)*44/170)] translate-x-[-9.09%] translate-y-[10%]">
+          <svg aria-hidden viewBox="-4 -36 44 40" className="noel-tumble block w-full" overflow="visible">
+            <Present w={w} h={h} d={d} paper={NOEL.blue} ribbon="white" print="network" />
+          </svg>
+        </div>
+      </div>
     </div>
   )
 }
@@ -889,6 +1149,104 @@ const HERO_SPARKLES = [
   { x: 230, y: 30, size: 9, delay: 1200 },
   { x: 240, y: 138, size: 8, delay: 2200 },
 ]
+
+/** A reindeer at a flying gallop, facing right, its body centred on (0, 0); `nose` lights it up. */
+function Reindeer({ nose = false }: { nose?: boolean }) {
+  const hide = "oklch(52% 0.07 50)"
+  const dark = "oklch(38% 0.06 45)"
+  return (
+    <g strokeLinecap="round" strokeLinejoin="round">
+      <path d="M-4 1 L-8.4 3 L-10 2.4 M-3 1.6 L-6.4 4.6" stroke={dark} strokeWidth="1.2" fill="none" />
+      <path d="M4 1 L7.6 3.6 L9.2 3 M3 1.6 L5.2 4.8" stroke={dark} strokeWidth="1.2" fill="none" />
+      <path
+        d="M-6.4 -0.2 C-6.4 -3 -3.4 -4 0 -4 C3 -4 5 -4 6.2 -2 C7.2 0 5.4 2.2 2.4 2.2 H-3 C-5.2 2.2 -6.4 1.6 -6.4 -0.2 Z"
+        fill={hide}
+      />
+      <path d="M-6.2 -1 L-8 -2.8" stroke={NOEL.cream} strokeWidth="1.4" />
+      <path
+        d="M4 -3 L6.8 -8.4 C7.6 -9.8 9.8 -10 10.6 -9 L12.6 -7.8 C13.2 -7.2 12.8 -6.4 11.8 -6.5 L9.4 -6.8 L7.6 -1.6 Z"
+        fill={hide}
+      />
+      <path
+        d="M8 -9.4 L7 -12.6 L5.2 -13.6 M7 -12.6 L7.8 -14.6 M9.4 -9.8 L10.2 -13 L12 -13.8 M10.2 -13 L10 -15"
+        stroke={NOEL.goldLight}
+        strokeWidth="0.8"
+        fill="none"
+      />
+      <circle cx="9.6" cy="-8.2" r="0.6" fill={NOEL.cocoa} />
+      <path d="M1.6 -4 V2.2" stroke={NOEL.red} strokeWidth="1.4" />
+      <circle cx="1.6" cy="0.6" r="0.8" fill={NOEL.gold} />
+      {nose ? (
+        <g>
+          <circle cx="12.8" cy="-7" r="2.6" fill={NOEL.redLight} opacity="0.35" />
+          <circle cx="12.8" cy="-7" r="1.1" fill={NOEL.redLight} />
+        </g>
+      ) : (
+        <circle cx="12.7" cy="-7" r="0.7" fill={NOEL.cocoa} />
+      )}
+    </g>
+  )
+}
+
+/**
+ * Santa in his red sleigh, a blue PoliNetwork sack behind him, pulled by two reindeer: flying right,
+ * about 74 wide, the sleigh's runner at y = 0 from x = 0.
+ */
+function SantaSleigh() {
+  return (
+    <g strokeLinecap="round" strokeLinejoin="round">
+      {/* A trail of gold sparkles behind. */}
+      {[
+        [-4, -6, 1.1],
+        [-10, -4, 0.9],
+        [-16, -5, 0.7],
+        [-22, -2.6, 0.55],
+        [-28, -3.4, 0.4],
+      ].map(([x, y, r]) => (
+        <circle key={x} cx={x} cy={y} r={r} fill={NOEL.goldLight} />
+      ))}
+      <path d="M17 -13 L37 -13 M47 -16 L54 -16" stroke={NOEL.goldDeep} strokeWidth="0.5" fill="none" />
+      <path d="M25 -7 L34 -11 M43 -12 L51 -14" stroke={NOEL.cocoa} strokeWidth="0.7" fill="none" />
+      <g transform="translate(38 -11)">
+        <Reindeer />
+      </g>
+      <g transform="translate(55 -14)">
+        <Reindeer nose />
+      </g>
+      {/* The sack, blue with the network in white. */}
+      <path d="M1 -12 C0 -18 3 -22 6 -21.4 C9 -22 11 -18 10 -12 Z" fill={NOEL.blue} />
+      <PnNetwork color="white" dotted={false} nodeScale={1.3} transform="translate(5.6 -16) scale(0.32)" />
+      <path d="M4.4 -21.6 L6 -23.6 L7.4 -21.4" stroke={NOEL.navy} strokeWidth="0.9" fill="none" />
+      {/* Santa: coat, beard, hat with its pompom flying back. */}
+      <path d="M9.6 -8 C9 -14 10.6 -18.6 14 -18.6 C17.4 -18.6 18.6 -14 18 -8 Z" fill={NOEL.red} />
+      <path d="M14 -16.8 L19 -13.4" stroke={NOEL.red} strokeWidth="2.2" />
+      <circle cx="19.4" cy="-13.2" r="1.1" fill={NOEL.cream} />
+      <circle cx="15.2" cy="-21" r="2.7" fill="oklch(84% 0.06 55)" />
+      <path d="M12.6 -21 C12.4 -17 18.2 -16.6 18 -20.6 C17 -19.4 14 -19.4 12.6 -21 Z" fill="white" />
+      <path d="M12.6 -22.4 C12.6 -26.4 16.8 -26.6 18 -22.6 Z" fill={NOEL.red} />
+      <path d="M13 -25.6 C11 -26.4 9.8 -25.4 9.2 -24" stroke={NOEL.red} strokeWidth="1.8" fill="none" />
+      <circle cx="9" cy="-23.6" r="1.2" fill="white" />
+      <rect x="12.2" y="-23.2" width="6.2" height="1.6" rx="0.8" fill="white" />
+      {/* The sleigh: a red body curling up at the front, gold trim and runner. */}
+      <path
+        d="M0 -13 C-1.4 -7.6 0.4 -3.4 5 -3 H20 C23.4 -3 25.4 -5.6 26.4 -9.4 C24.6 -8 22.6 -7.4 20 -7.4 H8.6 C6.6 -7.4 5.6 -9.6 5.8 -13 Z"
+        fill={NOEL.red}
+      />
+      <path
+        d="M0 -13 C-1.4 -7.6 0.4 -3.4 5 -3 H20 C23.4 -3 25.4 -5.6 26.4 -9.4"
+        stroke={NOEL.gold}
+        strokeWidth="0.8"
+        fill="none"
+      />
+      <path
+        d="M3 0 H22 C25.6 0 27.6 -1.8 27 -4.6 M7 -3 V0 M18 -3 V0"
+        stroke={NOEL.gold}
+        strokeWidth="1"
+        fill="none"
+      />
+    </g>
+  )
+}
 
 function Hero() {
   const wall = useSvgId("hero-wall")
@@ -970,6 +1328,12 @@ function Hero() {
               fill={NOEL.pineDeep}
               opacity="0.8"
             />
+            {/* Now and then Santa crosses the sky, climbing from left to right. */}
+            <g className="noel-santa">
+              <g transform="translate(106 82) scale(0.62)">
+                <SantaSleigh />
+              </g>
+            </g>
             {HERO_FLAKES.map((flake) => (
               <circle
                 key={flake.x}
@@ -1021,11 +1385,28 @@ function Hero() {
         <g transform="translate(176 180)">
           <Present w={26} h={20} d={10} paper={NOEL.pine} ribbon={NOEL.redLight} />
         </g>
+        <g transform="translate(204 190)">
+          <Present
+            w={20}
+            h={15}
+            d={8}
+            paper={NOEL.silver}
+            ribbon={NOEL.blue}
+            print="dots"
+            ink={NOEL.blueLight}
+          />
+        </g>
         <g transform="translate(146 192)">
           <Present w={38} h={30} d={13} paper={NOEL.red} ribbon={NOEL.gold} />
         </g>
         <g transform="translate(40 194)">
           <Present w={28} h={20} d={10} paper={NOEL.gold} ribbon={NOEL.red} />
+        </g>
+        <g transform="translate(20 199)">
+          <Present w={16} h={12} d={6} paper={NOEL.navy} ribbon={NOEL.silver} />
+        </g>
+        <g transform="translate(92 201)">
+          <Present w={34} h={23} d={11} paper={NOEL.blue} ribbon="white" print="network" tag />
         </g>
         {HERO_SPARKLES.map((sparkle) => (
           <g
@@ -1128,13 +1509,23 @@ export const christmasLook: Look = {
       { fill: NOEL.red, text: "white" },
       { fill: NOEL.pine, text: "white" },
       { fill: NOEL.gold, text: NOEL.cocoa },
+      { fill: NOEL.blue, text: "white" },
     ],
     mine: { fill: NOEL.cream, text: NOEL.redDeep },
     rim: NOEL.pineDeep,
     seam: NOEL.goldLight,
     bulbs: [NOEL.goldLight, NOEL.redLight, "white", NOEL.gold],
   },
-  confetti: [NOEL.red, NOEL.gold, NOEL.pine, NOEL.goldLight, NOEL.redLight, "white", NOEL.pineLight],
+  confetti: [
+    NOEL.red,
+    NOEL.gold,
+    NOEL.pine,
+    NOEL.blue,
+    NOEL.goldLight,
+    NOEL.redLight,
+    "white",
+    NOEL.blueLight,
+  ],
   bars: {
     mine: stripes(NOEL.red, "oklch(62% 0.18 27)"),
     other: stripes("oklch(84% 0.06 150)", "oklch(89% 0.045 150)"),

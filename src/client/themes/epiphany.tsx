@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo, PnNetwork } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./epiphany.css"
 
@@ -8,6 +9,8 @@ import "./epiphany.css"
  * La Befana, 6 January: a dusk sky from plum to amber, a big soft moon with the kind old witch flying
  * across it on her broom, old Italian rooftops with smoking chimneys and a string of stockings full of
  * sweets, wrapped candies falling. Plum as the main hue, candy gold as the accent, pink and mint.
+ * She brings PoliNetwork's sweets too: candies and a lollipop that are the logo in blue sugar, chocolate
+ * coins stamped with its network, dropping from her sack as she flies.
  */
 
 const B = {
@@ -55,8 +58,13 @@ const darker = (color: string, amount: number) => mix(color, "black", 100 - amou
 
 // ---- sweets -----------------------------------------------------------------------------------
 
+type Flavour = { color: string; stripe: string | null; logo?: boolean }
+
+/** PoliNetwork's candy: the logo in blue sugar, in clear blue cellophane. */
+const PN_FLAVOUR: Flavour = { color: PN.blue, stripe: null, logo: true }
+
 /** The flavours of the candies: wrapper, its stripe (or none). */
-const FLAVOURS: { color: string; stripe: string | null }[] = [
+const FLAVOURS: Flavour[] = [
   { color: B.pinkDeep, stripe: B.pink },
   { color: B.mintDeep, stripe: B.cream },
   { color: B.amber, stripe: null },
@@ -66,9 +74,9 @@ const FLAVOURS: { color: string; stripe: string | null }[] = [
 
 /**
  * A wrapped candy in the motif's 0 0 20 20 box: crinkled cellophane ends, a round sweet with a
- * stripe twisting round it, a shine.
+ * stripe twisting round it (or, for `logo`, PoliNetwork's logo), a shine.
  */
-function Candy({ color, stripe }: { color: string; stripe: string | null }) {
+function Candy({ color, stripe, logo = false }: { color: string; stripe: string | null; logo?: boolean }) {
   const body = useSvgId("candy")
   const clip = useSvgId("candy-clip")
   return (
@@ -94,6 +102,7 @@ function Candy({ color, stripe }: { color: string; stripe: string | null }) {
         opacity="0.6"
       />
       <ellipse cx="10" cy="10" rx="4.5" ry="4.25" fill={`url(#${body})`} />
+      {logo && <PnLogo x={10} y={10} size={8.8} disc={`url(#${body})`} rim={null} dotted={false} />}
       {stripe && (
         <g clipPath={`url(#${clip})`} fill={stripe}>
           <path d="M6.5 15 C8 11 10 8 13.5 5.4 L15 6.4 C11.8 9 9.8 12 8.4 15.6 Z" />
@@ -172,7 +181,38 @@ function Lollipop({ stick }: { stick: number }) {
   )
 }
 
-/** A chocolate coin in gold foil, seen a little from the side, centred on (0, 0). */
+/**
+ * PoliNetwork's lollipop: the logo in hard blue sugar (its ring and network in white), glossy, its
+ * disc centred on (0, 0), the stick going down `stick` long.
+ */
+function PnLollipop({ stick }: { stick: number }) {
+  const sugar = useSvgId("pn-lolly")
+  return (
+    <g>
+      <defs>
+        <radialGradient id={sugar} cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stopColor={lighter(PN.blue, 45)} />
+          <stop offset="0.5" stopColor={PN.blue} />
+          <stop offset="1" stopColor={darker(PN.navy, 25)} />
+        </radialGradient>
+      </defs>
+      <rect x="-1.6" y="8" width="3.2" height={stick} rx="1.6" fill={B.cream} />
+      <rect x="0.4" y="8" width="1.2" height={stick} rx="0.6" fill={B.creamDeep} />
+      <PnLogo size={32} disc={`url(#${sugar})`} rim={darker(PN.navy, 20)} />
+      <path
+        d="M-11 -6 A12.5 12.5 0 0 1 -4 -12"
+        stroke="white"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        fill="none"
+        opacity="0.7"
+      />
+      <circle r="13.6" fill="none" stroke="white" strokeWidth="0.8" opacity="0.25" />
+    </g>
+  )
+}
+
+/** A chocolate coin in gold foil stamped with PoliNetwork's network, a little from the side, centred on (0, 0). */
 function ChocolateCoin() {
   const foil = useSvgId("coin")
   return (
@@ -187,10 +227,12 @@ function ChocolateCoin() {
       <ellipse cx="1.2" cy="1.4" rx="12" ry="10.5" fill={darker(B.amberDeep, 20)} />
       <ellipse rx="12" ry="10.5" fill={`url(#${foil})`} />
       <ellipse rx="8.8" ry="7.6" fill="none" stroke={B.amberDeep} strokeWidth="1" opacity="0.7" />
-      <path
-        d="M0 -5 L1.5 -1.6 L5 -1.4 L2.3 0.9 L3.2 4.4 L0 2.5 L-3.2 4.4 L-2.3 0.9 L-5 -1.4 L-1.5 -1.6 Z"
-        fill={B.amberDeep}
-        opacity="0.75"
+      <PnNetwork
+        color={B.amberDeep}
+        dotted={false}
+        nodeScale={1.15}
+        opacity="0.8"
+        transform="scale(1.05 0.92)"
       />
       <path
         d="M-8.5 -4 A9 8 0 0 1 -2.5 -8.6"
@@ -390,12 +432,27 @@ function Befana({
 const SMALL_STOCKING =
   "M-6.5 7 V18.5 C-6.5 25 -2.4 28.4 3 28.4 H8 C12.4 28.4 13.6 23 10.6 21 C8.6 19.8 6.6 19.2 6.4 16.6 V7 Z"
 
-function SmallStocking({ color, cuff, sweet }: { color: string; cuff: string; sweet: number }) {
+function SmallStocking({
+  color,
+  cuff,
+  sweet,
+  pn = false,
+}: {
+  color: string
+  cuff: string
+  sweet: number
+  pn?: boolean
+}) {
   const flavour = FLAVOURS[sweet % FLAVOURS.length] as (typeof FLAVOURS)[number]
   return (
     <g>
       {/* A sweet peeking out, then the stocking, its toe and heel, a stripe, the cuff, the peg. */}
-      {sweet % 2 ? (
+      {pn ? (
+        <g>
+          <path d="M1.5 6 L4 -4" stroke={B.cream} strokeWidth="1.2" strokeLinecap="round" />
+          <PnLogo x={4.4} y={-5} size={9.6} rim={PN.navy} dotted={false} />
+        </g>
+      ) : sweet % 2 ? (
         <g transform="translate(-6 -6) rotate(-25 6 6) scale(0.62)">
           <Candy color={flavour.color} stripe={flavour.stripe} />
         </g>
@@ -518,7 +575,7 @@ const LINE = (() => {
 const HUNG = [
   { t: 0.14, color: B.plum, cuff: B.cream },
   { t: 0.31, color: B.pinkDeep, cuff: B.cream },
-  { t: 0.5, color: B.amber, cuff: B.plumDeep },
+  { t: 0.5, color: B.amber, cuff: B.plumDeep, pn: true },
   { t: 0.69, color: B.mintDeep, cuff: B.cream },
   { t: 0.86, color: B.plumLight, cuff: B.amberLight },
 ].map((stocking, i) => ({ ...stocking, ...LINE.at(stocking.t), delay: round(-scatter(i, 9) * 4), sweet: i }))
@@ -690,7 +747,12 @@ function Rooftops() {
         {HUNG.map((stocking) => (
           <g key={stocking.t} transform={`translate(${stocking.x} ${stocking.y - 1})`}>
             <g className="epiphany-sway" style={{ animationDelay: `${stocking.delay}s` }}>
-              <SmallStocking color={stocking.color} cuff={stocking.cuff} sweet={stocking.sweet} />
+              <SmallStocking
+                color={stocking.color}
+                cuff={stocking.cuff}
+                sweet={stocking.sweet}
+                pn={"pn" in stocking}
+              />
             </g>
           </g>
         ))}
@@ -719,7 +781,7 @@ function candies(count: number, salt: number, fall: string) {
     const layer = i % 3
     return {
       left: round(3 + scatter(i, salt) * 94),
-      flavour: FLAVOURS[i % FLAVOURS.length] as (typeof FLAVOURS)[number],
+      flavour: i % 3 === 0 ? PN_FLAVOUR : (FLAVOURS[i % FLAVOURS.length] as Flavour),
       star: scatter(i, salt + 6) > 0.72,
       size: [14, 18, 22][layer] as number,
       opacity: [0.7, 0.85, 1][layer] as number,
@@ -764,13 +826,20 @@ function CandyFall({ items }: { items: ReturnType<typeof candies> }) {
           {item.star ? (
             <path d={SPARKLE_PATH} fill={B.amber} />
           ) : (
-            <Candy color={item.flavour.color} stripe={item.flavour.stripe} />
+            <Candy color={item.flavour.color} stripe={item.flavour.stripe} logo={item.flavour.logo} />
           )}
         </svg>
       ))}
     </div>
   )
 }
+
+/** PoliNetwork's candies slipping out of the Befana's sack and dropping behind her as she flies. */
+const SACK_DROPS = [
+  { x: 50, y: 28, size: 18, delay: 0, spin: -260 },
+  { x: 58, y: 32, size: 15, delay: -1.1, spin: 220 },
+  { x: 46, y: 34, size: 16, delay: -2.2, spin: -200 },
+]
 
 /** A big soft moon, its seas faint, a warm halo round it. */
 function Moon({ className }: { className?: string }) {
@@ -857,6 +926,26 @@ function Scene() {
           <div className="epiphany-fly absolute inset-x-0 top-[14%]">
             <div className="absolute left-full w-32">
               <div className="epiphany-bob relative">
+                {SACK_DROPS.map((drop) => (
+                  <svg
+                    aria-hidden
+                    key={drop.x}
+                    viewBox="0 0 20 20"
+                    className="epiphany-drop absolute"
+                    overflow="visible"
+                    style={
+                      {
+                        left: drop.x,
+                        top: drop.y,
+                        width: drop.size,
+                        animationDelay: `${drop.delay}s`,
+                        "--spin": `${drop.spin}deg`,
+                      } as CSSProperties
+                    }
+                  >
+                    <Candy color={PN.blue} stripe={null} logo />
+                  </svg>
+                ))}
                 <Befana className="block w-full" />
                 {TRAIL.map((sparkle) => (
                   <svg
@@ -900,25 +989,26 @@ type Sweet = {
   x: number
   y: number
   rotate: number
-  kind: "candy" | "coin" | "coal" | "lolly"
+  kind: "candy" | "coin" | "coal" | "lolly" | "pn-lolly" | "pn-candy"
   flavour: number
   delay: number
 }
 
 /** What comes out of the stocking's mouth, back to front. */
 const SWEETS: Sweet[] = [
+  { x: 156, y: 20, rotate: 16, kind: "pn-lolly", flavour: 0, delay: -1.4 },
   { x: 122, y: 26, rotate: -14, kind: "lolly", flavour: 0, delay: 0 },
   { x: 154, y: 38, rotate: -24, kind: "candy", flavour: 1, delay: -1.2 },
   { x: 138, y: 50, rotate: -8, kind: "coal", flavour: 0, delay: -2.4 },
-  { x: 104, y: 50, rotate: 32, kind: "candy", flavour: 0, delay: -0.8 },
+  { x: 104, y: 50, rotate: 32, kind: "pn-candy", flavour: 0, delay: -0.8 },
   { x: 166, y: 56, rotate: 16, kind: "coin", flavour: 0, delay: -1.6 },
   { x: 121, y: 56, rotate: -18, kind: "candy", flavour: 2, delay: -2 },
   { x: 148, y: 60, rotate: 10, kind: "candy", flavour: 3, delay: -0.4 },
 ]
 
-/** Fallen out on the sill: a striped candy by the toe, a lump of sweet coal by the broom. */
+/** Fallen out on the sill: a PoliNetwork candy by the toe, a lump of sweet coal by the broom. */
 const SPILLED: Sweet[] = [
-  { x: 236, y: 184, rotate: 14, kind: "candy", flavour: 4, delay: 0 },
+  { x: 236, y: 184, rotate: 14, kind: "pn-candy", flavour: 0, delay: 0 },
   { x: 90, y: 184, rotate: 8, kind: "coal", flavour: 0, delay: 0 },
 ]
 
@@ -927,6 +1017,12 @@ function SweetAt({ sweet, size = 1.4 }: { sweet: Sweet; size?: number }) {
   return (
     <>
       {sweet.kind === "lolly" && <Lollipop stick={38} />}
+      {sweet.kind === "pn-lolly" && <PnLollipop stick={40} />}
+      {sweet.kind === "pn-candy" && (
+        <g transform={`scale(${size}) translate(-10 -10)`}>
+          <Candy color={PN.blue} stripe={null} logo />
+        </g>
+      )}
       {sweet.kind === "coin" && <ChocolateCoin />}
       {sweet.kind === "coal" && <SweetCoal />}
       {sweet.kind === "candy" && (
@@ -1344,7 +1440,7 @@ export const epiphanyLook: Look = {
       { fill: B.amberLight, text: B.aubergine },
       { fill: B.aubergine, text: B.white },
       { fill: B.pink, text: B.aubergine },
-      { fill: B.plumDeep, text: B.white },
+      { fill: PN.blue, text: B.white },
       { fill: B.mint, text: B.aubergine },
     ],
     mine: { fill: B.amber, text: B.aubergine },
@@ -1352,7 +1448,7 @@ export const epiphanyLook: Look = {
     seam: B.amberLight,
     bulbs: [B.amber, B.cream, B.pink, B.mint],
   },
-  confetti: [B.plum, B.amber, B.pink, B.mint, B.cream, B.plumLight, B.amberDeep],
+  confetti: [B.plum, B.amber, B.pink, B.mint, B.cream, PN.blue, B.amberDeep],
   bars: {
     mine: stripes(B.plum, B.pinkDeep),
     other: stripes(B.amber, B.amberLight),

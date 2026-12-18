@@ -118,10 +118,230 @@
   }
 }
 
+/* Santa crossing the waiting picture's window, then out of sight for most of the loop. */
+.noel-santa {
+  animation: noel-santa 15s linear infinite;
+  animation-delay: 1.5s;
+  transform: translate(-60px, 0);
+}
+@keyframes noel-santa {
+  0% {
+    transform: translate(0, 0);
+  }
+  12% {
+    transform: translate(50px, -11px);
+  }
+  14% {
+    transform: translate(58px, -14px);
+  }
+  28% {
+    transform: translate(118px, -26px);
+  }
+  100% {
+    transform: translate(118px, -26px);
+  }
+}
+
+/*
+ * Every 20 s a present comes down the chimney (all these share the 20 s loop, so they stay in step):
+ * 15–18% it drops onto the logs and bounces, 18–21% the fire goes out in a puff of smoke, 23–26% it
+ * hops onto the hearth, 26–37% it rolls to the rug (another element, `noel-roll`), 33–38% the fire
+ * lights again, 58–62% the present fades away.
+ */
+.noel-drop {
+  animation: noel-drop 20s infinite;
+}
+@keyframes noel-drop {
+  0%,
+  15% {
+    transform: translate(0, -80px);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6);
+  }
+  18% {
+    transform: translate(0, 0);
+    animation-timing-function: ease-out;
+  }
+  18.8% {
+    transform: translate(0, -5px) rotate(-3deg);
+    animation-timing-function: ease-in;
+  }
+  19.6%,
+  23% {
+    transform: translate(0, 0);
+    animation-timing-function: ease-out;
+  }
+  24.4% {
+    transform: translate(-2px, -7px) rotate(-6deg);
+    animation-timing-function: ease-in;
+  }
+  26% {
+    transform: translate(0, 18px);
+    opacity: 1;
+  }
+  26.01%,
+  100% {
+    transform: translate(0, 18px);
+    opacity: 0;
+  }
+}
+
+.noel-fire {
+  animation: noel-fire 20s infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes noel-fire {
+  0%,
+  18% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  20.5%,
+  33% {
+    transform: scale(0.3, 0);
+    opacity: 0;
+  }
+  34% {
+    transform: scale(0.5, 0.35);
+    opacity: 1;
+  }
+  36.5% {
+    transform: scale(1.08, 1.12);
+  }
+  38%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.noel-fire-glow {
+  animation: noel-fire-glow 20s infinite;
+}
+@keyframes noel-fire-glow {
+  0%,
+  18% {
+    opacity: 1;
+  }
+  21%,
+  33% {
+    opacity: 0.12;
+  }
+  37%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.noel-smoke {
+  animation: noel-smoke 20s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+@keyframes noel-smoke {
+  0%,
+  18.2% {
+    transform: translate(0, 4px) scale(0.2);
+    opacity: 0;
+  }
+  19.6% {
+    transform: translate(calc(var(--dx, 0px) * 0.5), 0) scale(1);
+    opacity: 0.95;
+  }
+  23% {
+    transform: translate(var(--dx, 0px), -12px) scale(1.5);
+    opacity: 0.8;
+  }
+  31%,
+  100% {
+    transform: translate(calc(var(--dx, 0px) * 1.4), -56px) scale(2.3);
+    opacity: 0;
+  }
+}
+
+/* The mover is as big as the track: 100% of itself is the hearth, 0 the rug. */
+.noel-roll {
+  animation: noel-roll 20s infinite;
+}
+@keyframes noel-roll {
+  0%,
+  26% {
+    transform: translate(100%, -100%) scale(1);
+    opacity: 0;
+  }
+  26.01% {
+    transform: translate(100%, -100%) scale(1);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.3, 0.2, 0.45, 1);
+  }
+  37%,
+  58% {
+    transform: translate(0, 0) scale(1.15);
+    opacity: 1;
+  }
+  62%,
+  100% {
+    transform: translate(0, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+/* Tumbling over as it rolls: a quarter turn at a time, lifting onto each corner. */
+.noel-tumble {
+  animation: noel-tumble 20s infinite;
+  transform-origin: 48% 64%;
+}
+@keyframes noel-tumble {
+  0%,
+  26% {
+    transform: translateY(0) rotate(0deg);
+  }
+  27.4% {
+    transform: translateY(-14%) rotate(-45deg);
+  }
+  28.75% {
+    transform: translateY(0) rotate(-90deg);
+  }
+  30.1% {
+    transform: translateY(-14%) rotate(-135deg);
+  }
+  31.5% {
+    transform: translateY(0) rotate(-180deg);
+  }
+  32.9% {
+    transform: translateY(-14%) rotate(-225deg);
+  }
+  34.25% {
+    transform: translateY(0) rotate(-270deg);
+  }
+  35.6% {
+    transform: translateY(-14%) rotate(-315deg);
+  }
+  37%,
+  100% {
+    transform: translateY(0) rotate(-360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .noel-fall,
-  .noel-flake {
+  .noel-flake,
+  .noel-chimney {
     display: none;
+  }
+  /* Still: Santa in the middle of the window, the present from the chimney already on the rug. */
+  .noel-santa {
+    animation: none;
+    transform: translate(52px, -12px);
+  }
+  .noel-drop,
+  .noel-fire,
+  .noel-fire-glow,
+  .noel-roll,
+  .noel-tumble {
+    animation: none;
   }
   .noel-blink,
   .noel-halo,
