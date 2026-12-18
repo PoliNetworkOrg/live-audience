@@ -27,8 +27,15 @@ export const REVEAL_KINDS = REVEALS.filter((reveal): reveal is RevealKind => rev
 
 export const revealSchema = z.enum(REVEALS).optional()
 
-/** The reveal a draw made at `drawnAt` plays: "random" turns into the same one everywhere. */
-export function revealFor(reveal: Reveal | undefined, drawnAt: number): RevealKind {
+/**
+ * The reveal a draw made at `drawnAt` plays: "random" turns into the same one everywhere, picked
+ * among `kinds` (every phone passes the same: they share the theme).
+ */
+export function revealFor(
+  reveal: Reveal | undefined,
+  drawnAt: number,
+  kinds: readonly RevealKind[] = REVEAL_KINDS,
+): RevealKind {
   if (reveal && reveal !== "random") return reveal
-  return REVEAL_KINDS[Math.floor(drawnAt / 7) % REVEAL_KINDS.length] as RevealKind
+  return kinds[Math.floor(drawnAt / 7) % kinds.length] as RevealKind
 }

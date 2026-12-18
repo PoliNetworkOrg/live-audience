@@ -7,7 +7,7 @@ import { CountsToLeaderboard, Leaderboard, type LeaderboardView, useReducedMotio
 import { Backdrop } from "../brand.tsx"
 import { type Text, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
-import { REVEAL_INFO } from "../reveals/index.tsx"
+import { preloadAllReveals, REVEAL_INFO } from "../reveals/index.tsx"
 import { AudienceLook, hasLook, useLook, useThemeLook } from "../themes/index.ts"
 import { Button, cx, Select } from "../ui.tsx"
 import { PageHeader } from "./AdminLayout.tsx"
@@ -41,6 +41,7 @@ export function PreviewPage() {
   const [theme, setTheme] = useState<ThemeId>("default")
   const look = useThemeLook(theme)
   const reduced = useReducedMotion()
+  useEffect(preloadAllReveals, [])
   return (
     <div className="space-y-8">
       <PageHeader kicker="Live admin" title={t({ it: "Anteprima animazioni", en: "Animation preview" })}>

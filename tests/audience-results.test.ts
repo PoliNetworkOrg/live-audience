@@ -70,5 +70,10 @@ describe("live results on phones", () => {
     const kinds = new Set(Array.from({ length: 30 }, (_, index) => revealFor("random", index * 7)))
     expect(kinds).toEqual(new Set(REVEAL_KINDS))
     expect(REVEAL_KINDS).not.toContain("random")
+    // A quiet day's surprises come from a shorter list, the same on every phone.
+    const calm = ["bag", "envelope"] as const
+    const quiet = new Set(Array.from({ length: 30 }, (_, index) => revealFor("random", index * 7, calm)))
+    expect(quiet).toEqual(new Set(calm))
+    expect(revealFor("slot", 7, calm)).toBe("slot")
   })
 })

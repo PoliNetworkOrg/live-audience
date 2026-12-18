@@ -1,9 +1,9 @@
-import { type ComponentType, lazy, Suspense, useEffect } from "react"
-import { REVEAL_KINDS, REVEALS, type Reveal, type RevealKind } from "../../activities/reveal.ts"
+import { type ComponentType, useEffect, useState } from "react"
+import { REVEAL_KINDS, REVEALS, type Reveal, type RevealKind, revealFor } from "../../activities/reveal.ts"
 import { type Text, useT } from "../i18n.tsx"
 import { useLook } from "../themes/index.ts"
 import { Field, Select } from "../ui.tsx"
-import type { RevealProps } from "./shared.tsx"
+import { type RevealProps, Sparkles, Value } from "./shared.tsx"
 
 export { MAGIC_MS } from "./shared.tsx"
 
@@ -12,6 +12,8 @@ export { MAGIC_MS } from "./shared.tsx"
  * while the reveal runs (`useRevealing(drawnAt, MAGIC_MS)`): everything is CSS animation, timed
  * from the mount. Each reveal is its own file, loaded when a game that draws is on screen
  * (`usePreloadReveals`), so phones that never see a draw never download them.
+ * Festive reveals are never played on a quiet day: a surprise picks among the calm ones, and a
+ * festive one picked by the admin turns into the envelope.
  */
 
 type RevealInfo = {
@@ -19,7 +21,7 @@ type RevealInfo = {
   label: Text
   /** In the preview's menu. */
   short: Text
-  /** A party (a firework, a slot machine…): a quiet day of remembrance plays `QUIET_STANDIN`. */
+  /** A party (a firework, a slot machine…): never played on a quiet day of remembrance. */
   festive?: boolean
   load: () => Promise<{ default: ComponentType<RevealProps> }>
 }
@@ -95,52 +97,73 @@ export const REVEAL_INFO: Record<RevealKind, RevealInfo> = {
   },
 }
 
-/** What a festive reveal turns into on a quiet day: sober, and still a surprise. */
+/** What a festive reveal picked by the admin turns into on a quiet day: sober, still a surprise. */
 const QUIET_STANDIN: RevealKind = "envelope"
+/** The surprises of a quiet day: never a party. */
+const CALM_KINDS = REVEAL_KINDS.filter((kind) => !REVEAL_INFO[kind].festive)
+
+/** The reveal a draw plays in this look. */
+function shownKind(reveal: Reveal | undefined, drawnAt: number, quiet: boolean): RevealKind {
+  const kind = revealFor(reveal, drawnAt, quiet ? CALM_KINDS : REVEAL_KINDS)
+  return quiet && REVEAL_INFO[kind].festive ? QUIET_STANDIN : kind
+}
 
 const loaded = new Map<RevealKind, ComponentType<RevealProps>>()
-const loading = new Map<RevealKind, Promise<{ default: ComponentType<RevealProps> }>>()
-const lazies = new Map<RevealKind, ComponentType<RevealProps>>()
+const loading = new Map<RevealKind, Promise<void>>()
 
+/** Downloads a reveal once; a failed download (offline, an old page after a release) is tried again next time. */
 function load(kind: RevealKind) {
   let promise = loading.get(kind)
   if (!promise) {
     promise = REVEAL_INFO[kind].load().then((module) => {
       loaded.set(kind, module.default)
-      return module
     })
-    // A failed download (offline) is tried again next time.
     promise.catch(() => loading.delete(kind))
     loading.set(kind, promise)
   }
   return promise
 }
 
-/** Downloads every reveal ahead of the draw, so the reveal starts the moment the draw arrives. */
-export function preloadReveals() {
+/** Every reveal, for the admin's animation preview: each plays in full the first time. */
+export function preloadAllReveals() {
   for (const kind of REVEAL_KINDS) load(kind).catch(() => {})
 }
 
-/** In the audience view of a game that draws: fetch the reveals while people are still playing. */
-export function usePreloadReveals() {
-  useEffect(preloadReveals, [])
+/**
+ * In the audience view of a game that draws: fetch the reveals it may play while people are still
+ * answering, so the reveal starts the moment the draw arrives. Only the one picked, or every
+ * surprise of this look's day.
+ */
+export function usePreloadReveals(reveal: Reveal | undefined) {
+  const { quiet = false } = useLook()
+  useEffect(() => {
+    const kinds =
+      reveal && reveal !== "random" ? [shownKind(reveal, 0, quiet)] : quiet ? CALM_KINDS : REVEAL_KINDS
+    for (const kind of kinds) load(kind).catch(() => {})
+  }, [reveal, quiet])
 }
 
-/** The reveal ready to render: at once if downloaded, else through Suspense. */
-function revealComponent(kind: RevealKind): ComponentType<RevealProps> {
-  const ready = loaded.get(kind)
-  if (ready) return ready
-  let waiting = lazies.get(kind)
-  if (!waiting) {
-    waiting = lazy(() => load(kind))
-    lazies.set(kind, waiting)
-  }
-  return waiting
-}
-
-export function MagicReveal({ kind, value }: { kind: RevealKind; value: string }) {
+/**
+ * The reveal of the draw made at `drawnAt`, keyed by it. A reveal not downloaded by the time the
+ * draw arrives is not waited for (its animation would start late, or restart): the value simply
+ * pops out this time, and the reveal is fetched for the next draw.
+ */
+export function MagicReveal({
+  reveal,
+  drawnAt,
+  value,
+}: {
+  reveal: Reveal | undefined
+  drawnAt: number
+  value: string
+}) {
   const look = useLook()
-  const Shown = revealComponent(look.quiet && REVEAL_INFO[kind].festive ? QUIET_STANDIN : kind)
+  const kind = shownKind(reveal, drawnAt, look.quiet ?? false)
+  // Picked once per reveal: a download landing mid-reveal must not swap it and restart it.
+  const [Shown] = useState(() => loaded.get(kind) ?? null)
+  useEffect(() => {
+    if (!Shown) load(kind).catch(() => {})
+  }, [Shown, kind])
   return (
     <>
       {/* The animation says nothing to screen readers: this does, until the verdict replaces it. */}
@@ -148,9 +171,14 @@ export function MagicReveal({ kind, value }: { kind: RevealKind; value: string }
         Estrazione in corso…
       </p>
       <div className="relative mx-auto h-64 w-full max-w-xs" aria-hidden>
-        <Suspense fallback={null}>
+        {Shown ? (
           <Shown look={look} value={value} />
-        </Suspense>
+        ) : (
+          <>
+            <Value look={look} value={value} className="top-1/2" />
+            <Sparkles look={look} top={128} />
+          </>
+        )}
       </div>
     </>
   )

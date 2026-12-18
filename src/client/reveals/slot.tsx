@@ -24,8 +24,15 @@ const LAST_STOP = 2400
 const CELLS = 14
 
 export default function Slot({ look, value }: RevealProps) {
-  const chars = Array.from(value)
-  const narrow = chars.length <= 6
+  // Characters as people see them: an emoji or an accented letter is one, whatever its code points.
+  const chars =
+    typeof Intl.Segmenter === "function"
+      ? [...new Intl.Segmenter().segment(value)].map(({ segment }) => segment)
+      : Array.from(value)
+  // A reel per character only for digits and letters (punctuation sits still between them): any
+  // other symbol lands on one wide reel with the rest.
+  const narrow =
+    chars.length <= 6 && chars.every((char) => isStill(char) || /^[\p{L}\p{N}]\p{M}*$/u.test(char))
   const reels = narrow ? chars.filter((char) => !isStill(char)).length : 1
   const step = reels > 1 ? Math.min(220, 820 / (reels - 1)) : 0
   let reel = 0
