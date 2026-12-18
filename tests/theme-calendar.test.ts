@@ -18,7 +18,7 @@ describe("the automatic theme calendar", () => {
   })
 
   it("dresses each feast and season in its theme, until a couple of days after the feast", () => {
-    expect(themeOfDay("2026-11-30")).toBe("default")
+    expect(themeOfDay("2026-11-30")).toBe("autumn")
     expect(themeOfDay("2026-12-01")).toBe("christmas")
     expect(themeOfDay("2026-12-27")).toBe("christmas")
     expect(themeOfDay("2026-12-28")).toBe("new-year")
@@ -26,66 +26,87 @@ describe("the automatic theme calendar", () => {
     expect(themeOfDay("2027-01-04")).toBe("epiphany")
     expect(themeOfDay("2027-01-08")).toBe("epiphany")
     expect(themeOfDay("2027-01-09")).toBe("winter")
+    expect(themeOfDay("2027-03-08")).toBe("womens-day")
     expect(themeOfDay("2027-03-20")).toBe("winter")
-    expect(themeOfDay("2027-03-21")).toBe("default")
+    expect(themeOfDay("2027-03-21")).toBe("easter") // Palm Sunday 2027
+    expect(themeOfDay("2027-03-31")).toBe("easter")
+    expect(themeOfDay("2027-04-01")).toBe("spring")
+    expect(themeOfDay("2027-04-25")).toBe("liberation")
+    expect(themeOfDay("2027-04-28")).toBe("liberation")
+    expect(themeOfDay("2027-05-01")).toBe("labour-day")
+    expect(themeOfDay("2027-06-02")).toBe("republic-day")
+    expect(themeOfDay("2027-06-21")).toBe("summer")
+    expect(themeOfDay("2027-08-15")).toBe("ferragosto")
+    expect(themeOfDay("2027-09-23")).toBe("autumn")
+    expect(themeOfDay("2027-10-31")).toBe("halloween")
+    expect(themeOfDay("2027-11-02")).toBe("halloween")
+    expect(themeOfDay("2027-12-13")).toBe("santa-lucia")
+  })
+
+  it("keeps the Giornata della Memoria to its own day", () => {
+    expect(themeOfDay("2027-01-26")).toBe("winter")
+    expect(themeOfDay("2027-01-27")).toBe("remembrance")
+    // Carnival starting the day after, in 2027, does not reach into it.
+    expect(themeOfDay("2027-01-28")).toBe("carnival")
+  })
+
+  it("gives every day of the year a theme", () => {
+    for (const year of [2026, 2027, 2028, 2038]) {
+      const days = upcomingThemes(`${year}-01-01`, DEFAULT_CALENDAR, 366)
+      expect(
+        days.reduce((n, period) => n + (Date.parse(period.to) - Date.parse(period.from)) / 86_400_000 + 1, 0),
+      ).toBeGreaterThanOrEqual(366)
+    }
   })
 
   it("keeps Milan's Ambrosian carnival, from giovedì grasso to sabato grasso, moving with Easter", () => {
     // 2026: Easter on 5 April, giovedì grasso 12 February, sabato grasso 21 February (then two days).
-    expect(themeOfDay("2026-02-21")).toBe("carnival")
+    expect(themeOfDay("2026-02-04")).toBe("winter")
+    expect(themeOfDay("2026-02-05")).toBe("carnival")
     expect(themeOfDay("2026-02-23")).toBe("carnival")
     expect(themeOfDay("2026-02-24")).toBe("winter")
     // San Valentino (12 to 16 February) sits above carnival: carnival steps aside for those days.
-    expect(themeOfDay("2026-02-04")).toBe("winter")
-    expect(themeOfDay("2026-02-05")).toBe("carnival")
     expect(themeOfDay("2026-02-11")).toBe("carnival")
     expect(themeOfDay("2026-02-12")).toBe("valentine")
     expect(themeOfDay("2026-02-16")).toBe("valentine")
     expect(themeOfDay("2026-02-17")).toBe("carnival")
-    // 2027: Easter on 28 March, so carnival ends on 15 February, inside San Valentino's days.
-    expect(themeOfDay("2027-02-11")).toBe("carnival")
-    expect(themeOfDay("2027-02-12")).toBe("valentine")
-    expect(themeOfDay("2027-02-16")).toBe("valentine")
-    expect(themeOfDay("2027-02-17")).toBe("winter")
-  })
-
-  it("leaves the days of themes not drawn yet to no theme", () => {
-    expect(themeOfDay("2026-07-15")).toBe("default") // summer
-    expect(themeOfDay("2026-10-31")).toBe("default") // Halloween
-    expect(themeOfDay("2026-11-02")).toBe("default")
-  })
-
-  it("never lets carnival and San Valentino take turns day by day", () => {
-    for (let year = 2026; year <= 2060; year++) {
-      const runs = upcomingThemes(`${year}-01-20`, DEFAULT_CALENDAR, 60).map((period) => period.theme)
-      const carnival = runs.filter((theme) => theme === "carnival").length
-      const valentine = runs.filter((theme) => theme === "valentine").length
-      // Either one stretch of each, or carnival around San Valentino's days.
-      const around = runs.join(" ").includes("carnival valentine carnival")
-      expect(carnival + valentine <= 2 || (around && carnival === 2 && valentine === 1), String(year)).toBe(
-        true,
-      )
-    }
-  })
-
-  it("keeps carnival clear of Epiphany and inside winter at the earliest and latest Easter", () => {
-    // Easter on 22 March 2285 and 25 April 2038: carnival as early and as late as it gets.
-    expect(easter(2285)).toBe("2285-03-22")
-    expect(themeOfDay("2285-01-08")).toBe("epiphany")
-    expect(themeOfDay("2285-01-22")).toBe("carnival")
+    // 2038: Easter on 25 April, the latest: carnival steps aside for the Festa della donna.
+    expect(themeOfDay("2038-03-05")).toBe("carnival")
+    expect(themeOfDay("2038-03-08")).toBe("womens-day")
     expect(themeOfDay("2038-03-15")).toBe("carnival")
     expect(themeOfDay("2038-03-16")).toBe("winter")
   })
 
+  it("puts the Liberation above Easter when they meet, and leaves no lone day before 1 May", () => {
+    // 2038: Easter on 25 April.
+    expect(themeOfDay("2038-04-22")).toBe("easter")
+    expect(themeOfDay("2038-04-25")).toBe("liberation")
+    expect(themeOfDay("2038-04-28")).toBe("liberation")
+    expect(themeOfDay("2038-04-29")).toBe("labour-day")
+  })
+
+  it("keeps carnival clear of Epiphany at the earliest Easter", () => {
+    // Easter on 22 March 2285: carnival as early as it gets.
+    expect(easter(2285)).toBe("2285-03-22")
+    expect(themeOfDay("2285-01-08")).toBe("epiphany")
+    expect(themeOfDay("2285-01-22")).toBe("carnival")
+  })
+
   it("follows the last run of the calendar to its end", () => {
-    const periods = upcomingThemes("2026-12-18")
-    expect(periods.at(-1)).toEqual({ theme: "christmas", from: "2027-12-01", to: "2027-12-27" })
+    expect(upcomingThemes("2026-12-18").at(-1)).toEqual({
+      theme: "christmas",
+      from: "2027-12-16",
+      to: "2027-12-27",
+    })
   })
 
   it("lists the next twelve calendar months, a leap day included", () => {
-    // From 8 March 2027 the twelve months end on 7 March 2028, the day winter's run starts again.
-    expect(upcomingThemes("2027-03-08").at(-1)?.theme).toBe("winter")
-    expect(upcomingThemes("2027-03-08").at(-1)?.from).toBe("2028-03-07")
+    // From 8 March 2027 the twelve months end on 7 March 2028, inside the Festa della donna.
+    expect(upcomingThemes("2027-03-08").at(-1)).toEqual({
+      theme: "womens-day",
+      from: "2028-03-06",
+      to: "2028-03-10",
+    })
   })
 
   it("follows a calendar of the admins' own: the same theme many times, the higher period winning", () => {
@@ -118,14 +139,13 @@ describe("the automatic theme calendar", () => {
     expect(isCalendarPeriod({ theme: "carnival", kind: "easter", from: 3, to: 1 })).toBe(false)
     expect(isCalendarPeriod({ theme: "carnival", kind: "easter", from: -81, to: 0 })).toBe(false)
     expect(isCalendarPeriod({ theme: "carnival", kind: "easter", from: 1.5, to: 2 })).toBe(false)
-    // Not drawn yet, but it may wait in the calendar.
     expect(isCalendarPeriod({ theme: "halloween", kind: "fixed", from: "10-31", to: "10-31" })).toBe(true)
     expect(isCalendarPeriod({ theme: "default", kind: "fixed", from: "10-31", to: "10-31" })).toBe(false)
     expect(isCalendarPeriod({ theme: "nope", kind: "fixed", from: "10-31", to: "10-31" })).toBe(false)
   })
 
   it("counts days in Milan, not on the machine's clock", () => {
-    expect(seasonalTheme(new Date("2026-11-30T22:59:00Z"))).toBe("default")
+    expect(seasonalTheme(new Date("2026-11-30T22:59:00Z"))).toBe("autumn")
     expect(seasonalTheme(new Date("2026-11-30T23:00:00Z"))).toBe("christmas")
   })
 
@@ -134,10 +154,11 @@ describe("the automatic theme calendar", () => {
       { theme: "christmas", from: "2026-12-18", to: "2026-12-27" },
       { theme: "new-year", from: "2026-12-28", to: "2027-01-03" },
       { theme: "epiphany", from: "2027-01-04", to: "2027-01-08" },
-      { theme: "winter", from: "2027-01-09", to: "2027-01-27" },
+      { theme: "winter", from: "2027-01-09", to: "2027-01-26" },
+      { theme: "remembrance", from: "2027-01-27", to: "2027-01-27" },
       { theme: "carnival", from: "2027-01-28", to: "2027-02-11" },
       { theme: "valentine", from: "2027-02-12", to: "2027-02-16" },
-      { theme: "winter", from: "2027-02-17", to: "2027-03-20" },
+      { theme: "winter", from: "2027-02-17", to: "2027-03-05" },
     ])
   })
 })

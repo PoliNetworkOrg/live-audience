@@ -1,0 +1,142 @@
+/* Republic Day: the Frecce drawing their smoke across the sky, confetti, clouds drifting.
+   (The flags wave with Liberation Day's classes, which come with the shared flag.) */
+
+/* Lengths across the page are in cqw: the scene is its own container, so they also fit the
+   admin preview's small phones. */
+
+/* The trails travel in with the jets (they reach far behind them, off screen), stay, then thin out. */
+.rep-trails {
+  animation: rep-trails 16s linear infinite;
+}
+@keyframes rep-trails {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  60% {
+    transform: translate3d(88cqw, 0, 0);
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(88cqw, 0, 0);
+  }
+}
+
+/* The jets cross at the trails' pace (the same 88cqw in the same 60%), then fly off. */
+.rep-jets {
+  animation: rep-jets 16s linear infinite;
+}
+@keyframes rep-jets {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  60% {
+    transform: translate3d(88cqw, 0, 0);
+  }
+  74% {
+    opacity: 1;
+    transform: translate3d(calc(108cqw + 120px), 0, 0);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(108cqw + 120px), 0, 0);
+  }
+}
+
+/* The jets in the waiting picture rock gently in the air. */
+.rep-bob {
+  animation: rep-bob 3.6s ease-in-out infinite;
+}
+@keyframes rep-bob {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(1.5px, -3px);
+  }
+}
+
+.rep-drift {
+  animation: rep-drift 14s ease-in-out infinite alternate;
+}
+@keyframes rep-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-18px);
+  }
+}
+
+.rep-cloud {
+  animation: rep-cloud 85s ease-in-out infinite alternate;
+}
+@keyframes rep-cloud {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(12cqw, 0, 0);
+  }
+}
+
+/* Confetti drifting down, the page's or a small box's height (--fall), turning as it goes. */
+.rep-fall {
+  animation: rep-fall 15s linear infinite;
+}
+@keyframes rep-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.5), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 180deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 180deg));
+  }
+}
+
+.rep-twinkle {
+  animation: rep-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes rep-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rep-fall {
+    display: none;
+  }
+  .rep-bob,
+  .rep-drift,
+  .rep-cloud,
+  .rep-twinkle {
+    animation: none;
+  }
+  /* The flypast stays drawn, the jets at the head of their trails. */
+  .rep-trails,
+  .rep-jets {
+    animation: none;
+    transform: translate3d(72cqw, 0, 0);
+  }
+  .rep-twinkle {
+    opacity: 0.8;
+  }
+}

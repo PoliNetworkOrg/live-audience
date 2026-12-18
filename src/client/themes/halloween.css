@@ -1,0 +1,400 @@
+/*
+ * Halloween: bats cross the moon, a ghost drifts by, a skeleton and a vampire stroll through the
+ * graveyard, the witch stirs, the jack-o'-lanterns flicker, candy corn falls. Only transform and
+ * opacity move; everything stops (and passing or falling things hide or stay put) under reduced motion.
+ */
+
+/* ---- the sky ---------------------------------------------------------------------------------- */
+
+.halloween-twinkle {
+  animation: halloween-twinkle 3.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes halloween-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.halloween-halo {
+  animation: halloween-halo 6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes halloween-halo {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+/* The flock sits just past the right edge of a box as wide as the scene, and flies off the left one. */
+.halloween-bats {
+  animation: halloween-bats 26s linear infinite;
+}
+@keyframes halloween-bats {
+  0% {
+    transform: translateX(2rem);
+  }
+  55%,
+  100% {
+    transform: translateX(calc(-100% - 8rem));
+  }
+}
+.halloween-flap {
+  animation: halloween-flap 0.26s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 55%;
+}
+@keyframes halloween-flap {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(-0.35);
+  }
+}
+.halloween-bob {
+  animation: halloween-bob 1.8s ease-in-out infinite alternate;
+}
+@keyframes halloween-bob {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: translateY(4px);
+  }
+}
+
+/* The ghost drifts the other way, from off the left edge, later. */
+.halloween-drift {
+  animation: halloween-drift 40s linear -14s infinite;
+}
+@keyframes halloween-drift {
+  0% {
+    transform: translateX(calc(-100% - 5rem));
+  }
+  60%,
+  100% {
+    transform: translateX(3rem);
+  }
+}
+.halloween-float {
+  animation: halloween-float 3s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes halloween-float {
+  from {
+    transform: translateY(-5px) rotate(-4deg);
+  }
+  to {
+    transform: translateY(5px) rotate(3deg);
+  }
+}
+
+/* ---- the graveyard ---------------------------------------------------------------------------- */
+
+/* A jack-o'-lantern's candle wavering: its glow (each one its own beat, from --flicker) and its face. */
+.halloween-glow {
+  animation: halloween-glow 2.6s ease-in-out var(--flicker, 0s) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes halloween-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  22% {
+    opacity: 0.65;
+    transform: scale(0.96);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  64% {
+    opacity: 0.75;
+    transform: scale(0.98);
+  }
+}
+.halloween-flicker {
+  animation: halloween-flicker 2.6s ease-in-out var(--flicker, 0s) infinite;
+  opacity: 0.2;
+}
+@keyframes halloween-flicker {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  22% {
+    opacity: 0.05;
+  }
+  38% {
+    opacity: 0.5;
+  }
+  64% {
+    opacity: 0.15;
+  }
+}
+
+.halloween-window {
+  animation: halloween-window 5s steps(1, end) infinite;
+}
+@keyframes halloween-window {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.3;
+  }
+  76% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.4;
+  }
+}
+
+/* A ghost rises from behind a headstone, looks round, and fades. */
+.halloween-rise {
+  animation: halloween-rise 11s ease-in-out -3s infinite;
+  opacity: 0;
+}
+@keyframes halloween-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.8);
+  }
+  12% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-14px) scale(1) rotate(-6deg);
+  }
+  50% {
+    opacity: 0;
+    transform: translateY(-26px) scale(1) rotate(4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+/* The witch's ladle, the fire under the cauldron, the bubbles of the brew. */
+.halloween-stir {
+  animation: halloween-stir 1.6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 0 0;
+}
+@keyframes halloween-stir {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+.halloween-flame {
+  animation: halloween-flame 0.45s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes halloween-flame {
+  from {
+    transform: scale(1.05, 0.86);
+  }
+  to {
+    transform: scale(0.95, 1.1);
+  }
+}
+.halloween-bubble {
+  animation: halloween-bubble 1.8s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+@keyframes halloween-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-11px) scale(1.25);
+  }
+}
+
+/*
+ * The walkers: each sits just past the right edge of a box as wide as the scene. The skeleton
+ * strolls in from the left; the vampire, later, from the right (the same walk played backwards).
+ */
+.halloween-walk {
+  animation: halloween-walk 36s linear infinite;
+}
+.halloween-walk-back {
+  animation-direction: reverse;
+  animation-delay: -1.8s;
+}
+@keyframes halloween-walk {
+  0% {
+    transform: translateX(calc(-100% - 4rem));
+  }
+  45%,
+  100% {
+    transform: translateX(2rem);
+  }
+}
+.halloween-step {
+  animation: halloween-step 0.275s ease-in-out infinite alternate;
+}
+@keyframes halloween-step {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+/* Legs and arms swing from their top, the second of each pair half a step later. */
+.halloween-swing {
+  animation: halloween-swing 0.55s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+.halloween-swing-half {
+  animation-delay: -0.55s;
+}
+@keyframes halloween-swing {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
+}
+.halloween-cape {
+  animation: halloween-cape 0.55s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 100% 0;
+}
+@keyframes halloween-cape {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+.halloween-mist {
+  animation: halloween-mist 14s ease-in-out infinite alternate;
+}
+.halloween-mist-back {
+  animation-duration: 19s;
+  animation-direction: alternate-reverse;
+}
+@keyframes halloween-mist {
+  from {
+    transform: translateX(-12%);
+  }
+  to {
+    transform: translateX(12%);
+  }
+}
+
+/* ---- candy falling, in the scene and in small boxes ------------------------------------------- */
+
+.halloween-fall {
+  animation: halloween-fall 18s linear infinite;
+}
+@keyframes halloween-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 240deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 240deg));
+  }
+}
+
+/* ---- the waiting screen ---------------------------------------------------------------------- */
+
+/* The spider lets itself down a little, and climbs back: px are the drawing's own units. */
+.halloween-spider {
+  animation: halloween-spider 3.4s ease-in-out infinite alternate;
+}
+@keyframes halloween-spider {
+  from {
+    transform: translateY(-8px);
+  }
+  to {
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halloween-twinkle,
+  .halloween-halo,
+  .halloween-flap,
+  .halloween-bob,
+  .halloween-float,
+  .halloween-glow,
+  .halloween-flicker,
+  .halloween-window,
+  .halloween-stir,
+  .halloween-flame,
+  .halloween-step,
+  .halloween-swing,
+  .halloween-cape,
+  .halloween-mist,
+  .halloween-spider {
+    animation: none;
+  }
+  /* The bats stay in front of the moon, the ghost on the right, the walkers in the graveyard. */
+  .halloween-bats {
+    animation: none;
+    transform: translateX(calc(-60% - 4rem));
+  }
+  .halloween-drift {
+    animation: none;
+    transform: translateX(-28%);
+  }
+  .halloween-walk {
+    animation: none;
+    transform: translateX(calc(-58% - 3rem));
+  }
+  .halloween-walk-back {
+    transform: translateX(-20%);
+  }
+  .halloween-rise,
+  .halloween-bubble,
+  .halloween-fall {
+    animation: none;
+    display: none;
+  }
+}

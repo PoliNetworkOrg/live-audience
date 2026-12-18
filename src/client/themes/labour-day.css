@@ -1,0 +1,153 @@
+/* Labour Day: searchlights sweeping, string lights twinkling, the gears turning, petals falling. */
+
+/* Lengths across the page are in cqw: the scene is its own container, so they also fit the
+   admin preview's small phones. */
+
+/* Searchlights swing from their foot, each on its own beat. */
+.labour-beam {
+  animation: labour-beam 9s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes labour-beam {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
+}
+
+/* The stage's spotlight cones breathe. */
+.labour-cone {
+  animation: labour-cone 3.4s ease-in-out infinite alternate;
+}
+@keyframes labour-cone {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.labour-pulse {
+  animation: labour-pulse 4s ease-in-out infinite alternate;
+}
+@keyframes labour-pulse {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Some bulbs of the string lights twinkle. */
+.labour-blink {
+  animation: labour-blink 2.4s ease-in-out infinite;
+}
+@keyframes labour-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* The equaliser on the stage's screen, each bar on its own beat. */
+.labour-eq {
+  animation: labour-eq 1.2s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes labour-eq {
+  from {
+    transform: scaleY(0.2);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* The gears mesh: 16 teeth against 7, so the small one turns 16/7 as fast, the other way.
+   Their origins are set inline, in the drawing's own units. */
+.labour-turn {
+  animation: labour-turn 48s linear infinite;
+}
+.labour-turn-back {
+  animation: labour-turn 21s linear infinite reverse;
+}
+@keyframes labour-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.labour-cloud {
+  animation: labour-cloud 80s ease-in-out infinite alternate;
+}
+@keyframes labour-cloud {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(12cqw, 0, 0);
+  }
+}
+
+/* Petals and bits of paper drifting down, the page's or a small box's height (--fall). */
+.labour-fall {
+  animation: labour-fall 16s linear infinite;
+}
+@keyframes labour-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.5), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 180deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 180deg));
+  }
+}
+
+.labour-twinkle {
+  animation: labour-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes labour-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .labour-fall {
+    display: none;
+  }
+  .labour-beam,
+  .labour-cone,
+  .labour-pulse,
+  .labour-blink,
+  .labour-eq,
+  .labour-turn,
+  .labour-turn-back,
+  .labour-cloud,
+  .labour-twinkle {
+    animation: none;
+  }
+  .labour-twinkle {
+    opacity: 0.8;
+  }
+}

@@ -390,6 +390,8 @@ function Confetti() {
       motif: index % 4 === 1,
     })),
   )
+  // A day of remembrance: a win is told, not celebrated.
+  if (look.quiet) return null
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
       {pieces.map((piece) => {

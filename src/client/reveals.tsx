@@ -198,6 +198,7 @@ const SPARKS = Array.from({ length: 10 }, (_, index) => {
 })
 
 function Sparkles({ look, top }: { look: Look; top: number }): ReactNode {
+  if (look.quiet) return null
   const colors = [look.colors.accent, look.colors.light, "white", look.colors.main]
   return (
     <div className="pointer-events-none absolute left-1/2 z-30" style={{ top }}>

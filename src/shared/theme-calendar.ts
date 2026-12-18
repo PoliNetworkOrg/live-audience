@@ -70,21 +70,33 @@ export type CalendarPeriod =
 export const EASTER_REACH = 80
 
 /**
- * The calendar until the admins change it. Each feast keeps its theme a couple of days after it
- * ends, so the look does not vanish the morning after; San Valentino sits above carnival, so when
- * they meet carnival steps aside for those days only.
+ * The calendar until the admins change it: the feasts first, then the four seasons, so every day
+ * has a theme. Each feast keeps its theme a couple of days after it (and starts a couple before),
+ * so the look does not vanish the morning after; the Giornata della Memoria is its own day only.
+ * Feasts sit above the longer periods they fall in, which step aside for those days only.
  */
 export const DEFAULT_CALENDAR: CalendarPeriod[] = [
+  { theme: "remembrance", kind: "fixed", from: "01-27", to: "01-27" },
   { theme: "new-year", kind: "fixed", from: "12-28", to: "01-03" },
   { theme: "epiphany", kind: "fixed", from: "01-04", to: "01-08" },
   { theme: "valentine", kind: "fixed", from: "02-12", to: "02-16" },
+  { theme: "womens-day", kind: "fixed", from: "03-06", to: "03-10" },
   // Milan's Ambrosian carnival: from a week before giovedì grasso (Easter − 52) to two days after
   // sabato grasso (Easter − 43), four days after the Roman one ends.
   { theme: "carnival", kind: "easter", from: -59, to: -41 },
-  { theme: "winter", kind: "fixed", from: "01-09", to: "03-20" },
-  { theme: "summer", kind: "fixed", from: "06-21", to: "09-22" },
+  { theme: "liberation", kind: "fixed", from: "04-23", to: "04-28" },
+  { theme: "labour-day", kind: "fixed", from: "04-29", to: "05-03" },
+  // From Palm Sunday to the Wednesday after Pasquetta.
+  { theme: "easter", kind: "easter", from: -7, to: 3 },
+  { theme: "republic-day", kind: "fixed", from: "05-31", to: "06-04" },
+  { theme: "ferragosto", kind: "fixed", from: "08-13", to: "08-17" },
   { theme: "halloween", kind: "fixed", from: "10-24", to: "11-02" },
+  { theme: "santa-lucia", kind: "fixed", from: "12-12", to: "12-15" },
   { theme: "christmas", kind: "fixed", from: "12-01", to: "12-27" },
+  { theme: "winter", kind: "fixed", from: "12-21", to: "03-20" },
+  { theme: "spring", kind: "fixed", from: "03-21", to: "06-20" },
+  { theme: "summer", kind: "fixed", from: "06-21", to: "09-22" },
+  { theme: "autumn", kind: "fixed", from: "09-23", to: "12-20" },
 ]
 
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]

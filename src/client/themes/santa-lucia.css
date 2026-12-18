@@ -1,0 +1,229 @@
+/*
+ * Santa Lucia: the stars twinkle, the lantern swings and its candle flickers, the donkey swishes its
+ * tail and flicks an ear (and munches the hay on the waiting screen), light snow falls. Only transform
+ * and opacity move; everything stops (and falling snow hides) under reduced motion.
+ */
+
+.lucia-twinkle {
+  animation: lucia-twinkle 4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes lucia-twinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.65);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.lucia-halo {
+  animation: lucia-halo 7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes lucia-halo {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+/* ---- the lantern ------------------------------------------------------------------------------ */
+
+/* It hangs from its ring, the origin of its own drawing, and swings slowly. */
+.lucia-swing {
+  animation: lucia-swing 3.6s ease-in-out infinite alternate;
+  transform-origin: 0 0;
+}
+@keyframes lucia-swing {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+.lucia-flame {
+  animation: lucia-flame 0.9s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes lucia-flame {
+  from {
+    transform: scale(0.94, 0.9);
+  }
+  to {
+    transform: scale(1.04, 1.08);
+  }
+}
+.lucia-glow {
+  animation: lucia-glow 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes lucia-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  70% {
+    opacity: 0.78;
+    transform: scale(0.98);
+  }
+}
+.lucia-window {
+  animation: lucia-window 5s ease-in-out infinite alternate;
+}
+@keyframes lucia-window {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---- the donkey ------------------------------------------------------------------------------- */
+
+.lucia-tail {
+  animation: lucia-tail 4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 0 0;
+}
+@keyframes lucia-tail {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  70% {
+    transform: rotate(14deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+  90% {
+    transform: rotate(9deg);
+  }
+}
+.lucia-ear {
+  animation: lucia-ear 6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes lucia-ear {
+  0%,
+  84%,
+  100% {
+    transform: rotate(0deg);
+  }
+  88% {
+    transform: rotate(-12deg);
+  }
+  92% {
+    transform: rotate(4deg);
+  }
+}
+/* Walking: the head nods a little; grazing: it munches. Both turn round the base of the neck. */
+.lucia-nod {
+  animation: lucia-nod 2.4s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+}
+@keyframes lucia-nod {
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+.lucia-munch {
+  animation: lucia-munch 1.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+}
+@keyframes lucia-munch {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0deg);
+  }
+  55% {
+    transform: rotate(-4deg);
+  }
+  70% {
+    transform: rotate(1deg);
+  }
+}
+
+/* ---- snow ------------------------------------------------------------------------------------- */
+
+.lucia-fall {
+  animation: lucia-fall 20s linear infinite;
+}
+@keyframes lucia-fall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.5), 0);
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0);
+  }
+}
+
+/* Flakes inside the waiting picture's SVG: px are the drawing's own units. */
+.lucia-flake {
+  animation: lucia-flake 10s linear infinite;
+}
+@keyframes lucia-flake {
+  from {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(calc(var(--drift, 0px) * -0.6), 105px);
+  }
+  to {
+    transform: translate(var(--drift, 0px), 210px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lucia-twinkle,
+  .lucia-halo,
+  .lucia-swing,
+  .lucia-flame,
+  .lucia-glow,
+  .lucia-window,
+  .lucia-tail,
+  .lucia-ear,
+  .lucia-nod,
+  .lucia-munch {
+    animation: none;
+  }
+  .lucia-twinkle {
+    opacity: 0.8;
+  }
+  .lucia-fall,
+  .lucia-flake {
+    animation: none;
+    display: none;
+  }
+}

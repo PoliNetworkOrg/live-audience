@@ -1,0 +1,166 @@
+/* Ferragosto: festoon bulbs and the village lights, the sun glowing, smoke and embers off the grill. */
+
+.ferragosto-twinkle {
+  animation: ferragosto-twinkle 3.4s ease-in-out infinite;
+}
+@keyframes ferragosto-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.ferragosto-glint {
+  animation: ferragosto-glint 2.6s ease-in-out infinite;
+  opacity: 0.25;
+}
+@keyframes ferragosto-glint {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ferragosto-glow {
+  animation: ferragosto-glow 6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes ferragosto-glow {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ferragosto-drift {
+  animation: ferragosto-drift 40s ease-in-out infinite alternate;
+}
+@keyframes ferragosto-drift {
+  from {
+    transform: translateX(-18px);
+  }
+  to {
+    transform: translateX(22px);
+  }
+}
+
+/* The last of the waves sliding up the sand. */
+.ferragosto-lap {
+  animation: ferragosto-lap 7s ease-in-out infinite;
+}
+@keyframes ferragosto-lap {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.5;
+    transform: translateY(2%);
+  }
+}
+
+.ferragosto-ember {
+  animation: ferragosto-ember 2.4s ease-in-out infinite alternate;
+}
+@keyframes ferragosto-ember {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ferragosto-flicker {
+  animation: ferragosto-flicker 3.2s ease-in-out infinite;
+}
+@keyframes ferragosto-flicker {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  30% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.65;
+  }
+  75% {
+    opacity: 0.95;
+  }
+}
+
+/* Puffs of smoke: they rise, swell, drift with the breeze and thin out. */
+.ferragosto-smoke {
+  animation: ferragosto-smoke 6s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+@keyframes ferragosto-smoke {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  20% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(16px, -64px) scale(2.4);
+  }
+}
+
+/* Embers in small boxes: they rise, wavering. */
+.ferragosto-rise {
+  animation: ferragosto-rise 9s linear infinite;
+}
+@keyframes ferragosto-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  10% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.6), -6rem, 0);
+  }
+  60% {
+    opacity: 0.7;
+    transform: translate3d(calc(var(--drift, 0px) * -0.3), -10rem, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--drift, 0px), -17rem, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ferragosto-smoke,
+  .ferragosto-rise {
+    display: none;
+  }
+  .ferragosto-twinkle,
+  .ferragosto-glint,
+  .ferragosto-glow,
+  .ferragosto-drift,
+  .ferragosto-lap,
+  .ferragosto-ember,
+  .ferragosto-flicker {
+    animation: none;
+  }
+  .ferragosto-glint {
+    opacity: 0.7;
+  }
+}

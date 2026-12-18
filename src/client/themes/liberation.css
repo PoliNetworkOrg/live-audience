@@ -1,0 +1,231 @@
+/* Liberation Day: the flag waving, doves crossing the sky, petals falling, the sun's rays turning. */
+
+/* Lengths across the page are in cqw: the scene is its own container, so they also fit the
+   admin preview's small phones. */
+
+/* The cloth flutters from the pole (its origin is set inline, in the drawing's own units). */
+.lib-flutter {
+  animation: lib-flutter 2.6s ease-in-out infinite alternate;
+}
+@keyframes lib-flutter {
+  from {
+    transform: skewY(0deg) scaleX(1);
+  }
+  to {
+    transform: skewY(-2.5deg) scaleX(0.96);
+  }
+}
+
+/* The folds' light slides along the cloth, one wave (66 units) per loop. */
+.lib-ripple {
+  animation: lib-ripple 2.2s linear infinite;
+}
+@keyframes lib-ripple {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(66px);
+  }
+}
+
+/* Doves cross the whole sky, rising and dipping a little on the way. */
+.lib-glide {
+  animation: lib-glide 36s linear infinite;
+  transform: translate3d(-120px, 0, 0);
+}
+@keyframes lib-glide {
+  0% {
+    transform: translate3d(-120px, 0, 0);
+  }
+  25% {
+    transform: translate3d(calc(25cqw - 60px), -18px, 0);
+  }
+  50% {
+    transform: translate3d(50cqw, 0, 0);
+  }
+  75% {
+    transform: translate3d(calc(75cqw + 60px), -14px, 0);
+  }
+  100% {
+    transform: translate3d(calc(100cqw + 120px), 0, 0);
+  }
+}
+
+/* Wing beats: the near wing folds down past the body and back, the far one follows. */
+.lib-flap {
+  animation: lib-flap 0.9s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 75% 100%;
+}
+@keyframes lib-flap {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(-0.45);
+  }
+}
+.lib-flap-far {
+  animation: lib-flap-far 0.9s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes lib-flap-far {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.2);
+  }
+}
+
+/* Doves in the waiting picture hover up and down. */
+.lib-bob {
+  animation: lib-bob 4.2s ease-in-out infinite;
+}
+@keyframes lib-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.lib-cloud {
+  animation: lib-cloud 80s ease-in-out infinite alternate;
+}
+@keyframes lib-cloud {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(14cqw, 0, 0);
+  }
+}
+
+/* Petals drifting down, the page's or a small box's height (--fall). */
+.lib-fall {
+  animation: lib-fall 16s linear infinite;
+}
+@keyframes lib-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.4), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 180deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 180deg));
+  }
+}
+
+/* Petals inside the waiting picture's SVG: px are the drawing's own units. */
+.lib-petal {
+  animation: lib-petal 8s linear infinite;
+  opacity: 0;
+}
+@keyframes lib-petal {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  15% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0px), 120px) rotate(200deg);
+  }
+}
+
+/* Flowers nodding in the breeze, from the foot of their stem. */
+.lib-sway {
+  animation: lib-sway 4.5s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes lib-sway {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+
+.lib-rays {
+  animation: lib-rays 60s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes lib-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lib-breathe {
+  animation: lib-breathe 5s ease-in-out infinite;
+}
+@keyframes lib-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.025);
+  }
+}
+
+.lib-twinkle {
+  animation: lib-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes lib-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lib-fall,
+  .lib-petal {
+    display: none;
+  }
+  .lib-flutter,
+  .lib-ripple,
+  .lib-flap,
+  .lib-flap-far,
+  .lib-bob,
+  .lib-cloud,
+  .lib-sway,
+  .lib-rays,
+  .lib-breathe,
+  .lib-twinkle {
+    animation: none;
+  }
+  /* Doves rest where they are, spread across the sky instead of waiting off screen. */
+  .lib-glide {
+    animation: none;
+    transform: translate3d(calc(var(--rest, 0.6) * 100cqw), 0, 0);
+  }
+  .lib-twinkle {
+    opacity: 0.8;
+  }
+}

@@ -191,7 +191,8 @@ function PhoneWheel({
                 cy={y}
                 r="2.6"
                 fill={look.wheel.bulbs[index % look.wheel.bulbs.length]}
-                className={spinning ? "animate-bulb-fast" : "animate-bulb"}
+                // A day of remembrance keeps the lights still.
+                className={look.quiet ? undefined : spinning ? "animate-bulb-fast" : "animate-bulb"}
                 style={{ animationDelay: `${(index % 4) * (spinning ? 90 : 350)}ms` }}
               />
             )

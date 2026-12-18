@@ -1,0 +1,133 @@
+/* Easter: eggs rocking in the grass, the rabbit's ears twitching, clouds drifting, sparkles. */
+
+/* An egg rocks on its round bottom, then rests a while. */
+.easter-wobble {
+  animation: easter-wobble 5.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+}
+@keyframes easter-wobble {
+  0%,
+  62%,
+  100% {
+    transform: rotate(0deg);
+  }
+  68% {
+    transform: rotate(-9deg);
+  }
+  76% {
+    transform: rotate(7deg);
+  }
+  84% {
+    transform: rotate(-4deg);
+  }
+  92% {
+    transform: rotate(2deg);
+  }
+}
+
+/* The near ear flicks back twice, now and then; the far one follows a little. */
+.easter-ear {
+  animation: easter-ear 6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 40% 100%;
+}
+@keyframes easter-ear {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+  74% {
+    transform: rotate(-12deg);
+  }
+  78% {
+    transform: rotate(2deg);
+  }
+  82% {
+    transform: rotate(-9deg);
+  }
+  87% {
+    transform: rotate(0deg);
+  }
+}
+.easter-ear-back {
+  animation: easter-ear-back 6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 60% 100%;
+}
+@keyframes easter-ear-back {
+  0%,
+  72%,
+  100% {
+    transform: rotate(0deg);
+  }
+  77% {
+    transform: rotate(-6deg);
+  }
+  86% {
+    transform: rotate(0deg);
+  }
+}
+
+.easter-cloud {
+  animation: easter-cloud 30s ease-in-out infinite alternate;
+}
+@keyframes easter-cloud {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(40px, 0, 0);
+  }
+}
+
+.easter-twinkle {
+  animation: easter-twinkle 3.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes easter-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+/* Little eggs tumbling down inside a box. */
+.easter-fall {
+  animation: easter-fall 10s linear infinite;
+}
+@keyframes easter-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 18rem) * 0.5), 0)
+      rotate(calc(var(--spin, 90deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 18rem), 0) rotate(var(--spin, 90deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .easter-fall {
+    display: none;
+  }
+  .easter-wobble,
+  .easter-ear,
+  .easter-ear-back,
+  .easter-cloud,
+  .easter-twinkle {
+    animation: none;
+  }
+  .easter-twinkle {
+    opacity: 0.8;
+  }
+}

@@ -1,0 +1,129 @@
+/* Spring: petals drifting down, butterflies fluttering, branches swaying in a light breeze. */
+
+/* Petals down the page: they drift sideways and tumble as they fall. */
+.spring-fall {
+  animation: spring-fall 18s linear infinite;
+}
+@keyframes spring-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  30% {
+    transform: translate3d(calc(var(--drift, 40px) * 0.6), calc(var(--fall, 100svh) * 0.3), 0)
+      rotate(calc(var(--spin, 360deg) * 0.3));
+  }
+  65% {
+    transform: translate3d(calc(var(--drift, 40px) * 0.2), calc(var(--fall, 100svh) * 0.65), 0)
+      rotate(calc(var(--spin, 360deg) * 0.65));
+  }
+  to {
+    transform: translate3d(var(--drift, 40px), var(--fall, 100svh), 0) rotate(var(--spin, 360deg));
+  }
+}
+
+/* Petals inside the waiting picture's SVG: px are the drawing's own units. */
+.spring-petal {
+  animation: spring-petal 10s linear infinite;
+  opacity: 0;
+}
+@keyframes spring-petal {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--drift, 0px) * 0.4), 55px) rotate(160deg);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0px), 110px) rotate(320deg);
+  }
+}
+
+/* The wings beat: squeezed towards the body and back. */
+.spring-flap {
+  animation: spring-flap 0.36s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes spring-flap {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.28);
+  }
+}
+
+/* A butterfly wandering round a loop of the sky. */
+.spring-flutter {
+  animation: spring-flutter 22s ease-in-out infinite;
+}
+@keyframes spring-flutter {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-8deg);
+  }
+  20% {
+    transform: translate(34px, -26px) rotate(12deg);
+  }
+  40% {
+    transform: translate(78px, -6px) rotate(18deg);
+  }
+  60% {
+    transform: translate(48px, 24px) rotate(-14deg);
+  }
+  80% {
+    transform: translate(10px, 12px) rotate(-20deg);
+  }
+}
+
+/* The butterfly in the waiting picture, hovering by the tulips. */
+.spring-hover {
+  animation: spring-hover 4.6s ease-in-out infinite;
+}
+@keyframes spring-hover {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  35% {
+    transform: translate(6px, -7px);
+  }
+  70% {
+    transform: translate(-3px, -3px);
+  }
+}
+
+.spring-sway {
+  animation: spring-sway 7s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 100% 0;
+}
+@keyframes spring-sway {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-1.4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spring-fall,
+  .spring-petal {
+    display: none;
+  }
+  .spring-flap,
+  .spring-flutter,
+  .spring-hover,
+  .spring-sway {
+    animation: none;
+  }
+}
