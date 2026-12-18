@@ -264,3 +264,19 @@ export function upcomingGreetings(
   }
   return out.filter((run): run is { text: string; from: Day; to: Day } => run.text !== null)
 }
+
+/** JSON with every object's keys in order, so two values compare by content alone. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (typeof value !== "object" || value === null) return value
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, canonical((value as Record<string, unknown>)[key])]),
+  )
+}
+
+/** Whether two lists (of periods, of wishes) say the same, in the same order, whatever their keys' order. */
+export function sameList(a: unknown, b: unknown): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b))
+}

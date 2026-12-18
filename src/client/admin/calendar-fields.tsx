@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react"
+import { type ReactNode, useId, useState } from "react"
 import {
   type CalendarDays,
   EASTER_REACH,
@@ -225,6 +225,15 @@ function EasterField({
   onChange: (v: number) => void
 }) {
   const id = useId()
+  // What is being typed ("-", "", "-4"…), kept as text until the field is left or Enter is
+  // pressed: a half-typed number would otherwise read as 0 and could push the other bound along.
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = (text: string) => {
+    const next = Math.trunc(Number(text))
+    if (text.trim() !== "" && Number.isFinite(next))
+      onChange(Math.max(-EASTER_REACH, Math.min(EASTER_REACH, next)))
+    setDraft(null)
+  }
   return (
     <Labeled label={label} htmlFor={id}>
       <input
@@ -234,11 +243,10 @@ function EasterField({
         max={EASTER_REACH}
         step={1}
         className={fieldClass("w-24")}
-        value={value}
-        onChange={(e) => {
-          const next = Math.trunc(Number(e.target.value))
-          if (Number.isFinite(next)) onChange(Math.max(-EASTER_REACH, Math.min(EASTER_REACH, next)))
-        }}
+        value={draft ?? value}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={(e) => commit(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && commit(e.currentTarget.value)}
       />
     </Labeled>
   )

@@ -594,6 +594,24 @@ describe("the feast-day wishes", () => {
     // The default list saves as it is.
     expect((await put(DEFAULT_GREETINGS)).status).toBe(200)
   })
+
+  it("compare `previous` by content, and never reset on a body that is not JSON", async () => {
+    const greetings = [{ text: "Ciao!", kind: "fixed", from: "12-25", to: "12-25" }]
+    expect((await put(greetings)).status).toBe(200)
+    // The same list with its keys in another order is not a change.
+    const reordered = [{ to: "12-25", from: "12-25", kind: "fixed", text: "Ciao!" }]
+    const fresh = await call(path, { as: "admin", method: "PUT", body: { greetings, previous: reordered } })
+    expect(fresh.status).toBe(200)
+    for (const url of [path, "/api/admin/theme-calendar"]) {
+      const broken = await app.request(url, {
+        method: "DELETE",
+        headers: { "x-test-user": "admin", "content-type": "application/json" },
+        body: '{"previous":',
+      })
+      expect(broken.status, url).toBe(400)
+    }
+    expect(await get()).toEqual({ greetings, custom: true })
+  })
 })
 
 describe("a poll, driven by a presentation", () => {

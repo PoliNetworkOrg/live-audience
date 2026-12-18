@@ -7,6 +7,7 @@ import {
   greetingOfDay,
   isCalendarPeriod,
   isGreeting,
+  sameList,
   seasonalTheme,
   themeOfDay,
   upcomingGreetings,
@@ -215,5 +216,13 @@ describe("the feast-day wishes", () => {
     expect(next.map((run) => run.text)).toContain("Buona Pasqua!")
     expect(next.at(-1)).toEqual({ text: "Buona Santa Lucia!", from: "2027-12-13", to: "2027-12-13" })
     expect(upcomingGreetings("2026-12-18", [])).toEqual([])
+  })
+})
+
+describe("comparing two lists", () => {
+  it("looks at the content and the order of the items, not at the order of their keys", () => {
+    expect(sameList([{ a: 1, b: [{ c: 2, d: 3 }] }], [{ b: [{ d: 3, c: 2 }], a: 1 }])).toBe(true)
+    expect(sameList([{ a: 1 }, { a: 2 }], [{ a: 2 }, { a: 1 }])).toBe(false)
+    expect(sameList([{ a: 1 }], [{ a: "1" }])).toBe(false)
   })
 })

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { sameList } from "../../shared/theme-calendar.ts"
 import { api } from "../api.ts"
 import type { Text } from "../i18n.tsx"
 import { shortId } from "../ui.tsx"
@@ -50,7 +51,7 @@ export function useSavedList<T extends object>(
   }, [url])
 
   const draft = withoutKeys(rows)
-  const changed = saved !== null && JSON.stringify(draft) !== JSON.stringify(saved.items)
+  const changed = saved !== null && !sameList(draft, saved.items)
 
   const send = async (method: "PUT" | "DELETE", body: Record<string, unknown>, failure: Text) => {
     setBusy(true)

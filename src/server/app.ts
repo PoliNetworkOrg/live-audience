@@ -12,6 +12,7 @@ import {
   GREETING_MAX,
   greetingOfDay,
   isMonthDay,
+  sameList,
   seasonalTheme,
 } from "../shared/theme-calendar.ts"
 import { READY_THEMES, type ThemeId } from "../shared/themes.ts"
@@ -151,6 +152,28 @@ const santaRemoval = z.object({
 
 async function parseBody<T>(c: { req: { json: () => Promise<unknown> } }, schema: z.ZodType<T>): Promise<T> {
   const body = await c.req.json().catch(() => ({}))
+  const parsed = schema.safeParse(body)
+  if (!parsed.success) throw new StoreError(400, "Invalid request body", parsed.error.issues)
+  return parsed.data
+}
+
+/**
+ * A body that may be left out: none at all reads as `{}`, but one that is there and is not JSON is
+ * refused, so a broken conditional request never passes as an unconditional one.
+ */
+async function parseOptionalBody<T>(
+  c: { req: { text: () => Promise<string> } },
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const text = await c.req.text()
+  let body: unknown = {}
+  if (text.trim() !== "") {
+    try {
+      body = JSON.parse(text)
+    } catch {
+      throw new StoreError(400, "Invalid request body")
+    }
+  }
   const parsed = schema.safeParse(body)
   if (!parsed.success) throw new StoreError(400, "Invalid request body", parsed.error.issues)
   return parsed.data
@@ -668,15 +691,15 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .get("/theme-calendar", (c) => c.json(describeCalendar(store)))
     .put("/theme-calendar", async (c) => {
       const body = await parseBody(c, calendarBody)
-      if (body.previous && JSON.stringify(body.previous) !== JSON.stringify(store.getThemeCalendar()))
+      if (body.previous && !sameList(body.previous, store.getThemeCalendar()))
         throw new StoreError(409, "The calendar was changed meanwhile: reload it before saving")
       store.setThemeCalendar(body.periods)
       return c.json(describeCalendar(store))
     })
     .delete("/theme-calendar", async (c) => {
       // An empty body resets unconditionally; `previous` makes it refuse if the calendar changed since.
-      const body = await parseBody(c, calendarReset)
-      if (body.previous && JSON.stringify(body.previous) !== JSON.stringify(store.getThemeCalendar()))
+      const body = await parseOptionalBody(c, calendarReset)
+      if (body.previous && !sameList(body.previous, store.getThemeCalendar()))
         throw new StoreError(
           409,
           "The calendar was changed meanwhile: reload it before restoring the default",
@@ -688,14 +711,14 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .get("/theme-greetings", (c) => c.json(describeGreetings(store)))
     .put("/theme-greetings", async (c) => {
       const body = await parseBody(c, greetingsBody)
-      if (body.previous && JSON.stringify(body.previous) !== JSON.stringify(store.getGreetings()))
+      if (body.previous && !sameList(body.previous, store.getGreetings()))
         throw new StoreError(409, "The wishes were changed meanwhile: reload them before saving")
       store.setGreetings(body.greetings)
       return c.json(describeGreetings(store))
     })
     .delete("/theme-greetings", async (c) => {
-      const body = await parseBody(c, calendarReset)
-      if (body.previous && JSON.stringify(body.previous) !== JSON.stringify(store.getGreetings()))
+      const body = await parseOptionalBody(c, calendarReset)
+      if (body.previous && !sameList(body.previous, store.getGreetings()))
         throw new StoreError(
           409,
           "The wishes were changed meanwhile: reload them before restoring the default",
