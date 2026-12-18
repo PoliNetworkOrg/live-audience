@@ -1,0 +1,88 @@
+/* Festa della donna: mimosa pompoms drifting down, the sprigs swaying, golden glints. */
+
+.womens-fall {
+  animation: womens-fall 20s linear infinite;
+}
+@keyframes womens-fall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  33% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.7), calc(var(--fall, 100svh) * 0.33), 0);
+  }
+  66% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.3), calc(var(--fall, 100svh) * 0.66), 0);
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0);
+  }
+}
+
+/* Pompoms dropping from the bouquet, inside its SVG: px are the drawing's own units. */
+.womens-drop {
+  animation: womens-drop 10s linear infinite;
+  opacity: 0;
+}
+@keyframes womens-drop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--drift, 0px) * 0.6), 45px);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0px), 90px);
+  }
+}
+
+/* The sprigs move in a slow breeze, each round where it comes in from. */
+.womens-sway {
+  animation: womens-sway 8s ease-in-out infinite alternate;
+}
+@keyframes womens-sway {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+
+.womens-twinkle {
+  animation: womens-twinkle 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes womens-twinkle {
+  0%,
+  100% {
+    opacity: 0.1;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .womens-fall,
+  .womens-drop {
+    display: none;
+  }
+  .womens-sway,
+  .womens-twinkle {
+    animation: none;
+  }
+  .womens-twinkle {
+    opacity: 0.7;
+  }
+}

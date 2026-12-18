@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react"
 import type { ThemeId } from "../../shared/themes.ts"
-import { christmasLook } from "./christmas.tsx"
 import { defaultLook } from "./default.tsx"
 import type { Look } from "./types.ts"
 
@@ -8,14 +7,12 @@ export type { Look, Paint } from "./types.ts"
 
 /**
  * Every theme drawn so far; the others look like the default until they get their file. Only the
- * default and Christmas (whose drawings the Secret Santa page shares) come with the page: the
- * rest load when picked, so phones download only the theme they show.
+ * default comes with the page: the rest load when picked, so phones download only the theme they
+ * show.
  */
-const loaded = new Map<ThemeId, Look>([
-  ["default", defaultLook],
-  ["christmas", christmasLook],
-])
+const loaded = new Map<ThemeId, Look>([["default", defaultLook]])
 const loaders: Partial<Record<ThemeId, () => Promise<Look>>> = {
+  christmas: () => import("./christmas.tsx").then((file) => file.christmasLook),
   "new-year": () => import("./new-year.tsx").then((file) => file.newYearLook),
   winter: () => import("./winter.tsx").then((file) => file.winterLook),
   epiphany: () => import("./epiphany.tsx").then((file) => file.epiphanyLook),

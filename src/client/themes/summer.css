@@ -1,0 +1,221 @@
+/* Summer: rolling crests and glittering water, foam lapping the sand, gulls, the sun's slow rays. */
+
+/* A row of crests slides by exactly one period, so the loop never jumps. */
+.summer-roll {
+  animation: summer-roll 10s linear infinite;
+}
+@keyframes summer-roll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--period, 100px));
+  }
+}
+
+.summer-glint {
+  animation: summer-glint 2.8s ease-in-out infinite;
+  opacity: 0.2;
+}
+@keyframes summer-glint {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The foam runs up the sand and slides back. */
+.summer-lap {
+  animation: summer-lap 6s ease-in-out infinite;
+}
+@keyframes summer-lap {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.55;
+    transform: translateY(1.6%);
+  }
+}
+
+.summer-rays {
+  animation: summer-rays 90s linear infinite;
+  transform-origin: 0 0;
+}
+@keyframes summer-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.summer-glow {
+  animation: summer-glow 5s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes summer-glow {
+  from {
+    opacity: 0.75;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.summer-drift {
+  animation: summer-drift 28s ease-in-out infinite alternate;
+}
+@keyframes summer-drift {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(26px);
+  }
+}
+
+.summer-drift-boat {
+  animation: summer-drift-boat 24s ease-in-out infinite alternate;
+}
+@keyframes summer-drift-boat {
+  from {
+    transform: translateX(10px);
+  }
+  to {
+    transform: translateX(-22px);
+  }
+}
+
+.summer-bob {
+  animation: summer-bob 4s ease-in-out infinite;
+}
+@keyframes summer-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+
+/* A gull rides the breeze in a lazy loop. */
+.summer-hover {
+  animation: summer-hover 11s ease-in-out infinite;
+}
+@keyframes summer-hover {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  30% {
+    transform: translate(10px, -5px);
+  }
+  60% {
+    transform: translate(18px, 2px);
+  }
+  80% {
+    transform: translate(6px, 4px);
+  }
+}
+
+/* Wings beat a few times, then the gull glides. */
+.summer-flap,
+.summer-flap-far {
+  animation: summer-flap 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+}
+.summer-flap {
+  transform-origin: 100% 85%;
+}
+.summer-flap-far {
+  transform-origin: 0% 85%;
+}
+@keyframes summer-flap {
+  0%,
+  45%,
+  100% {
+    transform: scaleY(1);
+  }
+  55% {
+    transform: scaleY(-0.35);
+  }
+  65% {
+    transform: scaleY(1);
+  }
+  75% {
+    transform: scaleY(-0.35);
+  }
+  85% {
+    transform: scaleY(1);
+  }
+}
+
+.summer-sway {
+  animation: summer-sway 6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes summer-sway {
+  0%,
+  100% {
+    transform: rotate(-1deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+
+/* Bubbles in small boxes: they rise and wobble. */
+.summer-rise {
+  animation: summer-rise 9s linear infinite;
+}
+@keyframes summer-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  10% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.5), -8.5rem, 0);
+  }
+  90% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--drift, 0px), -17rem, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summer-rise {
+    display: none;
+  }
+  .summer-roll,
+  .summer-glint,
+  .summer-lap,
+  .summer-rays,
+  .summer-glow,
+  .summer-drift,
+  .summer-drift-boat,
+  .summer-bob,
+  .summer-hover,
+  .summer-flap,
+  .summer-flap-far,
+  .summer-sway {
+    animation: none;
+  }
+  .summer-glint {
+    opacity: 0.7;
+  }
+}

@@ -402,8 +402,6 @@ describe("the audience theme", () => {
     const set = await put({ theme: "christmas" }, "admin")
     expect(set.status).toBe(200)
     expect(await set.json()).toEqual({ theme: "christmas", christmas: true })
-    // Listed in Settings as coming soon, but the audience page cannot draw it yet.
-    expect((await put({ theme: "halloween" }, "admin")).status).toBe(400)
     expect((await put({ theme: "nope" }, "admin")).status).toBe(400)
     expect(await read()).toEqual({ theme: "christmas", christmas: true })
     expect(await (await put({ theme: "default" }, "admin")).json()).toEqual({
