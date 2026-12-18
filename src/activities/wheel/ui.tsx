@@ -15,6 +15,7 @@ import { useLook } from "../../client/themes/index.ts"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
 import { type AudienceOutcome, defineActivityUI } from "../ui-types.ts"
 import {
+  WHEEL_SPIN_MS,
   type WheelAudienceResults,
   type WheelConfig,
   type WheelResponse,
@@ -45,7 +46,7 @@ function Editor({ config, onChange }: { config: WheelConfig; onChange: (config: 
 }
 
 /** How long the phone's wheel spins before it stops on the winner. */
-const SPIN_MS = 6500
+const SPIN_MS = WHEEL_SPIN_MS
 /** One slow turn of the waiting wheel. */
 const IDLE_TURN_MS = 40_000
 /** Lights round the rim. */
@@ -81,8 +82,17 @@ function PhoneWheel({
   const segments = names.length ? names : Array.from({ length: 8 }, () => "")
   const size = 360 / segments.length
   // Six turns, then the winner's segment under the pointer; a touch off its centre, as wheels do.
+  // Spun again, it carries on from where it stopped: six more turns from the last whole one,
+  // however many spins this phone missed in between.
   const jitter = drawnAt === undefined ? 0 : ((drawnAt % 1000) / 1000 - 0.5) * 0.6 * size
-  const target = winnerIndex === null ? 0 : 360 * 6 - (winnerIndex + 0.5) * size + jitter
+  const turns = useRef({ drawnAt, start: 0, target: 0 })
+  if (drawnAt !== turns.current.drawnAt) {
+    const { target } = turns.current
+    turns.current = { drawnAt, start: drawnAt === undefined ? 0 : Math.ceil(target / 360) * 360, target }
+  }
+  const start = turns.current.start
+  const target = winnerIndex === null ? 0 : start + 360 * 6 - (winnerIndex + 0.5) * size + jitter
+  turns.current.target = target
   const reduced = useReducedMotion()
   const wheelRef = useRef<SVGSVGElement>(null)
   // While people join it turns slowly, written straight to the element: when the draw comes, the
@@ -136,7 +146,7 @@ function PhoneWheel({
             winnerIndex === null
               ? undefined
               : {
-                  transform: `rotate(${still ? 0 : target}deg)`,
+                  transform: `rotate(${still ? start : target}deg)`,
                   transition:
                     spinning && !still ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.6, 0.08, 1)` : "none",
                 }
@@ -262,25 +272,29 @@ function Audience({
   }
   const winner = outcome?.draw.winner.name ?? live?.winner ?? null
   const drawnAt = outcome?.draw.drawnAt
+  // From the same source as the winner: live results may run a moment ahead of the outcome.
+  const earlier = outcome ? (outcome.draw.earlier?.map(({ name }) => name) ?? []) : (live?.earlier ?? [])
   const spinning = useRevealing(winner === null ? undefined : drawnAt, SPIN_MS + 400)
-  // The first draw spins on from the slow turn; another one without a reset seen in between (missed
-  // while offline) gets a fresh wheel, or it would only nudge from where the last spin stopped.
-  const firstDraw = useRef(drawnAt)
-  if (drawnAt === undefined || firstDraw.current === undefined) firstDraw.current = drawnAt
-  const wheelKey = drawnAt === firstDraw.current ? "first" : String(drawnAt)
-  // The winner is always on the phone's wheel, even if they joined long before the latest names.
+  // The server keeps the winners on the phone's wheel and says where this one sits. If the live
+  // results are a moment behind or ahead of this person's outcome, the name is found or put on it.
   const names = [...(live?.names ?? [])]
-  if (winner !== null && !names.includes(winner)) names.splice(0, names.length ? 1 : 0, winner)
-  const winnerIndex = winner === null ? null : names.indexOf(winner)
+  let winnerIndex: number | null = null
+  if (winner !== null) {
+    if (live?.winner === winner && live.winnerAt !== null && live.winnerAt !== undefined)
+      winnerIndex = live.winnerAt
+    else {
+      if (!names.includes(winner)) names.splice(0, names.length ? 1 : 0, winner)
+      winnerIndex = names.indexOf(winner)
+    }
+  }
   const total = live?.total ?? 0
   return (
     <div className="space-y-3 tall:space-y-4">
       <Question>{config.prompt}</Question>
       <div className="relative">
-        {/* Not keyed: a remount would restart the wheel's slow turn. */}
+        {/* Never remounted: each spin carries on from where the wheel is, the slow turn or the last stop. */}
         <div className={joinedAt ? "animate-wheel-gulp" : undefined}>
           <PhoneWheel
-            key={wheelKey}
             names={names}
             winnerIndex={winnerIndex}
             drawnAt={drawnAt}
@@ -317,6 +331,11 @@ function Audience({
           <Verdict tone="win" icon="trophy" title="Hai vinto!">
             La ruota si è fermata su di te: <b>{winner}</b>. Complimenti!
           </Verdict>
+        ) : outcome?.youWonBefore ? (
+          // Already celebrated: no confetti again for someone else's prize.
+          <Verdict tone="info" icon="trophy" title="Hai già vinto">
+            La ruota si era fermata su di te a un giro precedente. Stavolta ha vinto <b>{winner}</b>.
+          </Verdict>
         ) : response ? (
           <Verdict tone="lose" icon="circle-x" title="Non stavolta">
             Ha vinto <b>{winner}</b>. Andrà meglio la prossima volta!
@@ -341,6 +360,12 @@ function Audience({
       ) : (
         <Hint className="text-center">Una sola iscrizione a persona.</Hint>
       )}
+      {winner !== null && !spinning && earlier.length > 0 && (
+        <p className="text-center text-sm text-pretty text-slate-500">
+          {earlier.length === 1 ? "Al giro prima aveva vinto" : "Ai giri prima avevano vinto"}{" "}
+          <b className="font-medium text-slate-700">{earlier.join(", ")}</b>
+        </p>
+      )}
     </div>
   )
 }
@@ -360,6 +385,12 @@ function Results({ results }: { config: WheelConfig; results: WheelResults }) {
           {t({ it: "Vincitore", en: "Winner" })}: {results.draw.winner.name}
         </p>
       )}
+      {results.draw?.earlier?.length ? (
+        <p className="text-sm text-slate-500">
+          {t({ it: "Giri prima", en: "Earlier spins" })}:{" "}
+          {results.draw.earlier.map(({ name }) => name).join(", ")}
+        </p>
+      ) : null}
       <ol className="max-h-80 list-decimal space-y-1.5 overflow-auto pl-6 text-sm text-slate-700 marker:font-display marker:text-slate-400">
         {results.names.map((name, index) => (
           <li

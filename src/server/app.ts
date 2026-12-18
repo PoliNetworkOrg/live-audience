@@ -359,6 +359,11 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     .get("/presentations/:id/leaderboard", (c) => c.json(store.getLeaderboard(c.req.param("id"))))
     .get("/activities/:id/results", (c) => c.json(store.getResults(c.req.param("id"))))
     .post("/activities/:id/draw", (c) => c.json(store.drawActivity(c.req.param("id"))))
+    /** A wheel only: spins it again for one more winner, `after` naming the spin it replaces. */
+    .post("/activities/:id/respin", async (c) => {
+      const { after } = await parseBody(c, z.object({ after: z.number().int() }))
+      return c.json(store.respinWheel(c.req.param("id"), after))
+    })
     .post("/activities/:id/reset", (c) => {
       store.resetResponses(c.req.param("id"))
       return c.json(store.getResults(c.req.param("id")))
@@ -524,12 +529,17 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
             )
           if (still) send("results", update)
         }
+        // A wheel spun again: the phones showing it learn the new outcome.
+        const onOutcome = (activityId: string) => {
+          if (shownIds.has(activityId)) onStage()
+        }
         update()
         const leave = store.join(user.id)
         store.events.on("stage", onStage)
         store.events.on("stages", onStage)
         store.events.on("leaderboard", onLeaderboard)
         store.events.on("visibility", onVisibility)
+        store.events.on("outcome", onOutcome)
         phoneResults.on("changed", onResults)
         return () => {
           leave()
@@ -540,6 +550,7 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
           store.events.off("stages", onStage)
           store.events.off("leaderboard", onLeaderboard)
           store.events.off("visibility", onVisibility)
+          store.events.off("outcome", onOutcome)
         }
       })
     })
