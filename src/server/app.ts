@@ -5,6 +5,7 @@ import { cors } from "hono/cors"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { activityDefinitions } from "../activities/registry.ts"
+import { dayInMilan, seasonalTheme } from "../shared/theme-calendar.ts"
 import { READY_THEMES, type ThemeId } from "../shared/themes.ts"
 import type { AuthVariables, SessionUser } from "./auth.ts"
 import { sse, throttleByKey } from "./sse.ts"
@@ -765,10 +766,18 @@ function toAudience(body: z.infer<typeof stageAudienceBody>) {
 }
 
 /**
- * The audience theme now, what the admins chose (`auto`: the time of year's), and `christmas` for
- * pages that only know the older on/off switch.
+ * The audience theme now, what the admins chose (`auto`: the time of year's), the time of year's
+ * theme and today's date in Milan (for Settings, so it does not trust the browser's clock), and
+ * `christmas` for pages that only know the older on/off switch.
  */
 function describeTheme(store: Store) {
-  const theme = store.getTheme()
-  return { theme, choice: store.getThemeChoice(), christmas: theme === "christmas" }
+  const now = new Date()
+  const theme = store.getTheme(now)
+  return {
+    theme,
+    choice: store.getThemeChoice(),
+    seasonal: seasonalTheme(now),
+    today: dayInMilan(now),
+    christmas: theme === "christmas",
+  }
 }

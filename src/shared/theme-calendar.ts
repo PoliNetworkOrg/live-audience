@@ -13,16 +13,17 @@ export type ThemePeriod = { theme: ThemeId; from: Day; to: Day }
 
 const DAY_MS = 86_400_000
 
-const milanDay = new Intl.DateTimeFormat("en-CA", {
+const milanDay = new Intl.DateTimeFormat("en", {
   timeZone: "Europe/Rome",
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
 })
 
-/** The day it is in Milan at `now`. */
+/** The day it is in Milan at `now`, put together from its parts (no locale's way of writing it). */
 export function dayInMilan(now: Date): Day {
-  return milanDay.format(now)
+  const parts = Object.fromEntries(milanDay.formatToParts(now).map((part) => [part.type, part.value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
 }
 
 function day(year: number, month: number, date: number): Day {
@@ -76,9 +77,9 @@ function rules(year: number): ThemePeriod[] {
 
 /**
  * Carnival (the week before giovedì grasso, its last days, two more) and San Valentino (7 to 16
- * February) often meet. The look changes once, never back and forth: when San Valentino falls in
- * carnival's last days, carnival keeps the whole stretch and San Valentino gets its own day only;
- * otherwise carnival's last days win, and San Valentino's days win over the ones around them.
+ * February) often meet, and never take turns day by day: when San Valentino falls in carnival's
+ * last days, carnival keeps the whole stretch except San Valentino's own day; otherwise carnival's
+ * last days win, and San Valentino's days win over the ones around them, so the look changes once.
  */
 function carnivalAndValentine(year: number, giovediGrasso: Day, sabatoGrasso: Day): ThemePeriod[] {
   const sanValentino = day(year, 2, 14)
@@ -113,17 +114,18 @@ export function seasonalTheme(now: Date): ThemeId {
 }
 
 /**
- * What the automatic choice will show from `now` on, for `days` days: one entry per run of days with
- * the same theme, those with no theme left out. For the admins, to see what is coming.
+ * What the automatic choice will show from `from` on, for about `days` days: one entry per run of
+ * days with the same theme, those with no theme left out. The last run is followed to its end, so
+ * it never reads as shorter than it is. For the admins, to see what is coming.
  */
-export function upcomingThemes(now: Date, days = 365): ThemePeriod[] {
+export function upcomingThemes(from: Day, days = 365): ThemePeriod[] {
   const out: ThemePeriod[] = []
-  const first = dayInMilan(now)
-  for (let n = 0; n < days; n++) {
-    const of = addDays(first, n)
+  for (let n = 0; ; n++) {
+    const of = addDays(from, n)
     const theme = themeOfDay(of)
     const last = out.at(-1)
-    if (last && last.theme === theme && addDays(last.to, 1) === of) last.to = of
+    if (last && last.theme === theme) last.to = of
+    else if (n >= days) break
     else out.push({ theme, from: of, to: of })
   }
   return out.filter((period) => period.theme !== "default")

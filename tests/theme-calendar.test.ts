@@ -48,9 +48,9 @@ describe("the automatic theme calendar", () => {
     expect(themeOfDay("2026-11-02")).toBe("default")
   })
 
-  it("changes the look once between carnival and San Valentino, never back and forth", () => {
+  it("never lets carnival and San Valentino take turns day by day", () => {
     for (let year = 2026; year <= 2060; year++) {
-      const runs = upcomingThemes(new Date(`${year}-01-20T12:00:00Z`), 60).map((period) => period.theme)
+      const runs = upcomingThemes(`${year}-01-20`, 60).map((period) => period.theme)
       const carnival = runs.filter((theme) => theme === "carnival").length
       const valentine = runs.filter((theme) => theme === "valentine").length
       // Either one stretch of each, or carnival around San Valentino's own day.
@@ -61,20 +61,34 @@ describe("the automatic theme calendar", () => {
     }
   })
 
+  it("keeps carnival clear of Epiphany and inside winter at the earliest and latest Easter", () => {
+    // Easter on 22 March 2285 and 25 April 2038: carnival as early and as late as it gets.
+    expect(easter(2285)).toBe("2285-03-22")
+    expect(themeOfDay("2285-01-08")).toBe("epiphany")
+    expect(themeOfDay("2285-01-22")).toBe("carnival")
+    expect(themeOfDay("2038-03-15")).toBe("carnival")
+    expect(themeOfDay("2038-03-16")).toBe("winter")
+  })
+
+  it("follows the last run of the calendar to its end", () => {
+    const periods = upcomingThemes("2026-12-18")
+    expect(periods.at(-1)).toEqual({ theme: "christmas", from: "2027-12-01", to: "2027-12-27" })
+  })
+
   it("counts days in Milan, not on the machine's clock", () => {
     expect(seasonalTheme(new Date("2026-11-30T22:59:00Z"))).toBe("default")
     expect(seasonalTheme(new Date("2026-11-30T23:00:00Z"))).toBe("christmas")
   })
 
   it("lists what is coming, one line per run of days", () => {
-    expect(upcomingThemes(new Date("2026-12-18T10:00:00Z"), 62)).toEqual([
+    expect(upcomingThemes("2026-12-18", 62)).toEqual([
       { theme: "christmas", from: "2026-12-18", to: "2026-12-27" },
       { theme: "new-year", from: "2026-12-28", to: "2027-01-03" },
       { theme: "epiphany", from: "2027-01-04", to: "2027-01-08" },
       { theme: "winter", from: "2027-01-09", to: "2027-01-27" },
       { theme: "carnival", from: "2027-01-28", to: "2027-02-13" },
       { theme: "valentine", from: "2027-02-14", to: "2027-02-16" },
-      { theme: "winter", from: "2027-02-17", to: "2027-02-17" },
+      { theme: "winter", from: "2027-02-17", to: "2027-03-20" },
     ])
   })
 })

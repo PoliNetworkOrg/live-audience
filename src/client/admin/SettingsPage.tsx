@@ -19,7 +19,7 @@ export function SettingsPage() {
 }
 
 type ThemeChoice = ThemeId | "auto"
-type ThemeAnswer = { theme: ThemeId; choice: ThemeChoice }
+type ThemeAnswer = { theme: ThemeId; choice: ThemeChoice; seasonal: ThemeId; today: Day }
 
 /** The choices, automatic first: the time of year's theme, or one theme for good. */
 const CHOICES: { id: ThemeChoice; label: Text; ready: boolean }[] = [
@@ -117,10 +117,15 @@ function ThemeSettings() {
               )}
             >
               <span className="font-medium">{t(option.label)}</span>
+              {option.id === "default" && (
+                <span className="text-xs text-slate-500">
+                  {t({ it: "Mai un tema, nemmeno a Natale", en: "Never a theme, not even at Christmas" })}
+                </span>
+              )}
               {option.id === "auto" && answer && (
                 <span className="text-xs text-slate-500">
                   {t({ it: "Ora: ", en: "Now: " })}
-                  {t(label(answer.choice === "auto" ? answer.theme : seasonalNow()))}
+                  {t(label(answer.seasonal))}
                 </span>
               )}
               {selected ? (
@@ -136,21 +141,16 @@ function ThemeSettings() {
           )
         })}
       </fieldset>
-      <ThemeCalendar label={label} />
+      {answer && <ThemeCalendar key={answer.today} today={answer.today} label={label} />}
     </Card>
   )
 }
 
-/** The theme the automatic choice would show today, as this browser's clock says. */
-function seasonalNow(): ThemeId {
-  return upcomingThemes(new Date(), 1)[0]?.theme ?? "default"
-}
-
 /** The automatic choice's next twelve months: which theme, from when to when. */
-function ThemeCalendar({ label }: { label: (id: ThemeId) => Text }) {
+function ThemeCalendar({ today, label }: { today: Day; label: (id: ThemeId) => Text }) {
   const t = useT()
   const { lang } = useLang()
-  const [periods] = useState(() => upcomingThemes(new Date()))
+  const [periods] = useState(() => upcomingThemes(today))
   const thisYear = periods[0]?.from.slice(0, 4)
   // The year only where it is not this one: "27 dicembre – 1 gennaio 2027".
   const format = (of: Day, end: boolean) =>
