@@ -32,6 +32,7 @@ const loaders: Partial<Record<ThemeId, () => Promise<Look>>> = {
   ferragosto: () => import("./ferragosto.tsx").then((file) => file.ferragostoLook),
   autumn: () => import("./autumn.tsx").then((file) => file.autumnLook),
   halloween: () => import("./halloween.tsx").then((file) => file.halloweenLook),
+  "santa-lucia": () => import("./santa-lucia.tsx").then((file) => file.santaLuciaLook),
 }
 
 /** Whether the theme has its own look (it may still be a draft, not pickable in Settings). */

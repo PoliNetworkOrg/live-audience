@@ -28,6 +28,7 @@ export const THEMES = [
   { id: "ferragosto", label: { it: "Ferragosto", en: "Ferragosto" }, ready: true },
   { id: "autumn", label: { it: "Autunno", en: "Autumn" }, ready: true },
   { id: "halloween", label: { it: "Halloween", en: "Halloween" }, ready: true },
+  { id: "santa-lucia", label: { it: "Santa Lucia", en: "Saint Lucy" }, ready: true },
   { id: "christmas", label: { it: "Natale", en: "Christmas" }, ready: true },
 ] as const
 
