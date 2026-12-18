@@ -11,8 +11,9 @@ import type { Look } from "./types.ts"
 export function mix(color: string, other: string, amount: number) {
   return `color-mix(in oklab, ${color} ${amount}%, ${other})`
 }
-const lighter = (color: string, amount = 35) => mix(color, "white", 100 - amount)
-const darker = (color: string, amount = 30) => mix(color, "black", 100 - amount)
+/** A lighter or darker shade of a theme colour, for highlights and shadows. */
+export const lighter = (color: string, amount = 35) => mix(color, "white", 100 - amount)
+export const darker = (color: string, amount = 30) => mix(color, "black", 100 - amount)
 
 /** An id for SVG gradients and clips, unique on the page and safe inside `url(#…)`. */
 export function useSvgId(name: string) {
@@ -47,7 +48,7 @@ export function Motif({
 }
 
 /** The motif inside an SVG drawing, centred on (x, y), `size` wide. */
-function MotifAt({
+export function MotifAt({
   look,
   x,
   y,
@@ -75,7 +76,7 @@ function MotifAt({
   )
 }
 
-function FloorShadow({ x, y, width }: { x: number; y: number; width: number }) {
+export function FloorShadow({ x, y, width }: { x: number; y: number; width: number }) {
   const id = useSvgId("floor")
   return (
     <>

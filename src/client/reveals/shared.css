@@ -1,0 +1,46 @@
+/* Shared by every reveal (shared.tsx): the value showing at 2.7s, sparkles, the props dimming. */
+@keyframes magic-dim {
+  to {
+    opacity: 0.35;
+  }
+}
+@keyframes value-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes value-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes spark-fly {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) rotate(180deg);
+  }
+}
+.magic-value-pop {
+  animation: value-pop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.magic-value-in {
+  animation: value-in 0.4s ease-out both;
+}
+.magic-spark {
+  animation: spark-fly 1s ease-out both;
+}
