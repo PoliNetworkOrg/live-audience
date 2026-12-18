@@ -36,8 +36,7 @@ export function DaysFields({
     if (kind === days.kind) return
     const [from, to] = days.kind === "fixed" ? [days.from, days.to] : movingPeriodIn(days, year)
     if (kind === "easter") onChange({ kind, from: -7, to: 1 })
-    else if (kind === "weekday")
-      onChange({ kind, month: Number(from.slice(-5, -3)), nth: 2, weekday: 0, from: 0, to: 0 })
+    else if (kind === "weekday") onChange(weekdayAt(from, to, year))
     else onChange({ kind, from: from.slice(-5), to: to.slice(-5) })
   }
   const reach = days.kind === "weekday" ? WEEKDAY_REACH : EASTER_REACH
@@ -86,15 +85,39 @@ export function DaysFields({
           <span className="self-center text-xs text-slate-500">
             {(() => {
               const [from, to] = movingPeriodIn(days, year)
+              // A span across New Year names both years.
+              const years = from.slice(0, 4) !== to.slice(0, 4)
               return from === to
                 ? `${year}: ${formatDay(from, lang, false)}`
-                : `${year}: ${formatDay(from, lang, false)} – ${formatDay(to, lang, false)}`
+                : `${year}: ${formatDay(from, lang, years)} – ${formatDay(to, lang, years)}`
             })()}
           </span>
         </>
       )}
     </>
   )
+}
+
+/**
+ * The weekday rule that starts on the same day as `from` this year ("the third Thursday of
+ * March") and lasts as long, up to the days a weekday rule reaches.
+ */
+function weekdayAt(from: string, to: string, year: number): WeekdayDays {
+  const at = (day: string) => new Date(`${day.length === 5 ? `${year}-${day}` : day}T12:00:00Z`)
+  const start = at(from)
+  const date = start.getUTCDate()
+  // A fixed span across New Year ("12-28" to "01-03") ends the next year.
+  const days = Math.round((at(to).getTime() - start.getTime()) / 86_400_000)
+  const length = days < 0 ? days + 365 : days
+  return {
+    kind: "weekday",
+    month: start.getUTCMonth() + 1,
+    // From the 29th on it is the fifth of its weekday, so the month's last.
+    nth: date > 28 ? -1 : Math.ceil(date / 7),
+    weekday: start.getUTCDay(),
+    from: 0,
+    to: Math.min(length, WEEKDAY_REACH),
+  }
 }
 
 /** The months' names in the admin's language, January first. */
@@ -109,12 +132,14 @@ function WeekdayFields({ days, onChange }: { days: WeekdayDays; onChange: (next:
   const t = useT()
   const { lang } = useLang()
   const id = useId()
+  // In Italian only Sunday is feminine: "la seconda domenica", "il secondo sabato".
+  const sunday = days.weekday === 0
   const nths: Record<number, { it: string; en: string }> = {
-    1: { it: "Primo/a", en: "First" },
-    2: { it: "Secondo/a", en: "Second" },
-    3: { it: "Terzo/a", en: "Third" },
-    4: { it: "Quarto/a", en: "Fourth" },
-    [-1]: { it: "Ultimo/a", en: "Last" },
+    1: { it: sunday ? "Prima" : "Primo", en: "First" },
+    2: { it: sunday ? "Seconda" : "Secondo", en: "Second" },
+    3: { it: sunday ? "Terza" : "Terzo", en: "Third" },
+    4: { it: sunday ? "Quarta" : "Quarto", en: "Fourth" },
+    [-1]: { it: sunday ? "Ultima" : "Ultimo", en: "Last" },
   }
   // 4 January 2015 was a Sunday: weekday n is 4 + n January 2015.
   const weekdays = Array.from({ length: 7 }, (_, n) =>

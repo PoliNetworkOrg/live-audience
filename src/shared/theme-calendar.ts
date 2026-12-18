@@ -129,9 +129,11 @@ export const DEFAULT_CALENDAR: CalendarPeriod[] = [
   // Sant'Ambrogio (7 December, Milan's patron) and the Immacolata (8 December), above Christmas.
   { theme: "immacolata", kind: "fixed", from: "12-06", to: "12-09" },
   { theme: "christmas", kind: "fixed", from: "12-01", to: "12-27" },
-  // The first week of lectures at the Politecnico, roughly: each year's dates go in Settings.
+  // The first week of lectures at the Politecnico, roughly: each year's dates go in Settings. In
+  // years with a late Easter, Carnival (above) takes late February. September runs to summer's
+  // last day, so no lone summer day is left before autumn.
   // Graduation sessions have no default days: each school sets its own.
-  { theme: "lessons-start", kind: "fixed", from: "09-15", to: "09-21" },
+  { theme: "lessons-start", kind: "fixed", from: "09-15", to: "09-22" },
   { theme: "lessons-start", kind: "fixed", from: "02-23", to: "03-01" },
   { theme: "winter", kind: "fixed", from: "12-21", to: "03-20" },
   { theme: "spring", kind: "fixed", from: "03-21", to: "06-20" },

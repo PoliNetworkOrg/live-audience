@@ -80,6 +80,10 @@ describe("the automatic theme calendar", () => {
     // Then the first week of the second semester's lectures, roughly.
     expect(themeOfDay("2026-02-24")).toBe("lessons-start")
     expect(themeOfDay("2026-03-02")).toBe("winter")
+    // September's first week of lectures runs to summer's last day: no lone summer day after it.
+    expect(themeOfDay("2026-09-14")).toBe("summer")
+    expect(themeOfDay("2026-09-22")).toBe("lessons-start")
+    expect(themeOfDay("2026-09-23")).toBe("autumn")
     // San Valentino (12 to 16 February) sits above carnival: carnival steps aside for those days.
     expect(themeOfDay("2026-02-11")).toBe("carnival")
     expect(themeOfDay("2026-02-12")).toBe("valentine")
