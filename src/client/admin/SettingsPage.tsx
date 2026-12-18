@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { Day } from "../../shared/theme-calendar.ts"
 import { THEMES, type ThemeId } from "../../shared/themes.ts"
 import { api } from "../api.ts"
@@ -43,20 +43,23 @@ function ThemeSettings() {
   // An older server answers without `choice`: what it shows is what it saved.
   const choice = answer?.choice ?? answer?.theme ?? null
 
+  // Bumped by each save: a read started before it may carry the old choice, so its answer is dropped.
+  const generation = useRef(0)
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries the request
   useEffect(() => {
     let cancelled = false
     setError(null)
-    api<ThemeAnswer>("/api/theme")
-      .then((data) => !cancelled && setAnswer(data))
-      .catch(() => !cancelled && setError({ it: "Tema non caricato", en: "Could not load the theme" }))
+    const read = () => {
+      const started = generation.current
+      return api<ThemeAnswer>("/api/theme").then((data) => {
+        if (!cancelled && started === generation.current) setAnswer(data)
+      })
+    }
+    read().catch(() => !cancelled && setError({ it: "Tema non caricato", en: "Could not load the theme" }))
     // Asked again every minute, like the phones, so "Ora" and the calendar follow midnight; a failed
     // refresh keeps what is shown.
-    const timer = setInterval(() => {
-      api<ThemeAnswer>("/api/theme")
-        .then((data) => !cancelled && setAnswer(data))
-        .catch(() => {})
-    }, THEME_RECHECK_MS)
+    const timer = setInterval(() => void read().catch(() => {}), THEME_RECHECK_MS)
     return () => {
       cancelled = true
       clearInterval(timer)
@@ -67,8 +70,11 @@ function ThemeSettings() {
     if (saving || next === choice) return
     setSaving(next)
     setError(null)
+    generation.current++
     try {
-      setAnswer(await api<ThemeAnswer>("/api/admin/theme", { method: "PUT", body: { theme: next } }))
+      const saved = await api<ThemeAnswer>("/api/admin/theme", { method: "PUT", body: { theme: next } })
+      generation.current++
+      setAnswer(saved)
     } catch (e) {
       // The server answers in English: say it in the admin's language, its words in brackets.
       const detail = e instanceof Error && e.message ? ` (${e.message})` : ""

@@ -100,6 +100,13 @@ describe("the automatic theme calendar", () => {
     })
   })
 
+  it("ends the preview of a calendar that never changes", () => {
+    expect(upcomingThemes("2026-12-18", [])).toEqual([])
+    expect(
+      upcomingThemes("2026-12-18", [{ theme: "winter", kind: "fixed", from: "01-01", to: "12-31" }]),
+    ).toEqual([{ theme: "winter", from: "2026-12-18", to: "2028-12-17" }])
+  })
+
   it("lists the next twelve calendar months, a leap day included", () => {
     // From 8 March 2027 the twelve months end on 7 March 2028, inside the Festa della donna.
     expect(upcomingThemes("2027-03-08").at(-1)).toEqual({

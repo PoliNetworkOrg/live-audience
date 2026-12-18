@@ -84,10 +84,17 @@ export function ThemeCalendarEditor({ today, onSaved }: { today: Day; onSaved: (
     }
   }
   const save = () =>
-    send(api<Calendar>("/api/admin/theme-calendar", { method: "PUT", body: { periods: draft } }), {
-      it: "Calendario non salvato",
-      en: "Calendar not saved",
-    })
+    send(
+      api<Calendar>("/api/admin/theme-calendar", {
+        method: "PUT",
+        // What this editor started from: the server refuses the save if another admin changed it since.
+        body: { periods: draft, previous: saved?.periods },
+      }),
+      {
+        it: "Calendario non salvato",
+        en: "Calendar not saved",
+      },
+    )
   const reset = () =>
     send(api<Calendar>("/api/admin/theme-calendar", { method: "DELETE" }), {
       it: "Calendario non ripristinato",
@@ -135,29 +142,33 @@ export function ThemeCalendarEditor({ today, onSaved }: { today: Day; onSaved: (
       )}
 
       {saved && (
-        <ol className="space-y-2">
-          {rows.map((row, index) => (
-            <PeriodRow
-              key={row.key}
-              period={row}
-              position={index + 1}
-              year={Number(today.slice(0, 4))}
-              first={index === 0}
-              last={index === rows.length - 1}
-              onChange={(next) => update(row.key, next)}
-              onMove={(by) => move(index, by)}
-              onRemove={() => remove(row.key)}
-            />
-          ))}
-          {rows.length === 0 && (
-            <li className="rounded-2xl border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-500">
-              {t({
-                it: "Nessun periodo: in automatico il pubblico non avrà mai un tema.",
-                en: "No periods: on automatic the audience never gets a theme.",
-              })}
-            </li>
-          )}
-        </ol>
+        // Locked while a request is out, so no edit is lost to its answer.
+        <fieldset disabled={busy} className="min-w-0">
+          <legend className="sr-only">{t({ it: "Periodi del calendario", en: "Calendar periods" })}</legend>
+          <ol className="space-y-2">
+            {rows.map((row, index) => (
+              <PeriodRow
+                key={row.key}
+                period={row}
+                position={index + 1}
+                year={Number(today.slice(0, 4))}
+                first={index === 0}
+                last={index === rows.length - 1}
+                onChange={(next) => update(row.key, next)}
+                onMove={(by) => move(index, by)}
+                onRemove={() => remove(row.key)}
+              />
+            ))}
+            {rows.length === 0 && (
+              <li className="rounded-2xl border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-500">
+                {t({
+                  it: "Nessun periodo: in automatico il pubblico non avrà mai un tema.",
+                  en: "No periods: on automatic the audience never gets a theme.",
+                })}
+              </li>
+            )}
+          </ol>
+        </fieldset>
       )}
 
       {saved && (

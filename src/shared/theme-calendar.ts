@@ -181,7 +181,9 @@ export function upcomingThemes(
   days = daysToNextYear(from),
 ): ThemePeriod[] {
   const out: ThemePeriod[] = []
-  for (let n = 0; ; n++) {
+  // The last run is followed for at most another year: a calendar with one theme (or none) every
+  // day would otherwise never end it.
+  for (let n = 0; n < days + 366; n++) {
     const of = addDays(from, n)
     const theme = themeOfDay(of, calendar)
     const last = out.at(-1)

@@ -495,7 +495,19 @@ describe("the automatic theme's calendar", () => {
       Array.from({ length: 101 }, () => ({ theme: "winter", kind: "fixed", from: "01-01", to: "01-02" })),
     ]
     for (const periods of bad) expect((await put(periods)).status, JSON.stringify(periods[0])).toBe(400)
-    // The default calendar, with themes not drawn yet, saves as it is.
+    // A save from an editor that loaded an older calendar is refused.
+    const first = [{ theme: "winter", kind: "fixed", from: "01-01", to: "01-31" }]
+    expect((await put(first)).status).toBe(200)
+    const stale = await call(path, {
+      as: "admin",
+      method: "PUT",
+      body: { periods: [], previous: DEFAULT_CALENDAR },
+    })
+    expect(stale.status).toBe(409)
+    const fresh = await call(path, { as: "admin", method: "PUT", body: { periods: [], previous: first } })
+    expect(fresh.status).toBe(200)
+    await call(path, { as: "admin", method: "DELETE" })
+    // The default calendar saves as it is.
     expect((await put(DEFAULT_CALENDAR)).status).toBe(200)
     await call(path, { as: "admin", method: "DELETE" })
     expect(await get()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
