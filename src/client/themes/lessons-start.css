@@ -1,0 +1,134 @@
+/*
+ * Inizio lezioni: paper planes glide across the sky, clouds drift, the tram rolls past, the espresso
+ * steams, highlighter confetti falls in the boxes. Under reduced motion the planes hide and the tram
+ * waits at its stop.
+ */
+
+.lezioni-fall {
+  animation: lezioni-fall 16s linear infinite;
+}
+@keyframes lezioni-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.6), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 360deg) * 0.5));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 360deg));
+  }
+}
+
+/* A plane crosses from beyond the left edge to beyond the right one, climbing and bobbing. */
+.lezioni-plane {
+  animation: lezioni-plane 20s linear infinite;
+}
+@keyframes lezioni-plane {
+  0% {
+    transform: translate3d(-4rem, 0, 0) rotate(-6deg);
+  }
+  25% {
+    transform: translate3d(25vw, calc(var(--rise, -10svh) * 0.2), 0) rotate(-12deg);
+  }
+  50% {
+    transform: translate3d(50vw, calc(var(--rise, -10svh) * 0.6), 0) rotate(-4deg);
+  }
+  75% {
+    transform: translate3d(75vw, calc(var(--rise, -10svh) * 0.75), 0) rotate(-14deg);
+  }
+  100% {
+    transform: translate3d(calc(100vw + 4rem), var(--rise, -10svh), 0) rotate(-8deg);
+  }
+}
+
+/* The planes over the waiting picture glide a little way, fading in and out. */
+.lezioni-glide {
+  animation: lezioni-glide 10s ease-in-out infinite;
+  opacity: 0;
+}
+@keyframes lezioni-glide {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(-4deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(46px, -18px) rotate(-12deg);
+  }
+}
+
+.lezioni-cloud {
+  animation: lezioni-cloud 60s ease-in-out infinite alternate;
+}
+@keyframes lezioni-cloud {
+  from {
+    transform: translateX(-1.5rem);
+  }
+  to {
+    transform: translateX(1.5rem);
+  }
+}
+
+/*
+ * The tram's place is its stop, a little right of the middle: it comes in from beyond the right
+ * edge, waits at the stop, and leaves past the left one.
+ */
+.lezioni-tram {
+  animation: lezioni-tram 36s linear infinite;
+}
+@keyframes lezioni-tram {
+  0% {
+    transform: translateX(60vw);
+  }
+  22% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(0);
+  }
+  78%,
+  100% {
+    transform: translateX(calc(-46vw - 100%));
+  }
+}
+
+.lezioni-steam {
+  animation: lezioni-steam 4s ease-in-out infinite;
+  opacity: 0;
+}
+@keyframes lezioni-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  35% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-9px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lezioni-fall,
+  .lezioni-plane,
+  .lezioni-glide {
+    display: none;
+  }
+  .lezioni-cloud,
+  .lezioni-tram {
+    animation: none;
+  }
+  .lezioni-steam {
+    animation: none;
+    opacity: 0.5;
+  }
+}

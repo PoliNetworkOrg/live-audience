@@ -1,0 +1,85 @@
+/* Festa del papà: icing sugar drifting down, steam rising from the mug, the tie swinging on its peg. */
+
+.papa-fall {
+  animation: papa-fall 20s linear infinite;
+}
+@keyframes papa-fall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  33% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.7), calc(var(--fall, 100svh) * 0.33), 0);
+  }
+  66% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.3), calc(var(--fall, 100svh) * 0.66), 0);
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0);
+  }
+}
+
+/* Steam: each wisp rises a little and fades, in the drawing's own units. */
+.papa-steam {
+  animation: papa-steam 4s ease-in-out infinite;
+  opacity: 0;
+}
+@keyframes papa-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  35% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+.papa-swing {
+  animation: papa-swing 5s ease-in-out infinite alternate;
+}
+@keyframes papa-swing {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+.papa-twinkle {
+  animation: papa-twinkle 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes papa-twinkle {
+  0%,
+  100% {
+    opacity: 0.1;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .papa-fall {
+    display: none;
+  }
+  .papa-swing,
+  .papa-twinkle {
+    animation: none;
+  }
+  .papa-twinkle {
+    opacity: 0.7;
+  }
+  /* The steam stays, still. */
+  .papa-steam {
+    animation: none;
+    opacity: 0.5;
+  }
+}
