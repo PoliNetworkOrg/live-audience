@@ -76,7 +76,7 @@ const presentationBody = z.object({
 const archiveBody = z.object({ archived: z.boolean() })
 // `theme` picks one of the ready themes; `{ christmas }` is the older on/off switch, still accepted.
 const themeBody = z.union([
-  z.object({ theme: z.enum(READY_THEMES as [ThemeId, ...ThemeId[]]) }),
+  z.object({ theme: z.enum(["auto", ...READY_THEMES] as ["auto", ...ThemeId[]]) }),
   z.object({ christmas: z.boolean() }),
 ])
 const respondBody = z.object({ activityId: z.string(), response: z.unknown() })
@@ -370,7 +370,7 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
   app.get("/api/me", (c) => c.json({ user: c.get("user") }))
 
   // Public: the sign-in screen is themed too.
-  app.get("/api/theme", (c) => c.json(describeTheme(store.getTheme())))
+  app.get("/api/theme", (c) => c.json(describeTheme(store)))
 
   // Live results for phones (words arriving, people joining the wheel): worked out at most once a
   // second per activity, however many phones show it, then forwarded to each of them.
@@ -614,8 +614,8 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
     )
     .put("/theme", async (c) => {
       const body = await parseBody(c, themeBody)
-      const theme = "theme" in body ? body.theme : body.christmas ? "christmas" : "default"
-      return c.json(describeTheme(store.setTheme(theme)))
+      store.setTheme("theme" in body ? body.theme : body.christmas ? "christmas" : "default")
+      return c.json(describeTheme(store))
     })
     .get("/api-key", (c) => c.json({ apiKey: store.getApiKey() }))
     .post("/api-key", (c) => c.json({ apiKey: store.regenerateApiKey() }))
@@ -764,7 +764,11 @@ function toAudience(body: z.infer<typeof stageAudienceBody>) {
     : { kind: body.kind }
 }
 
-/** The audience theme, plus `christmas` for pages that only know the older on/off switch. */
-function describeTheme(theme: ThemeId) {
-  return { theme, christmas: theme === "christmas" }
+/**
+ * The audience theme now, what the admins chose (`auto`: the time of year's), and `christmas` for
+ * pages that only know the older on/off switch.
+ */
+function describeTheme(store: Store) {
+  const theme = store.getTheme()
+  return { theme, choice: store.getThemeChoice(), christmas: theme === "christmas" }
 }

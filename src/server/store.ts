@@ -38,6 +38,7 @@ import {
 } from "../activities/secret-santa/definition.ts"
 import type { StoredResponse } from "../activities/types.ts"
 import { type WheelDraw, wheel } from "../activities/wheel/definition.ts"
+import { seasonalTheme } from "../shared/theme-calendar.ts"
 import { isReadyTheme, type ThemeId } from "../shared/themes.ts"
 import type { Database } from "./db.ts"
 
@@ -110,6 +111,8 @@ export type StageStatus = "open" | "closed"
 
 /** The audience page's look, a global setting. */
 export type Theme = ThemeId
+/** A theme picked by the admins, or "auto": the one of the time of year. */
+export type ThemeChoice = ThemeId | "auto"
 
 /**
  * The main stage as presentations know it, with the presentation running now. Its fields are the
@@ -2670,17 +2673,27 @@ export class Store {
 
   // ---- theme -----------------------------------------------------------------------------
 
-  /** The look of the audience page, chosen by the admins (see `src/themes.ts`). */
-  getTheme(): Theme {
+  /**
+   * What the admins chose for the audience page: a theme (see `src/shared/themes.ts`), or "auto",
+   * the theme of the time of year (see `src/shared/theme-calendar.ts`). Automatic unless set.
+   */
+  getThemeChoice(): ThemeChoice {
     const theme = this.getSetting<string>("theme")
-    return isReadyTheme(theme) ? theme : "default"
+    return isReadyTheme(theme) ? theme : "auto"
   }
 
-  setTheme(theme: Theme): Theme {
-    // Only themes the audience page can draw: anything else would read back as "default".
-    if (!isReadyTheme(theme)) throw new StoreError(400, `Theme "${theme}" is not available`)
-    this.setSetting("theme", theme)
-    return theme
+  /** The look of the audience page right now: the chosen theme, or the one of the day in Milan. */
+  getTheme(now = new Date()): Theme {
+    const choice = this.getThemeChoice()
+    return choice === "auto" ? seasonalTheme(now) : choice
+  }
+
+  setTheme(choice: ThemeChoice): ThemeChoice {
+    // Only themes the audience page can draw: anything else would read back as automatic.
+    if (choice !== "auto" && !isReadyTheme(choice))
+      throw new StoreError(400, `Theme "${choice}" is not available`)
+    this.setSetting("theme", choice)
+    return choice
   }
 
   /** Audience rankings are opt-in, independently of scoring and presentation results. */

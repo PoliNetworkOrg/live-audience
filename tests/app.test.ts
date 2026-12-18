@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from "hono"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { wheel } from "../src/activities/wheel/definition.ts"
 import { createApp } from "../src/server/app.ts"
 import type { AuthVariables, SessionUser } from "../src/server/auth.ts"
@@ -364,11 +364,23 @@ describe("the audience theme", () => {
     return res.json()
   }
   const put = (body: unknown, as?: string) => call("/api/admin/theme", { as, method: "PUT", body })
+  /** A summer day with no theme on the calendar, unless a test moves the clock. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-01T10:00:00Z"))
+  })
+  afterEach(() => vi.useRealTimers())
+  const none = { theme: "default", choice: "auto", christmas: false }
 
-  it("is off by default and public to read, signed in or not", async () => {
-    expect(await read()).toEqual({ theme: "default", christmas: false })
-    expect(await read("guest")).toEqual({ theme: "default", christmas: false })
-    expect(await read("admin")).toEqual({ theme: "default", christmas: false })
+  it("follows the time of year by default, and is public to read, signed in or not", async () => {
+    expect(await read()).toEqual(none)
+    expect(await read("guest")).toEqual(none)
+    expect(await read("admin")).toEqual(none)
+    // Milan's day, not the server's: 23:30 UTC on 30 November is already 1 December there.
+    vi.setSystemTime(new Date("2026-11-30T23:30:00Z"))
+    expect(await read()).toEqual({ theme: "christmas", choice: "auto", christmas: true })
+    vi.setSystemTime(new Date("2026-12-31T12:00:00Z"))
+    expect(await read()).toMatchObject({ theme: "new-year", choice: "auto" })
   })
 
   it("can only be changed by admins, with a valid body", async () => {
@@ -377,37 +389,41 @@ describe("the audience theme", () => {
     expect((await put({ christmas: true }, "guest")).status).toBe(403)
     expect((await put({ christmas: "yes" }, "admin")).status).toBe(400)
     expect((await put({}, "admin")).status).toBe(400)
-    expect(await read()).toEqual({ theme: "default", christmas: false })
+    expect(await read()).toEqual(none)
   })
 
   it("is switched by an admin, seen by everyone and persisted", async () => {
     const on = await put({ christmas: true }, "admin")
     expect(on.status).toBe(200)
-    expect(await on.json()).toEqual({ theme: "christmas", christmas: true })
-    expect(await read()).toEqual({ theme: "christmas", christmas: true })
-    expect(await read("socio")).toEqual({ theme: "christmas", christmas: true })
+    const christmas = { theme: "christmas", choice: "christmas", christmas: true }
+    expect(await on.json()).toEqual(christmas)
+    expect(await read()).toEqual(christmas)
+    expect(await read("socio")).toEqual(christmas)
 
     // Survives a restart: a new store and app over the same database read it back.
     app = createApp({ store: new Store(storeDb), session })
-    expect(await read()).toEqual({ theme: "christmas", christmas: true })
+    expect(await read()).toEqual(christmas)
 
     expect(await (await put({ christmas: false }, "admin")).json()).toEqual({
       theme: "default",
+      choice: "default",
       christmas: false,
     })
-    expect(await read()).toEqual({ theme: "default", christmas: false })
   })
 
-  it("takes a theme by name, only among the ready ones", async () => {
-    const set = await put({ theme: "christmas" }, "admin")
+  it("takes a theme by name, only among the ready ones, or goes back to automatic", async () => {
+    const set = await put({ theme: "carnival" }, "admin")
     expect(set.status).toBe(200)
-    expect(await set.json()).toEqual({ theme: "christmas", christmas: true })
+    // Picked by hand: it stays whatever the day.
+    expect(await set.json()).toEqual({ theme: "carnival", choice: "carnival", christmas: false })
     // Listed in Settings as coming soon, but the audience page cannot draw it yet.
     expect((await put({ theme: "halloween" }, "admin")).status).toBe(400)
     expect((await put({ theme: "nope" }, "admin")).status).toBe(400)
-    expect(await read()).toEqual({ theme: "christmas", christmas: true })
-    expect(await (await put({ theme: "default" }, "admin")).json()).toEqual({
-      theme: "default",
+    expect(await read()).toMatchObject({ theme: "carnival" })
+    vi.setSystemTime(new Date("2027-01-04T12:00:00Z"))
+    expect(await (await put({ theme: "auto" }, "admin")).json()).toEqual({
+      theme: "epiphany",
+      choice: "auto",
       christmas: false,
     })
   })

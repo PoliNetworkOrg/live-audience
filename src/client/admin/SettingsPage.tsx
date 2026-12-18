@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { type Day, upcomingThemes } from "../../shared/theme-calendar.ts"
 import { THEMES, type ThemeId } from "../../shared/themes.ts"
 import { api } from "../api.ts"
 import { LANGS, type Text, useLang, useT } from "../i18n.tsx"
@@ -17,35 +18,45 @@ export function SettingsPage() {
   )
 }
 
-/** One look for the audience page and its sign-in screen, for everyone, saved on click. */
+type ThemeChoice = ThemeId | "auto"
+type ThemeAnswer = { theme: ThemeId; choice: ThemeChoice }
+
+/** The choices, automatic first: the time of year's theme, or one theme for good. */
+const CHOICES: { id: ThemeChoice; label: Text; ready: boolean }[] = [
+  { id: "auto", label: { it: "Automatico", en: "Automatic" }, ready: true },
+  ...THEMES.map((option) => ({ id: option.id, label: option.label, ready: option.ready })),
+]
+
+/**
+ * One look for the audience page and its sign-in screen, for everyone, saved on click: the one of
+ * the time of year (automatic), or one picked by hand.
+ */
 function ThemeSettings() {
   const t = useT()
-  const { lang } = useLang()
-  const [theme, setTheme] = useState<ThemeId | null>(null)
-  const [saving, setSaving] = useState<ThemeId | null>(null)
+  const [answer, setAnswer] = useState<ThemeAnswer | null>(null)
+  const [saving, setSaving] = useState<ThemeChoice | null>(null)
   const [error, setError] = useState<Text | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const choice = answer?.choice ?? null
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries the request
   useEffect(() => {
     let cancelled = false
     setError(null)
-    api<{ theme: ThemeId }>("/api/theme")
-      .then((data) => !cancelled && setTheme(data.theme))
+    api<ThemeAnswer>("/api/theme")
+      .then((data) => !cancelled && setAnswer(data))
       .catch(() => !cancelled && setError({ it: "Tema non caricato", en: "Could not load the theme" }))
     return () => {
       cancelled = true
     }
   }, [attempt])
 
-  const choose = async (next: ThemeId) => {
-    if (saving || next === theme) return
+  const choose = async (next: ThemeChoice) => {
+    if (saving || next === choice) return
     setSaving(next)
     setError(null)
     try {
-      setTheme(
-        (await api<{ theme: ThemeId }>("/api/admin/theme", { method: "PUT", body: { theme: next } })).theme,
-      )
+      setAnswer(await api<ThemeAnswer>("/api/admin/theme", { method: "PUT", body: { theme: next } }))
     } catch (e) {
       // The server answers in English: say it in the admin's language, its words in brackets.
       const detail = e instanceof Error && e.message ? ` (${e.message})` : ""
@@ -55,6 +66,8 @@ function ThemeSettings() {
     }
   }
 
+  const label = (id: ThemeId) => THEMES.find((option) => option.id === id)?.label ?? { it: id, en: id }
+
   return (
     <Card className="space-y-5">
       <div className="space-y-1.5">
@@ -63,15 +76,15 @@ function ThemeSettings() {
         </h2>
         <p className="max-w-2xl text-sm text-slate-600">
           {t({
-            it: "Cambia l'aspetto della pagina del pubblico e della schermata di accesso, per tutti. Si salva subito; i telefoni già aperti si aggiornano entro un minuto.",
-            en: "Changes the look of the audience page and its sign-in screen, for everyone. Saved at once; phones already open follow within a minute.",
+            it: "Cambia l'aspetto della pagina del pubblico e della schermata di accesso, per tutti. In automatico segue il periodo dell'anno (il calendario è qui sotto); scegliendo un tema resta quello finché non torni su Automatico. Si salva subito; i telefoni già aperti si aggiornano entro un minuto.",
+            en: "Changes the look of the audience page and its sign-in screen, for everyone. Automatic follows the time of year (see the calendar below); a theme picked here stays until you go back to Automatic. Saved at once; phones already open follow within a minute.",
           })}
         </p>
       </div>
       {error && (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-rose-600">
           {t(error)}
-          {theme === null && (
+          {answer === null && (
             <Button variant="ghost" onClick={() => setAttempt((n) => n + 1)}>
               {t({ it: "Riprova", en: "Retry" })}
             </Button>
@@ -82,15 +95,15 @@ function ThemeSettings() {
           here would switch the theme of every phone at each key press. */}
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <legend className="sr-only">{t({ it: "Tema del pubblico", en: "Audience theme" })}</legend>
-        {THEMES.map((option) => {
-          const selected = option.id === theme
+        {CHOICES.map((option) => {
+          const selected = option.id === choice
           return (
             <button
               key={option.id}
               type="button"
               aria-pressed={selected}
               // Not disabled while saving: that would drop the keyboard focus. `choose` waits instead.
-              disabled={!option.ready || theme === null}
+              disabled={!option.ready || answer === null}
               aria-busy={saving === option.id}
               onClick={() => void choose(option.id)}
               className={cx(
@@ -103,7 +116,13 @@ function ThemeSettings() {
                 saving && !selected && "cursor-wait",
               )}
             >
-              <span className="font-medium">{option.label[lang]}</span>
+              <span className="font-medium">{t(option.label)}</span>
+              {option.id === "auto" && answer && (
+                <span className="text-xs text-slate-500">
+                  {t({ it: "Ora: ", en: "Now: " })}
+                  {t(label(answer.choice === "auto" ? answer.theme : seasonalNow()))}
+                </span>
+              )}
               {selected ? (
                 <Tag tone="blue">
                   <Icon name="check" /> {t({ it: "Attivo", en: "Active" })}
@@ -117,7 +136,54 @@ function ThemeSettings() {
           )
         })}
       </fieldset>
+      <ThemeCalendar label={label} />
     </Card>
+  )
+}
+
+/** The theme the automatic choice would show today, as this browser's clock says. */
+function seasonalNow(): ThemeId {
+  return upcomingThemes(new Date(), 1)[0]?.theme ?? "default"
+}
+
+/** The automatic choice's next twelve months: which theme, from when to when. */
+function ThemeCalendar({ label }: { label: (id: ThemeId) => Text }) {
+  const t = useT()
+  const { lang } = useLang()
+  const [periods] = useState(() => upcomingThemes(new Date()))
+  const thisYear = periods[0]?.from.slice(0, 4)
+  // The year only where it is not this one: "27 dicembre – 1 gennaio 2027".
+  const format = (of: Day, end: boolean) =>
+    new Date(`${of}T12:00:00Z`).toLocaleDateString(lang === "it" ? "it-IT" : "en-GB", {
+      day: "numeric",
+      month: "long",
+      year: end && of.slice(0, 4) !== thisYear ? "numeric" : undefined,
+      timeZone: "UTC",
+    })
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-medium text-slate-700">
+        {t({ it: "Calendario automatico, prossimi 12 mesi", en: "Automatic calendar, next 12 months" })}
+      </h3>
+      <ul className="grid gap-x-6 gap-y-1 text-sm text-slate-600 sm:grid-cols-2">
+        {periods.map((period) => (
+          <li key={period.from} className="flex justify-between gap-3 border-b border-slate-100 py-1">
+            <span className="font-medium text-slate-800">{t(label(period.theme))}</span>
+            <span className="tabular-nums">
+              {period.from === period.to
+                ? format(period.from, true)
+                : `${format(period.from, false)} – ${format(period.to, true)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-slate-500">
+        {t({
+          it: "Il Carnevale segue il rito ambrosiano (fino al sabato grasso) e cambia ogni anno con la Pasqua. I temi ancora in arrivo, come Estate e Halloween, entreranno da soli quando saranno pronti; gli altri giorni restano senza tema.",
+          en: "Carnival follows Milan's Ambrosian rite (until sabato grasso) and moves each year with Easter. Themes still to come, such as Summer and Halloween, will join by themselves once ready; other days have no theme.",
+        })}
+      </p>
+    </div>
   )
 }
 

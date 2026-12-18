@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest"
+import { easter, seasonalTheme, themeOfDay, upcomingThemes } from "../src/shared/theme-calendar.ts"
+
+describe("the automatic theme calendar", () => {
+  it("knows when Easter is", () => {
+    expect(easter(2025)).toBe("2025-04-20")
+    expect(easter(2026)).toBe("2026-04-05")
+    expect(easter(2027)).toBe("2027-03-28")
+    expect(easter(2038)).toBe("2038-04-25")
+  })
+
+  it("dresses each feast and season in its theme, until a couple of days after the feast", () => {
+    expect(themeOfDay("2026-11-30")).toBe("default")
+    expect(themeOfDay("2026-12-01")).toBe("christmas")
+    expect(themeOfDay("2026-12-27")).toBe("christmas")
+    expect(themeOfDay("2026-12-28")).toBe("new-year")
+    expect(themeOfDay("2027-01-03")).toBe("new-year")
+    expect(themeOfDay("2027-01-04")).toBe("epiphany")
+    expect(themeOfDay("2027-01-08")).toBe("epiphany")
+    expect(themeOfDay("2027-01-09")).toBe("winter")
+    expect(themeOfDay("2027-03-20")).toBe("winter")
+    expect(themeOfDay("2027-03-21")).toBe("default")
+  })
+
+  it("keeps Milan's Ambrosian carnival, from giovedì grasso to sabato grasso, moving with Easter", () => {
+    // 2026: Easter on 5 April, giovedì grasso 12 February, sabato grasso 21 February (then two days).
+    expect(themeOfDay("2026-02-12")).toBe("carnival")
+    expect(themeOfDay("2026-02-23")).toBe("carnival")
+    expect(themeOfDay("2026-02-24")).toBe("winter")
+    // San Valentino falls in its last days: carnival keeps the stretch, San Valentino its own day.
+    expect(themeOfDay("2026-02-04")).toBe("winter")
+    expect(themeOfDay("2026-02-05")).toBe("carnival")
+    expect(themeOfDay("2026-02-07")).toBe("carnival")
+    expect(themeOfDay("2026-02-13")).toBe("carnival")
+    expect(themeOfDay("2026-02-14")).toBe("valentine")
+    expect(themeOfDay("2026-02-15")).toBe("carnival")
+    // 2027: Easter on 28 March, so carnival ends on 13 February; San Valentino follows, with its own
+    // two days after (carnival's give way to them).
+    expect(themeOfDay("2027-02-13")).toBe("carnival")
+    expect(themeOfDay("2027-02-14")).toBe("valentine")
+    expect(themeOfDay("2027-02-16")).toBe("valentine")
+    expect(themeOfDay("2027-02-17")).toBe("winter")
+  })
+
+  it("leaves the days of themes not drawn yet to no theme", () => {
+    expect(themeOfDay("2026-07-15")).toBe("default") // summer
+    expect(themeOfDay("2026-10-31")).toBe("default") // Halloween
+    expect(themeOfDay("2026-11-02")).toBe("default")
+  })
+
+  it("changes the look once between carnival and San Valentino, never back and forth", () => {
+    for (let year = 2026; year <= 2060; year++) {
+      const runs = upcomingThemes(new Date(`${year}-01-20T12:00:00Z`), 60).map((period) => period.theme)
+      const carnival = runs.filter((theme) => theme === "carnival").length
+      const valentine = runs.filter((theme) => theme === "valentine").length
+      // Either one stretch of each, or carnival around San Valentino's own day.
+      const around = runs.join(" ").includes("carnival valentine carnival")
+      expect(carnival + valentine <= 2 || (around && carnival === 2 && valentine === 1), String(year)).toBe(
+        true,
+      )
+    }
+  })
+
+  it("counts days in Milan, not on the machine's clock", () => {
+    expect(seasonalTheme(new Date("2026-11-30T22:59:00Z"))).toBe("default")
+    expect(seasonalTheme(new Date("2026-11-30T23:00:00Z"))).toBe("christmas")
+  })
+
+  it("lists what is coming, one line per run of days", () => {
+    expect(upcomingThemes(new Date("2026-12-18T10:00:00Z"), 62)).toEqual([
+      { theme: "christmas", from: "2026-12-18", to: "2026-12-27" },
+      { theme: "new-year", from: "2026-12-28", to: "2027-01-03" },
+      { theme: "epiphany", from: "2027-01-04", to: "2027-01-08" },
+      { theme: "winter", from: "2027-01-09", to: "2027-01-27" },
+      { theme: "carnival", from: "2027-01-28", to: "2027-02-13" },
+      { theme: "valentine", from: "2027-02-14", to: "2027-02-16" },
+      { theme: "winter", from: "2027-02-17", to: "2027-02-17" },
+    ])
+  })
+})
