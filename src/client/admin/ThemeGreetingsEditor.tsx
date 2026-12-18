@@ -3,15 +3,25 @@ import { type Day, GREETING_MAX, type Greeting, upcomingGreetings } from "../../
 import { type Lang, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, fieldClass, Tag } from "../ui.tsx"
+import { DaysFields, Labeled, RowButtons } from "./calendar-fields.tsx"
+import { formatDay } from "./calendar-format.ts"
 import { useSavedList } from "./saved-list.ts"
-import { DaysFields, formatDay, Labeled, RowButtons } from "./ThemeCalendarEditor.tsx"
 
 /**
  * The wishes of the feast days, edited here like the calendar: a text ("Buon Natale!") and the
  * days it shows as the title of the phones' waiting screen, whatever the theme. The higher one wins
  * where two overlap.
  */
-export function ThemeGreetingsEditor({ today }: { today: Day }) {
+export function ThemeGreetingsEditor({
+  today,
+  todayGreeting,
+  onSaved,
+}: {
+  today: Day
+  /** The wish the phones show today, as the server says (null: none). */
+  todayGreeting: string | null
+  onSaved: () => void
+}) {
   const t = useT()
   const { lang } = useLang()
   const { saved, rows, draft, changed, busy, error, save, reset, discard, update, move, remove, add } =
@@ -23,7 +33,7 @@ export function ThemeGreetingsEditor({ today }: { today: Day }) {
         save: { it: "Auguri non salvati", en: "Wishes not saved" },
         reset: { it: "Auguri non ripristinati", en: "Wishes not reset" },
       },
-      () => {},
+      onSaved,
     )
   // A wish with no text can't be saved: the button waits until every row has one.
   const blank = draft.some((greeting) => greeting.text.trim() === "")
@@ -39,6 +49,12 @@ export function ThemeGreetingsEditor({ today }: { today: Day }) {
           )}
           {changed && <Tag tone="warn">{t({ it: "Modifiche non salvate", en: "Unsaved changes" })}</Tag>}
         </h3>
+        {todayGreeting && (
+          <p className="text-sm text-slate-700">
+            {t({ it: "Oggi sui telefoni: ", en: "On phones today: " })}
+            <span className="font-medium">«{todayGreeting}»</span>
+          </p>
+        )}
         <p className="max-w-2xl text-sm text-slate-600">
           {t({
             it: "Nei giorni scelti il titolo della schermata d'attesa sui telefoni diventa l'augurio, con qualunque tema. Le date funzionano come nel calendario qui sopra; dove due auguri si sovrappongono vince quello più in alto. Per non averne, eliminali tutti.",
@@ -139,7 +155,8 @@ function GreetingRow({
 }) {
   const t = useT()
   const id = useId()
-  const where = `${t({ it: "Augurio", en: "Wish" })} ${position} (${greeting.text})`
+  const text = greeting.text.trim() || t({ it: "senza testo", en: "no text" })
+  const where = `${t({ it: "Augurio", en: "Wish" })} ${position} (${text})`
   return (
     <li className="flex flex-wrap items-end gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-white/70 px-3 py-2.5">
       <span
@@ -163,7 +180,7 @@ function GreetingRow({
       <DaysFields
         days={greeting}
         year={year}
-        onChange={(days) => onChange({ ...days, text: greeting.text })}
+        onChange={(days) => onChange({ text: greeting.text, ...days })}
       />
       <RowButtons where={where} first={first} last={last} onMove={onMove} onRemove={onRemove} />
     </li>

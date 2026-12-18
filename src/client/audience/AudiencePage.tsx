@@ -396,8 +396,10 @@ function SignIn() {
   )
 }
 
-/** Nothing to answer: between games (when the leaderboard shows) or before the first. */
-/** On a feast day the title is the day's wish, in the theme's ink. */
+/**
+ * Nothing to answer: between games (when the leaderboard shows) or before the first. On a feast
+ * day the title is the day's wish, in the theme's ink.
+ */
 export function Waiting({ between, footer }: { between: boolean; footer?: ReactNode }) {
   const greeting = useContext(Greeting)
   const look = useLook()

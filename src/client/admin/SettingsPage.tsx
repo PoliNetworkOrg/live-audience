@@ -23,7 +23,13 @@ export function SettingsPage() {
 type ThemeChoice = ThemeId | "auto"
 /** How often an open Settings page asks the server again (the audience page does the same). */
 const THEME_RECHECK_MS = 60_000
-type ThemeAnswer = { theme: ThemeId; choice: ThemeChoice; seasonal: ThemeId; today: Day }
+type ThemeAnswer = {
+  theme: ThemeId
+  choice: ThemeChoice
+  seasonal: ThemeId
+  today: Day
+  greeting?: string | null
+}
 
 /** The choices, automatic first: the time of year's theme, or one theme for good. */
 const CHOICES: { id: ThemeChoice; label: Text; ready: boolean }[] = [
@@ -138,7 +144,10 @@ function ThemeSettings() {
               <span className="font-medium">{t(option.label)}</span>
               {option.id === "default" && (
                 <span className="text-xs text-slate-500">
-                  {t({ it: "Mai un tema, nemmeno a Natale", en: "Never a theme, not even at Christmas" })}
+                  {t({
+                    it: "Mai un tema, nemmeno a Natale (gli auguri del giorno restano)",
+                    en: "Never a theme, not even at Christmas (feast-day wishes stay)",
+                  })}
                 </span>
               )}
               {/* An older server (a rollback) answers without the calendar fields: just leave them out. */}
@@ -162,7 +171,13 @@ function ThemeSettings() {
         })}
       </fieldset>
       {answer?.today && <ThemeCalendarEditor today={answer.today} onSaved={() => setAttempt((n) => n + 1)} />}
-      {answer?.today && <ThemeGreetingsEditor today={answer.today} />}
+      {answer?.today && (
+        <ThemeGreetingsEditor
+          today={answer.today}
+          todayGreeting={answer.greeting ?? null}
+          onSaved={() => setAttempt((n) => n + 1)}
+        />
+      )}
     </Card>
   )
 }
