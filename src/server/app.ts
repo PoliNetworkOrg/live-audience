@@ -14,6 +14,8 @@ import {
   isMonthDay,
   sameList,
   seasonalTheme,
+  WEEKDAY_NTHS,
+  WEEKDAY_REACH,
 } from "../shared/theme-calendar.ts"
 import { READY_THEMES, type ThemeId } from "../shared/themes.ts"
 import type { AuthVariables, SessionUser } from "./auth.ts"
@@ -92,40 +94,49 @@ const themeBody = z.union([
 const calendarTheme = z.enum(CALENDAR_THEMES as [ThemeId, ...ThemeId[]])
 const monthDay = z.string().refine(isMonthDay, "Expected a date as MM-DD")
 const easterDays = z.number().int().min(-EASTER_REACH).max(EASTER_REACH)
+const weekdayDays = z.number().int().min(-WEEKDAY_REACH).max(WEEKDAY_REACH)
+/** The days of a period or a wish (see `CalendarDays`), each with `extra` fields of its own. */
+function calendarDays<T extends z.ZodRawShape>(extra: T) {
+  return z.discriminatedUnion("kind", [
+    z.object({ ...extra, kind: z.literal("fixed"), from: monthDay, to: monthDay }),
+    z.object({ ...extra, kind: z.literal("easter"), from: easterDays, to: easterDays }),
+    z.object({
+      ...extra,
+      kind: z.literal("weekday"),
+      month: z.number().int().min(1).max(12),
+      nth: z.union(
+        WEEKDAY_NTHS.map((n) => z.literal(n)) as [z.ZodLiteral<number>, ...z.ZodLiteral<number>[]],
+      ),
+      weekday: z.number().int().min(0).max(6),
+      from: weekdayDays,
+      to: weekdayDays,
+    }),
+  ])
+}
+/** A list of periods or wishes, at most 100; spans counted from a day must end after they start. */
+function calendarList<T extends z.ZodRawShape>(extra: T) {
+  return z
+    .array(calendarDays(extra))
+    .max(100)
+    .refine(
+      (items) =>
+        (items as { kind: string; from: unknown; to: unknown }[]).every(
+          (item) => item.kind === "fixed" || (item.from as number) <= (item.to as number),
+        ),
+      "A period counted from Easter or a weekday must end after it starts",
+    )
+}
 const calendarReset = z.object({ previous: z.array(z.unknown()).optional() })
 const calendarBody = z.object({
   /** The calendar the editor started from, if it says: the save is refused if it changed since. */
   previous: z.array(z.unknown()).optional(),
-  periods: z
-    .array(
-      z.discriminatedUnion("kind", [
-        z.object({ theme: calendarTheme, kind: z.literal("fixed"), from: monthDay, to: monthDay }),
-        z.object({ theme: calendarTheme, kind: z.literal("easter"), from: easterDays, to: easterDays }),
-      ]),
-    )
-    .max(100)
-    .refine(
-      (periods) => periods.every((period) => period.kind !== "easter" || period.from <= period.to),
-      "An Easter period must end after it starts",
-    ),
+  periods: calendarList({ theme: calendarTheme }),
 })
 const greetingText = z.string().trim().min(1).max(GREETING_MAX)
 const greetingsBody = z.object({
   /** The wishes the editor started from, if it says: the save is refused if they changed since. */
   previous: z.array(z.unknown()).optional(),
-  greetings: z
-    .array(
-      z.discriminatedUnion("kind", [
-        z.object({ text: greetingText, kind: z.literal("fixed"), from: monthDay, to: monthDay }),
-        z.object({ text: greetingText, kind: z.literal("easter"), from: easterDays, to: easterDays }),
-      ]),
-    )
-    .max(100)
-    .refine(
-      (greetings) =>
-        greetings.every((greeting) => greeting.kind !== "easter" || greeting.from <= greeting.to),
-      "An Easter period must end after it starts",
-    ),
+  greetings: calendarList({ text: greetingText }),
 })
 const respondBody = z.object({ activityId: z.string(), response: z.unknown() })
 const santaAdminEdit = z.object({
