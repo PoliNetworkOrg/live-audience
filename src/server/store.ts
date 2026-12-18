@@ -37,7 +37,7 @@ import {
   withdrawFromCycle,
 } from "../activities/secret-santa/definition.ts"
 import type { StoredResponse } from "../activities/types.ts"
-import { type WheelDraw, wheel } from "../activities/wheel/definition.ts"
+import { RESPIN_AFTER_MS, type WheelDraw, wheel } from "../activities/wheel/definition.ts"
 import {
   type CalendarPeriod,
   DEFAULT_CALENDAR,
@@ -1155,6 +1155,7 @@ export class Store {
     if (!last) throw new StoreError(409, "Spin the wheel first")
     if (last.drawnAt !== after) return this.getResults(activity.id)
     this.assertLive(activity)
+    if (Date.now() - last.drawnAt < RESPIN_AFTER_MS) throw new StoreError(409, "The wheel is still spinning")
     const winners = new Set([...(last.earlierUserIds ?? []), last.winnerUserId])
     const entries = this.listResponses(activity.id)
     const left = entries.flatMap((entry, index) => (winners.has(entry.userId) ? [] : [index]))
@@ -1167,7 +1168,7 @@ export class Store {
       winnerUserId: winner.userId,
       // Never the same millisecond as the spin before: phones tell spins apart by it.
       drawnAt: Math.max(Date.now(), last.drawnAt + 1),
-      earlier: [...(last.earlier ?? []), last.winner],
+      earlier: [...(last.earlier ?? []), { name: last.winner.name, index: last.index }],
       earlierUserIds: [...(last.earlierUserIds ?? []), ...(last.winnerUserId ? [last.winnerUserId] : [])],
     }
     this.setSetting(`wheel-draw:${activity.id}`, draw)

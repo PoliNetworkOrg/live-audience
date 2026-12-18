@@ -211,30 +211,39 @@ function WheelScene() {
   const [run, setRun] = useState(0)
   const [joined, setJoined] = useState(false)
   const [youWin, setYouWin] = useState(false)
-  const [draw, setDraw] = useState<{ winner: string; drawnAt: number } | null>(null)
-  const onWheel = joined || draw?.winner === ME.name
+  /** The spins so far, the latest last: spinning again picks someone who hasn't won yet. */
+  const [draws, setDraws] = useState<{ winner: string; drawnAt: number }[]>([])
+  const draw = draws.at(-1) ?? null
+  const earlier = draws.slice(0, -1).map(({ winner }) => winner)
+  const onWheel = joined || draws.some(({ winner }) => winner === ME.name)
   const names = onWheel ? [...NAMES.slice(0, 9), ME.name] : NAMES.slice(0, 9)
   const restart = () => {
     setJoined(false)
-    setDraw(null)
+    setDraws([])
     setRun((n) => n + 1)
   }
   const spin = () => {
-    const winner = youWin ? ME.name : (NAMES[Math.floor(Math.random() * 9)] as string)
-    // Spinning again: a fresh wheel, or it would only nudge from where the last spin stopped.
-    if (draw) setRun((n) => n + 1)
-    setDraw({ winner, drawnAt: Date.now() })
+    const won = new Set(draws.map(({ winner }) => winner))
+    const left = NAMES.slice(0, 9).filter((name) => !won.has(name))
+    const winner =
+      youWin && !won.has(ME.name) ? ME.name : (left[Math.floor(Math.random() * left.length)] ?? ME.name)
+    setDraws((current) => [...current, { winner, drawnAt: Date.now() }])
   }
   return (
     <Phone
       title={{ it: "Ruota della fortuna", en: "Wheel of fortune" }}
       what={{
-        it: "La ruota gira piano con i nomi di chi entra (tocca «Entra nella ruota»: il tuo nome ci vola sopra), poi parte quando la fai girare dall'admin; si ferma sul vincitore, con coriandoli se sei tu.",
-        en: "The wheel turns slowly with the names of who joins (tap «Entra nella ruota»: your name flies onto it), then spins when the admin draws; it stops on the winner, with confetti if it is you.",
+        it: "La ruota gira piano con i nomi di chi entra (tocca «Entra nella ruota»: il tuo nome ci vola sopra), poi parte quando la fai girare dall'admin; si ferma sul vincitore, con coriandoli se sei tu. Girala di nuovo per un altro premio: riparte da dove si era fermata.",
+        en: "The wheel turns slowly with the names of who joins (tap «Entra nella ruota»: your name flies onto it), then spins when the admin draws; it stops on the winner, with confetti if it is you. Spin it again for another prize: it carries on from where it stopped.",
       }}
       controls={
         <>
-          <Replay onClick={spin} label={{ it: "Gira la ruota", en: "Spin the wheel" }} />
+          <Replay
+            onClick={spin}
+            label={
+              draw ? { it: "Gira di nuovo", en: "Spin again" } : { it: "Gira la ruota", en: "Spin the wheel" }
+            }
+          />
           <WinToggle value={youWin} onChange={setYouWin} />
           <Restart onClick={restart} />
         </>
@@ -246,15 +255,27 @@ function WheelScene() {
         config={{ prompt: "Chi vince la felpa di PoliNetwork?" }}
         outcome={
           draw && {
-            draw: { winner: { name: draw.winner }, index: names.indexOf(draw.winner), drawnAt: draw.drawnAt },
+            draw: {
+              winner: { name: draw.winner },
+              index: names.indexOf(draw.winner),
+              drawnAt: draw.drawnAt,
+              earlier: earlier.map((name) => ({ name, index: names.indexOf(name) })),
+            },
             youWon: draw.winner === ME.name,
+            youWonBefore: earlier.includes(ME.name),
             points: null,
           }
         }
         response={onWheel ? {} : null}
         open={!draw}
         submit={async () => setJoined(true)}
-        live={{ total: names.length + 31, names, winner: draw?.winner ?? null }}
+        live={{
+          total: names.length + 31,
+          names,
+          winner: draw?.winner ?? null,
+          winnerAt: draw ? names.indexOf(draw.winner) : null,
+          earlier,
+        }}
       />
     </Phone>
   )

@@ -145,9 +145,9 @@ export function ApiPage() {
             <tr>
               <td>POST /api/v1/activities/:slug/respin</td>
               <td>
-                A wheel only, with <code>{'{ "after": drawnAt }'}</code> of the current spin: spins it again
-                for one more prize, among those who haven't won yet (<code>draw.earlier</code> lists them); a
-                stale <code>after</code> changes nothing
+                A wheel only, with <code>{'{ "after": drawnAt }'}</code> of the current spin, once it has
+                stopped: spins it again for one more prize, among those who haven't won yet; the earlier
+                winners are in <code>draw.earlier</code>. A stale <code>after</code> changes nothing
               </td>
             </tr>
             <tr>

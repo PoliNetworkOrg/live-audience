@@ -264,7 +264,13 @@ describe("wheel entries", () => {
       await call("/api/audience/respond", { as, body: { activityId: id, response: {} } })
     // Phones see the names joining, before any draw.
     const before = await (await call("/api/audience/stage", { as: "socio" })).json()
-    expect(before.stages[0].results).toEqual({ total: 2, names: ["Sara", "Ada"], winner: null, earlier: [] })
+    expect(before.stages[0].results).toEqual({
+      total: 2,
+      names: ["Sara", "Ada"],
+      winner: null,
+      winnerAt: null,
+      earlier: [],
+    })
 
     const drawn = await (await draw()).json()
     const { winner, index } = drawn.results.draw
@@ -290,48 +296,85 @@ describe("wheel entries", () => {
   })
 
   it("spins again without a reset, for one more prize, never on someone who already won", async () => {
-    const { id } = await (
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      const later = () => vi.setSystemTime(Date.now() + 10_000)
+      const { id } = await (
+        await call("/api/admin/activities", {
+          as: "admin",
+          body: { type: "wheel", title: "Prizes", slug: "prize-wheel", presentationId: groupId() },
+        })
+      ).json()
+      const key = store.getApiKey()
+      const respin = (after: unknown) =>
+        call("/api/v1/activities/prize-wheel/respin", { key, body: { after } })
+      await call("/api/v1/stage", { key, body: { activity: "prize-wheel" } })
+      for (const as of ["socio", "admin"])
+        await call("/api/audience/respond", { as, body: { activityId: id, response: {} } })
+      for (const n of [3, 4]) store.respond(id, { id: `extra-${n}`, name: `Extra ${n}` }, {})
+      expect((await respin(0)).status).toBe(409) // not spun yet
+      const first = (
+        await (await call("/api/v1/activities/prize-wheel/draw", { key, method: "POST" })).json()
+      ).results.draw
+      expect((await respin("soon")).status).toBe(400)
+      expect((await respin(first.drawnAt)).status).toBe(409) // still spinning
+      later()
+
+      const second = (await (await respin(first.drawnAt)).json()).results.draw
+      expect(second.winner.name).not.toBe(first.winner.name)
+      expect(second.drawnAt).toBeGreaterThan(first.drawnAt)
+      expect(second.earlier).toEqual([{ name: first.winner.name, index: first.index }])
+      // A retried request names a spin already replaced: nothing spins again.
+      later()
+      expect((await (await respin(first.drawnAt)).json()).results.draw).toEqual(second)
+
+      const third = (await (await respin(second.drawnAt)).json()).results.draw
+      const winners = [first.index, second.index, third.index]
+      expect(new Set(winners).size).toBe(3)
+      expect(third.earlier.map(({ index }: { index: number }) => index)).toEqual([first.index, second.index])
+      later()
+      const fourth = (await (await respin(third.drawnAt)).json()).results.draw
+      expect(new Set([...winners, fourth.index]).size).toBe(4)
+      later()
+      expect((await respin(fourth.drawnAt)).status).toBe(409) // everyone has won
+
+      const phones = await Promise.all(
+        ["socio", "admin"].map(async (as) => (await call("/api/audience/stage", { as })).json()),
+      )
+      for (const phone of phones) {
+        const results = phone.stages[0].results
+        expect(results).toMatchObject({
+          winner: fourth.winner.name,
+          earlier: third.earlier.map(({ name }: { name: string }) => name).concat(third.winner.name),
+        })
+        expect(results.names[results.winnerAt]).toBe(fourth.winner.name)
+        expect(JSON.stringify(phone)).not.toContain("earlierUserIds")
+        expect(JSON.stringify(phone)).not.toContain("extra-")
+      }
+      const outcomes = phones.map((phone) => phone.stages[0].outcome)
+      // socio and admin are entries 0 and 1, so both have won by now, one of them just now or before.
+      for (const outcome of outcomes) expect(outcome.youWon || outcome.youWonBefore).toBe(true)
+
+      await call("/api/v1/activities/prize-wheel/reset", { key, method: "POST" })
+      expect(store.getResults(id).results).toMatchObject({ draw: null })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("spins again only a wheel that is on a stage", async () => {
+    const key = store.getApiKey()
+    for (const [type, slug] of [
+      ["poll", "not-a-wheel"],
+      ["wheel", "offstage-wheel"],
+    ] as const)
       await call("/api/admin/activities", {
         as: "admin",
-        body: { type: "wheel", title: "Prizes", slug: "prize-wheel", presentationId: groupId() },
+        body: { type, title: slug, slug, presentationId: groupId() },
       })
-    ).json()
-    const key = store.getApiKey()
-    const respin = (after: unknown) => call("/api/v1/activities/prize-wheel/respin", { key, body: { after } })
-    await call("/api/v1/stage", { key, body: { activity: "prize-wheel" } })
-    for (const as of ["socio", "admin"])
-      await call("/api/audience/respond", { as, body: { activityId: id, response: {} } })
-    expect((await respin(0)).status).toBe(409) // not spun yet
-    const first = (await (await call("/api/v1/activities/prize-wheel/draw", { key, method: "POST" })).json())
-      .results.draw
-    expect((await respin("soon")).status).toBe(400)
-
-    const second = (await (await respin(first.drawnAt)).json()).results.draw
-    expect(second.winner.name).not.toBe(first.winner.name)
-    expect(second.drawnAt).toBeGreaterThan(first.drawnAt)
-    expect(second.earlier).toEqual([first.winner])
-    // A retried request names a spin already replaced: nothing spins again.
-    expect((await (await respin(first.drawnAt)).json()).results.draw).toEqual(second)
-    // Both have won now.
-    expect((await respin(second.drawnAt)).status).toBe(409)
-
-    const phones = await Promise.all(
-      ["socio", "admin"].map(async (as) => (await call("/api/audience/stage", { as })).json()),
-    )
-    for (const phone of phones) {
-      expect(phone.stages[0].results).toMatchObject({
-        winner: second.winner.name,
-        earlier: [first.winner.name],
-      })
-      expect(JSON.stringify(phone)).not.toContain("earlierUserIds")
-    }
-    const outcomes = phones.map((phone) => phone.stages[0].outcome)
-    expect(outcomes.filter((outcome) => outcome.youWon)).toHaveLength(1)
-    expect(outcomes.filter((outcome) => outcome.youWonBefore)).toHaveLength(1)
-    expect(outcomes[first.index].youWonBefore).toBe(true)
-
-    await call("/api/v1/activities/prize-wheel/reset", { key, method: "POST" })
-    expect(store.getResults(id).results).toMatchObject({ draw: null })
+    const respin = (slug: string) => call(`/api/v1/activities/${slug}/respin`, { key, body: { after: 1 } })
+    expect((await respin("not-a-wheel")).status).toBe(400)
+    expect((await respin("offstage-wheel")).status).toBe(409)
   })
 
   it("lets the reveal animation change after answers, unlike the game itself", async () => {

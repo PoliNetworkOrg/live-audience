@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useLocation } from "wouter"
 import { activityUIs } from "../../activities/ui-registry.ts"
-import type { WheelResults } from "../../activities/wheel/definition.ts"
+import { RESPIN_AFTER_MS, type WheelResults, wheel } from "../../activities/wheel/definition.ts"
 import { ApiError, api, useApi, useEventStream } from "../api.ts"
 import { tr, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
@@ -625,11 +625,16 @@ function ResultsPanel({ activity }: { activity: Activity }) {
   const drawn = (results?.results as { draw?: { drawnAt: number } | null } | undefined)?.draw
   const decided = Boolean(drawn)
   // A wheel spins again for one more prize, without a reset, while someone hasn't won yet.
-  const wheelResults = activity.type === "wheel" ? (results?.results as WheelResults | undefined) : undefined
+  const wheelResults =
+    activity.type === wheel.type ? (results?.results as WheelResults | undefined) : undefined
   const winners = wheelResults?.draw ? (wheelResults.draw.earlier?.length ?? 0) + 1 : 0
   const canRespin = Boolean(wheelResults?.draw) && winners < (wheelResults?.totalParticipants ?? 0)
+  // Not while the last spin is still turning on phones and slides.
+  const stopped = useAfter(drawn ? drawn.drawnAt + RESPIN_AFTER_MS : null)
+  const [respinning, setRespinning] = useState(false)
   const respin = async () => {
-    if (!drawn) return
+    if (!drawn || respinning) return
+    setRespinning(true)
     try {
       await api(`/api/admin/activities/${activity.id}/respin`, {
         method: "POST",
@@ -638,6 +643,8 @@ function ResultsPanel({ activity }: { activity: Activity }) {
       setDrawError(null)
     } catch (e) {
       setDrawError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setRespinning(false)
     }
   }
 
@@ -656,8 +663,11 @@ function ResultsPanel({ activity }: { activity: Activity }) {
       )}
       {canRespin && (
         <div className="space-y-1.5">
-          <Button className="w-full" onClick={() => void respin()}>
-            <Icon name="rotate-ccw" /> {t({ it: "Gira di nuovo", en: "Spin again" })}
+          <Button className="w-full" disabled={!stopped || respinning} onClick={() => void respin()}>
+            <Icon name="shuffle" />{" "}
+            {stopped
+              ? t({ it: "Gira di nuovo", en: "Spin again" })
+              : t({ it: "La ruota gira…", en: "The wheel is spinning…" })}
           </Button>
           <p className="text-xs text-slate-500">
             {t({
@@ -681,6 +691,17 @@ function ResultsPanel({ activity }: { activity: Activity }) {
       </p>
     </Card>
   )
+}
+
+/** Whether the time `at` (ms since the epoch) has come, turning true when it does; null never. */
+function useAfter(at: number | null) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (at === null || Date.now() >= at) return
+    const timer = setTimeout(() => setNow(Date.now()), at - Date.now())
+    return () => clearTimeout(timer)
+  }, [at])
+  return at !== null && Math.max(now, Date.now()) >= at
 }
 
 function SectionTitle({ children }: { children: string }) {

@@ -204,7 +204,7 @@ Plain HTTP: `Authorization: Bearer <key>` (or `?key=`, which `EventSource` needs
 | `GET /api/v1/activities/:slug/results` | `{ id, slug, type, title, results }` |
 | `POST /api/v1/activities/:slug/reset` | Delete all answers |
 | `POST /api/v1/activities/:slug/draw` | Draw a lottery, spin the wheel, reveal a real number or a quiz; outcome, winner and points persist |
-| `POST /api/v1/activities/:slug/respin` | A wheel only: `{ "after": <drawnAt of the current spin> }` spins it again for one more prize, among those who haven't won yet; a stale `after` changes nothing and returns the current results |
+| `POST /api/v1/activities/:slug/respin` | A wheel only: `{ "after": <drawnAt of the current spin> }`, once that spin has stopped, spins it again for one more prize, among those who haven't won yet; a stale `after` changes nothing and returns the current results |
 | `GET /api/v1/audience` | `{ connected, answered, activity }`: people with the audience page open (several tabs count once), and answers to the activity on stage (`activity` is its slug, null with nothing on stage) |
 | `GET /api/v1/presentations` | Every presentation |
 | `GET /api/v1/presentations/:slug/leaderboard` | `{ id, slug, title, leaderboard: [{ rank, name, points }] }`, best first, ties share a rank |
@@ -300,8 +300,10 @@ reset, which also forgets the winner. For one more prize, `POST /api/v1/activiti
 with `{ "after": drawnAt }` (or the admin's **Gira di nuovo**) spins it again without a reset: the
 new winner is drawn among those who haven't won yet, everyone stays on the wheel, the draw gets a
 new `drawnAt` and `earlier: [{ name }]` with the previous winners (oldest first), phones spin on
-from where the wheel stopped and the earlier winners' phones say they already won. It is refused
-(409) once everyone on the wheel has won. Slides that watch `drawnAt` spin again on their own.
+from where the wheel stopped (earlier winners stay on their wheel) and the earlier winners' phones
+say they already won. It is refused (409) while the last spin is still turning (8 seconds) and
+once everyone on the wheel has won. Slides spin again only if they spin on every new `drawnAt`
+(not just when `draw` stops being null); otherwise they show the new winner.
 Luck scores no points. Decks that still pick their own winner keep working, but phones then only show the closed wheel and point to the screen: switch them to the draw so everyone spins together (and never press **Gira la ruota** while such a deck runs, or the two winners differ).
 
 Each type lives in `src/activities/<type>/` and has two halves:

@@ -14,7 +14,7 @@ export type WheelDraw = {
   winner: { name: string }
   index: number
   drawnAt: number
-  earlier?: { name: string }[]
+  earlier?: { name: string; index: number }[]
 }
 export type WheelResults = {
   prompt: string
@@ -25,14 +25,36 @@ export type WheelResults = {
 /** What phones get: enough to draw a wheel and spin it, not the whole list of names. */
 export type WheelAudienceResults = {
   total: number
+  /** In the order people joined: the latest, and every winner. */
   names: string[]
   winner: string | null
+  /** The winner's place in `names` (two people may share a name). */
+  winnerAt: number | null
   /** Who won the spins before this one, oldest first. */
   earlier: string[]
 }
 
 /** How many names a phone puts on its wheel: more would not be readable. */
 export const PHONE_WHEEL_NAMES = 16
+/** How long a spin turns, on phones; the slides' own wheel may take its time too. */
+export const WHEEL_SPIN_MS = 6500
+/** A wheel spins again only once the last spin has stopped, everywhere. */
+export const RESPIN_AFTER_MS = WHEEL_SPIN_MS + 1500
+
+/**
+ * The names on a phone's wheel: every winner (the latest ones, if there are too many), then the
+ * latest to join, kept in the order people joined; and where the winner sits among them.
+ */
+export function phoneWheel(names: string[], draw: WheelDraw | null) {
+  const winners = draw ? [...(draw.earlier ?? []).map(({ index }) => index), draw.index] : []
+  const kept = new Set(winners.slice(-PHONE_WHEEL_NAMES))
+  for (let index = names.length - 1; index >= 0 && kept.size < PHONE_WHEEL_NAMES; index--) kept.add(index)
+  const shown = [...kept].sort((a, b) => a - b)
+  return {
+    names: shown.map((index) => names[index] as string),
+    winnerAt: draw ? shown.indexOf(draw.index) : null,
+  }
+}
 
 export const wheel = defineActivity<WheelConfig, WheelResponse, WheelResults>({
   type: "wheel",
@@ -50,10 +72,10 @@ export const wheel = defineActivity<WheelConfig, WheelResponse, WheelResults>({
     names: responses.map(({ userName }) => userName),
     draw: null,
   }),
-  // The latest to join, so people see themselves arrive; the winner, once drawn, is always on it.
+  // The latest to join, so people see themselves arrive; winners, once drawn, are always on it.
   audienceResults: ({ names, draw, totalParticipants }): WheelAudienceResults => ({
     total: totalParticipants,
-    names: names.slice(-PHONE_WHEEL_NAMES),
+    ...phoneWheel(names, draw),
     winner: draw?.winner.name ?? null,
     earlier: draw?.earlier?.map(({ name }) => name) ?? [],
   }),

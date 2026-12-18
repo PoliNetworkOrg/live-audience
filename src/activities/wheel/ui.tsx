@@ -15,6 +15,7 @@ import { useLook } from "../../client/themes/index.ts"
 import { cx, Field, Textarea } from "../../client/ui.tsx"
 import { type AudienceOutcome, defineActivityUI } from "../ui-types.ts"
 import {
+  WHEEL_SPIN_MS,
   type WheelAudienceResults,
   type WheelConfig,
   type WheelResponse,
@@ -45,7 +46,7 @@ function Editor({ config, onChange }: { config: WheelConfig; onChange: (config: 
 }
 
 /** How long the phone's wheel spins before it stops on the winner. */
-const SPIN_MS = 6500
+const SPIN_MS = WHEEL_SPIN_MS
 /** One slow turn of the waiting wheel. */
 const IDLE_TURN_MS = 40_000
 /** Lights round the rim. */
@@ -69,25 +70,29 @@ function PhoneWheel({
   names,
   winnerIndex,
   drawnAt,
-  round,
   spinning,
   mine,
 }: {
   names: string[]
   winnerIndex: number | null
   drawnAt: number | undefined
-  /** How many spins came before this one without a reset: each spins on from the last. */
-  round: number
   spinning: boolean
   mine: string | null
 }) {
   const segments = names.length ? names : Array.from({ length: 8 }, () => "")
   const size = 360 / segments.length
   // Six turns, then the winner's segment under the pointer; a touch off its centre, as wheels do.
-  // Each spin again adds six more turns, so it carries on from where the last one stopped.
+  // Spun again, it carries on from where it stopped: six more turns from the last whole one,
+  // however many spins this phone missed in between.
   const jitter = drawnAt === undefined ? 0 : ((drawnAt % 1000) / 1000 - 0.5) * 0.6 * size
-  const start = 360 * 6 * round
+  const turns = useRef({ drawnAt, start: 0, target: 0 })
+  if (drawnAt !== turns.current.drawnAt) {
+    const { target } = turns.current
+    turns.current = { drawnAt, start: drawnAt === undefined ? 0 : Math.ceil(target / 360) * 360, target }
+  }
+  const start = turns.current.start
   const target = winnerIndex === null ? 0 : start + 360 * 6 - (winnerIndex + 0.5) * size + jitter
+  turns.current.target = target
   const reduced = useReducedMotion()
   const wheelRef = useRef<SVGSVGElement>(null)
   // While people join it turns slowly, written straight to the element: when the draw comes, the
@@ -269,34 +274,30 @@ function Audience({
   const drawnAt = outcome?.draw.drawnAt
   // From the same source as the winner: live results may run a moment ahead of the outcome.
   const earlier = outcome ? (outcome.draw.earlier?.map(({ name }) => name) ?? []) : (live?.earlier ?? [])
-  const round = earlier.length
   const spinning = useRevealing(winner === null ? undefined : drawnAt, SPIN_MS + 400)
-  // The first draw spins on from the slow turn, and each spin again from where the last one
-  // stopped. Another first draw without a reset seen in between (missed while offline) gets a
-  // fresh wheel, or it would only nudge from where the last spin stopped.
-  const seen = useRef({ drawnAt, round, key: "first" })
-  if (drawnAt !== seen.current.drawnAt) {
-    const fresh = drawnAt !== undefined && seen.current.drawnAt !== undefined && round <= seen.current.round
-    seen.current = { drawnAt, round, key: fresh ? String(drawnAt) : seen.current.key }
-  }
-  const wheelKey = seen.current.key
-  // The winner is always on the phone's wheel, even if they joined long before the latest names.
+  // The server keeps the winners on the phone's wheel and says where this one sits. If the live
+  // results are a moment behind or ahead of this person's outcome, the name is found or put on it.
   const names = [...(live?.names ?? [])]
-  if (winner !== null && !names.includes(winner)) names.splice(0, names.length ? 1 : 0, winner)
-  const winnerIndex = winner === null ? null : names.indexOf(winner)
+  let winnerIndex: number | null = null
+  if (winner !== null) {
+    if (live?.winner === winner && live.winnerAt !== null && live.winnerAt !== undefined)
+      winnerIndex = live.winnerAt
+    else {
+      if (!names.includes(winner)) names.splice(0, names.length ? 1 : 0, winner)
+      winnerIndex = names.indexOf(winner)
+    }
+  }
   const total = live?.total ?? 0
   return (
     <div className="space-y-3 tall:space-y-4">
       <Question>{config.prompt}</Question>
       <div className="relative">
-        {/* Not keyed: a remount would restart the wheel's slow turn. */}
+        {/* Never remounted: each spin carries on from where the wheel is, the slow turn or the last stop. */}
         <div className={joinedAt ? "animate-wheel-gulp" : undefined}>
           <PhoneWheel
-            key={wheelKey}
             names={names}
             winnerIndex={winnerIndex}
             drawnAt={drawnAt}
-            round={round}
             spinning={spinning}
             mine={response ? me.name : null}
           />
@@ -331,8 +332,9 @@ function Audience({
             La ruota si è fermata su di te: <b>{winner}</b>. Complimenti!
           </Verdict>
         ) : outcome?.youWonBefore ? (
-          <Verdict tone="win" icon="trophy" title="Hai già vinto">
-            La ruota si era fermata su di te al giro prima. Stavolta ha vinto <b>{winner}</b>.
+          // Already celebrated: no confetti again for someone else's prize.
+          <Verdict tone="info" icon="trophy" title="Hai già vinto">
+            La ruota si era fermata su di te a un giro precedente. Stavolta ha vinto <b>{winner}</b>.
           </Verdict>
         ) : response ? (
           <Verdict tone="lose" icon="circle-x" title="Non stavolta">
