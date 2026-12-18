@@ -38,6 +38,15 @@ import {
 } from "../activities/secret-santa/definition.ts"
 import type { StoredResponse } from "../activities/types.ts"
 import { type WheelDraw, wheel } from "../activities/wheel/definition.ts"
+import {
+  type CalendarPeriod,
+  DEFAULT_CALENDAR,
+  DEFAULT_GREETINGS,
+  type Greeting,
+  isCalendarPeriod,
+  isGreeting,
+  seasonalTheme,
+} from "../shared/theme-calendar.ts"
 import { isReadyTheme, type ThemeId } from "../shared/themes.ts"
 import type { Database } from "./db.ts"
 
@@ -110,6 +119,8 @@ export type StageStatus = "open" | "closed"
 
 /** The audience page's look, a global setting. */
 export type Theme = ThemeId
+/** A theme picked by the admins, or "auto": the one of the time of year. */
+export type ThemeChoice = ThemeId | "auto"
 
 /**
  * The main stage as presentations know it, with the presentation running now. Its fields are the
@@ -2670,17 +2681,76 @@ export class Store {
 
   // ---- theme -----------------------------------------------------------------------------
 
-  /** The look of the audience page, chosen by the admins (see `src/themes.ts`). */
-  getTheme(): Theme {
+  /**
+   * What the admins chose for the audience page: a theme (see `src/shared/themes.ts`), or "auto",
+   * the theme of the time of year (see `src/shared/theme-calendar.ts`). Automatic unless set.
+   */
+  getThemeChoice(): ThemeChoice {
     const theme = this.getSetting<string>("theme")
-    return isReadyTheme(theme) ? theme : "default"
+    return isReadyTheme(theme) ? theme : "auto"
   }
 
-  setTheme(theme: Theme): Theme {
-    // Only themes the audience page can draw: anything else would read back as "default".
-    if (!isReadyTheme(theme)) throw new StoreError(400, `Theme "${theme}" is not available`)
-    this.setSetting("theme", theme)
-    return theme
+  /** The look of the audience page right now: the chosen theme, or the one of the day in Milan. */
+  getTheme(now = new Date()): Theme {
+    const choice = this.getThemeChoice()
+    return choice === "auto" ? seasonalTheme(now, this.getThemeCalendar()) : choice
+  }
+
+  /**
+   * The automatic choice's calendar: the admins' own (Settings), or the default one. Anything
+   * unreadable in it is skipped.
+   */
+  getThemeCalendar(): CalendarPeriod[] {
+    const saved = this.getSetting<unknown>("themeCalendar")
+    return Array.isArray(saved) ? saved.filter(isCalendarPeriod) : DEFAULT_CALENDAR
+  }
+
+  /** Whether the admins changed the calendar (otherwise it is the default one). */
+  hasOwnThemeCalendar(): boolean {
+    return Array.isArray(this.getSetting<unknown>("themeCalendar"))
+  }
+
+  /** Saves the admins' calendar, in their order (the higher a period, the more it wins); null resets it. */
+  setThemeCalendar(periods: CalendarPeriod[] | null): CalendarPeriod[] {
+    if (periods === null) {
+      this.db.prepare("DELETE FROM settings WHERE key = 'themeCalendar'").run()
+      return DEFAULT_CALENDAR
+    }
+    const wrong = periods.findIndex((period) => !isCalendarPeriod(period))
+    if (wrong >= 0) throw new StoreError(400, `Calendar period ${wrong + 1} is not valid`)
+    this.setSetting("themeCalendar", periods)
+    return periods
+  }
+
+  /** The wishes shown on the day of a feast: the admins' own (Settings), or the default ones. */
+  getGreetings(): Greeting[] {
+    const saved = this.getSetting<unknown>("themeGreetings")
+    return Array.isArray(saved) ? saved.filter(isGreeting) : DEFAULT_GREETINGS
+  }
+
+  /** Whether the admins changed the wishes (otherwise they are the default ones). */
+  hasOwnGreetings(): boolean {
+    return Array.isArray(this.getSetting<unknown>("themeGreetings"))
+  }
+
+  /** Saves the admins' wishes, in their order (the higher one wins); null resets them. */
+  setGreetings(greetings: Greeting[] | null): Greeting[] {
+    if (greetings === null) {
+      this.db.prepare("DELETE FROM settings WHERE key = 'themeGreetings'").run()
+      return DEFAULT_GREETINGS
+    }
+    const wrong = greetings.findIndex((greeting) => !isGreeting(greeting))
+    if (wrong >= 0) throw new StoreError(400, `Greeting ${wrong + 1} is not valid`)
+    this.setSetting("themeGreetings", greetings)
+    return greetings
+  }
+
+  setTheme(choice: ThemeChoice): ThemeChoice {
+    // Only themes the audience page can draw: anything else would read back as automatic.
+    if (choice !== "auto" && !isReadyTheme(choice))
+      throw new StoreError(400, `Theme "${choice}" is not available`)
+    this.setSetting("theme", choice)
+    return choice
   }
 
   /** Audience rankings are opt-in, independently of scoring and presentation results. */
