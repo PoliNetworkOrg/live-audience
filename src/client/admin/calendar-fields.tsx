@@ -46,15 +46,13 @@ export function DaysFields({
       <Labeled label={t({ it: "Date", en: "Dates" })} htmlFor={`${id}-kind`}>
         <select
           id={`${id}-kind`}
-          className={fieldClass("w-48")}
+          className={fieldClass("w-56")}
           value={days.kind}
           onChange={(e) => switchKind(e.target.value as CalendarDays["kind"])}
         >
           <option value="fixed">{t({ it: "Date fisse", en: "Fixed dates" })}</option>
           <option value="easter">{t({ it: "Rispetto a Pasqua", en: "From Easter" })}</option>
-          <option value="weekday">
-            {t({ it: "Rispetto a un giorno della settimana", en: "From a weekday" })}
-          </option>
+          <option value="weekday">{t({ it: "Giorno della settimana", en: "From a weekday" })}</option>
         </select>
       </Labeled>
       {days.kind === "fixed" ? (
@@ -127,7 +125,7 @@ function WeekdayFields({ days, onChange }: { days: WeekdayDays; onChange: (next:
       <Labeled label={t({ it: "Quale", en: "Which" })} htmlFor={`${id}-nth`}>
         <select
           id={`${id}-nth`}
-          className={fieldClass("w-28")}
+          className={fieldClass("w-30")}
           value={days.nth}
           onChange={(e) => onChange({ ...days, nth: Number(e.target.value) })}
         >
@@ -323,7 +321,7 @@ function OffsetField({
         min={-reach}
         max={reach}
         step={1}
-        className={fieldClass("w-24")}
+        className={fieldClass("w-20")}
         value={draft ?? value}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={(e) => commit(e.target.value)}
