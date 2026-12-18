@@ -30,6 +30,15 @@ const loaders: Partial<Record<ThemeId, () => Promise<Look>>> = {
   autumn: () => import("./autumn.tsx").then((file) => file.autumnLook),
   halloween: () => import("./halloween.tsx").then((file) => file.halloweenLook),
   "santa-lucia": () => import("./santa-lucia.tsx").then((file) => file.santaLuciaLook),
+  "st-patrick": () => import("./st-patrick.tsx").then((file) => file.stPatrickLook),
+  "fathers-day": () => import("./fathers-day.tsx").then((file) => file.fathersDayLook),
+  "anti-mafia": () => import("./anti-mafia.tsx").then((file) => file.antiMafiaLook),
+  "april-fools": () => import("./april-fools.tsx").then((file) => file.aprilFoolsLook),
+  "mothers-day": () => import("./mothers-day.tsx").then((file) => file.mothersDayLook),
+  "lessons-start": () => import("./lessons-start.tsx").then((file) => file.lessonsStartLook),
+  "against-violence": () => import("./against-violence.tsx").then((file) => file.againstViolenceLook),
+  immacolata: () => import("./immacolata.tsx").then((file) => file.immacolataLook),
+  graduation: () => import("./graduation.tsx").then((file) => file.graduationLook),
 }
 
 /** Whether the theme has its own look (it may still be a draft, not pickable in Settings). */
