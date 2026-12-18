@@ -5,7 +5,13 @@ import { cors } from "hono/cors"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { activityDefinitions } from "../activities/registry.ts"
-import { dayInMilan, seasonalTheme } from "../shared/theme-calendar.ts"
+import {
+  CALENDAR_THEMES,
+  dayInMilan,
+  EASTER_REACH,
+  isMonthDay,
+  seasonalTheme,
+} from "../shared/theme-calendar.ts"
 import { READY_THEMES, type ThemeId } from "../shared/themes.ts"
 import type { AuthVariables, SessionUser } from "./auth.ts"
 import { sse, throttleByKey } from "./sse.ts"
@@ -80,6 +86,23 @@ const themeBody = z.union([
   z.object({ theme: z.enum(["auto", ...READY_THEMES] as ["auto", ...ThemeId[]]) }),
   z.object({ christmas: z.boolean() }),
 ])
+const calendarTheme = z.enum(CALENDAR_THEMES as [ThemeId, ...ThemeId[]])
+const monthDay = z.string().refine(isMonthDay, "Expected a date as MM-DD")
+const easterDays = z.number().int().min(-EASTER_REACH).max(EASTER_REACH)
+const calendarBody = z.object({
+  periods: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ theme: calendarTheme, kind: z.literal("fixed"), from: monthDay, to: monthDay }),
+        z.object({ theme: calendarTheme, kind: z.literal("easter"), from: easterDays, to: easterDays }),
+      ]),
+    )
+    .max(100)
+    .refine(
+      (periods) => periods.every((period) => period.kind !== "easter" || period.from <= period.to),
+      "An Easter period must end after it starts",
+    ),
+})
 const respondBody = z.object({ activityId: z.string(), response: z.unknown() })
 const santaAdminEdit = z.object({
   revision: z.string().regex(/^[a-f0-9]{64}$/),
@@ -618,6 +641,16 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
       store.setTheme("theme" in body ? body.theme : body.christmas ? "christmas" : "default")
       return c.json(describeTheme(store))
     })
+    // The automatic theme's calendar, in order: the higher a period, the more it wins.
+    .get("/theme-calendar", (c) => c.json(describeCalendar(store)))
+    .put("/theme-calendar", async (c) => {
+      store.setThemeCalendar((await parseBody(c, calendarBody)).periods)
+      return c.json(describeCalendar(store))
+    })
+    .delete("/theme-calendar", (c) => {
+      store.setThemeCalendar(null)
+      return c.json(describeCalendar(store))
+    })
     .get("/api-key", (c) => c.json({ apiKey: store.getApiKey() }))
     .post("/api-key", (c) => c.json({ apiKey: store.regenerateApiKey() }))
     // Stages with their emails, for editing them: admins only, never through the API key.
@@ -765,6 +798,11 @@ function toAudience(body: z.infer<typeof stageAudienceBody>) {
     : { kind: body.kind }
 }
 
+/** The automatic theme's calendar, and whether it is the admins' own or the default one. */
+function describeCalendar(store: Store) {
+  return { periods: store.getThemeCalendar(), custom: store.hasOwnThemeCalendar() }
+}
+
 /**
  * The audience theme now, what the admins chose (`auto`: the time of year's), the time of year's
  * theme and today's date in Milan (for Settings, so it does not trust the browser's clock), and
@@ -776,7 +814,7 @@ function describeTheme(store: Store) {
   return {
     theme,
     choice: store.getThemeChoice(),
-    seasonal: seasonalTheme(now),
+    seasonal: seasonalTheme(now, store.getThemeCalendar()),
     today: dayInMilan(now),
     christmas: theme === "christmas",
   }

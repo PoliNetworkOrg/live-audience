@@ -1,9 +1,10 @@
 /**
- * Which theme the audience page wears on each day when the admins leave it on automatic. Shared by
- * the server (which answers `/api/theme` with it) and the admin page (which shows the calendar), so
- * it stays free of UI code. Days are Milan's days, whatever the clock of the machine.
+ * Which theme the audience page wears on each day when the admins leave it on automatic: a list of
+ * periods that come back every year, edited in Settings (`DEFAULT_CALENDAR` until then). Shared by
+ * the server (which answers `/api/theme` with it) and the admin page (which edits and previews it),
+ * so it stays free of UI code. Days are Milan's days, whatever the clock of the machine.
  */
-import { isReadyTheme, type ThemeId } from "./themes.ts"
+import { isReadyTheme, THEMES, type ThemeId } from "./themes.ts"
 
 /** A day as `YYYY-MM-DD`: compared as text, in order. */
 export type Day = string
@@ -53,64 +54,101 @@ export function easter(year: number): Day {
   return day(year, month, date)
 }
 
+/** A date that comes back every year, as `MM-DD`. */
+export type MonthDay = string
+
 /**
- * The calendar of `year`, the first period that holds a day winning: short feasts before the
- * seasons they fall in. Each feast keeps its theme a couple of days after it ends, so the look does
- * not vanish the morning after. Carnival follows Milan's Ambrosian rite: its last days run from
- * giovedì grasso to sabato grasso, four days after the Roman one ends.
+ * A period of the calendar, both ends included, back every year: between two dates (it may cross
+ * New Year, `12-28` to `01-03`), or counted in days from Easter, for feasts that move with it.
+ * Where periods overlap, the one higher in the list wins.
  */
-function rules(year: number): ThemePeriod[] {
-  const sunday = easter(year)
-  const giovediGrasso = addDays(sunday, -52)
-  const sabatoGrasso = addDays(sunday, -43)
-  return [
-    { theme: "new-year", from: day(year, 1, 1), to: day(year, 1, 3) },
-    { theme: "epiphany", from: day(year, 1, 4), to: day(year, 1, 8) },
-    ...carnivalAndValentine(year, giovediGrasso, sabatoGrasso),
-    { theme: "winter", from: day(year, 1, 9), to: day(year, 3, 20) },
-    { theme: "summer", from: day(year, 6, 21), to: day(year, 9, 22) },
-    { theme: "halloween", from: day(year, 10, 24), to: day(year, 11, 2) },
-    { theme: "christmas", from: day(year, 12, 1), to: day(year, 12, 27) },
-    { theme: "new-year", from: day(year, 12, 28), to: day(year, 12, 31) },
-  ]
+export type CalendarPeriod =
+  | { theme: ThemeId; kind: "fixed"; from: MonthDay; to: MonthDay }
+  | { theme: ThemeId; kind: "easter"; from: number; to: number }
+
+/** How far from Easter a period may reach: it then stays inside the same year. */
+export const EASTER_REACH = 80
+
+/**
+ * The calendar until the admins change it. Each feast keeps its theme a couple of days after it
+ * ends, so the look does not vanish the morning after; San Valentino sits above carnival, so when
+ * they meet carnival steps aside for those days only.
+ */
+export const DEFAULT_CALENDAR: CalendarPeriod[] = [
+  { theme: "new-year", kind: "fixed", from: "12-28", to: "01-03" },
+  { theme: "epiphany", kind: "fixed", from: "01-04", to: "01-08" },
+  { theme: "valentine", kind: "fixed", from: "02-12", to: "02-16" },
+  // Milan's Ambrosian carnival: from a week before giovedì grasso (Easter − 52) to two days after
+  // sabato grasso (Easter − 43), four days after the Roman one ends.
+  { theme: "carnival", kind: "easter", from: -59, to: -41 },
+  { theme: "winter", kind: "fixed", from: "01-09", to: "03-20" },
+  { theme: "summer", kind: "fixed", from: "06-21", to: "09-22" },
+  { theme: "halloween", kind: "fixed", from: "10-24", to: "11-02" },
+  { theme: "christmas", kind: "fixed", from: "12-01", to: "12-27" },
+]
+
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+/** Whether `value` is a real `MM-DD` (29 February included: it simply misses common years). */
+export function isMonthDay(value: unknown): value is MonthDay {
+  if (typeof value !== "string" || !/^\d{2}-\d{2}$/.test(value)) return false
+  const month = Number(value.slice(0, 2))
+  const date = Number(value.slice(3))
+  return month >= 1 && month <= 12 && date >= 1 && date <= (DAYS_IN_MONTH[month - 1] as number)
 }
 
 /**
- * Carnival (the week before giovedì grasso, its last days, two more) and San Valentino (7 to 16
- * February) often meet, and never take turns day by day: when San Valentino falls in carnival's
- * last days, carnival keeps the whole stretch except San Valentino's own day; otherwise carnival's
- * last days win, and San Valentino's days win over the ones around them, so the look changes once.
+ * Themes a period may name: every theme but none. One not drawn yet may sit in the calendar too: its
+ * days have no theme until it is ready, then it starts by itself.
  */
-function carnivalAndValentine(year: number, giovediGrasso: Day, sabatoGrasso: Day): ThemePeriod[] {
-  const sanValentino = day(year, 2, 14)
-  const carnival: ThemePeriod = {
-    theme: "carnival",
-    from: addDays(giovediGrasso, -7),
-    to: addDays(sabatoGrasso, 2),
-  }
-  if (giovediGrasso <= sanValentino && sanValentino <= sabatoGrasso)
-    return [{ theme: "valentine", from: sanValentino, to: sanValentino }, carnival]
-  return [
-    { theme: "carnival", from: giovediGrasso, to: sabatoGrasso },
-    { theme: "valentine", from: day(year, 2, 7), to: day(year, 2, 16) },
-    carnival,
-  ]
-}
+export const CALENDAR_THEMES = THEMES.map((theme) => theme.id).filter((id) => id !== "default") as ThemeId[]
 
-/**
- * The theme for `of` (a day in Milan): the first period holding it whose theme can be drawn, so a
- * theme not drawn yet (summer, Halloween) leaves its days to the default until it is ready.
- */
-export function themeOfDay(of: Day): ThemeId {
-  const found = rules(Number(of.slice(0, 4))).find(
-    (period) => isReadyTheme(period.theme) && period.from <= of && of <= period.to,
+/** Whether `value` is a period the calendar can hold. */
+export function isCalendarPeriod(value: unknown): value is CalendarPeriod {
+  if (typeof value !== "object" || value === null) return false
+  const period = value as Record<string, unknown>
+  if (!(CALENDAR_THEMES as unknown[]).includes(period.theme)) return false
+  if (period.kind === "fixed") return isMonthDay(period.from) && isMonthDay(period.to)
+  if (period.kind !== "easter") return false
+  const { from, to } = period
+  return (
+    Number.isInteger(from) &&
+    Number.isInteger(to) &&
+    Math.abs(from as number) <= EASTER_REACH &&
+    Math.abs(to as number) <= EASTER_REACH &&
+    (from as number) <= (to as number)
   )
-  return found?.theme ?? "default"
+}
+
+/** Where an Easter period falls in `year`: its first and last day. */
+export function easterPeriodIn(period: { from: number; to: number }, year: number): [Day, Day] {
+  const sunday = easter(year)
+  return [addDays(sunday, period.from), addDays(sunday, period.to)]
+}
+
+/** Whether `period` holds the day `of`. */
+function holds(period: CalendarPeriod, of: Day): boolean {
+  if (period.kind === "easter") {
+    const [from, to] = easterPeriodIn(period, Number(of.slice(0, 4)))
+    return from <= of && of <= to
+  }
+  const date = of.slice(5)
+  return period.from <= period.to
+    ? period.from <= date && date <= period.to
+    : date >= period.from || date <= period.to
+}
+
+/**
+ * The theme for `of` (a day in Milan): the first period of `calendar` holding it whose theme can be
+ * drawn, or no theme.
+ */
+export function themeOfDay(of: Day, calendar: CalendarPeriod[] = DEFAULT_CALENDAR): ThemeId {
+  return calendar.find((period) => isReadyTheme(period.theme) && holds(period, of))?.theme ?? "default"
 }
 
 /** The theme for the moment `now`, on Milan's calendar. */
-export function seasonalTheme(now: Date): ThemeId {
-  return themeOfDay(dayInMilan(now))
+export function seasonalTheme(now: Date, calendar: CalendarPeriod[] = DEFAULT_CALENDAR): ThemeId {
+  return themeOfDay(dayInMilan(now), calendar)
 }
 
 /** How many days from `from` to the same date a year later (366 across a 29 February). */
@@ -125,11 +163,15 @@ function daysToNextYear(from: Day): number {
  * out. The last run is followed to its end, so it never reads as shorter than it is. For the
  * admins, to see what is coming.
  */
-export function upcomingThemes(from: Day, days = daysToNextYear(from)): ThemePeriod[] {
+export function upcomingThemes(
+  from: Day,
+  calendar: CalendarPeriod[] = DEFAULT_CALENDAR,
+  days = daysToNextYear(from),
+): ThemePeriod[] {
   const out: ThemePeriod[] = []
   for (let n = 0; ; n++) {
     const of = addDays(from, n)
-    const theme = themeOfDay(of)
+    const theme = themeOfDay(of, calendar)
     const last = out.at(-1)
     if (last && last.theme === theme) last.to = of
     else if (n >= days) break

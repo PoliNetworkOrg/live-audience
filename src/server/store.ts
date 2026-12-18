@@ -38,7 +38,12 @@ import {
 } from "../activities/secret-santa/definition.ts"
 import type { StoredResponse } from "../activities/types.ts"
 import { type WheelDraw, wheel } from "../activities/wheel/definition.ts"
-import { seasonalTheme } from "../shared/theme-calendar.ts"
+import {
+  type CalendarPeriod,
+  DEFAULT_CALENDAR,
+  isCalendarPeriod,
+  seasonalTheme,
+} from "../shared/theme-calendar.ts"
 import { isReadyTheme, type ThemeId } from "../shared/themes.ts"
 import type { Database } from "./db.ts"
 
@@ -2685,7 +2690,33 @@ export class Store {
   /** The look of the audience page right now: the chosen theme, or the one of the day in Milan. */
   getTheme(now = new Date()): Theme {
     const choice = this.getThemeChoice()
-    return choice === "auto" ? seasonalTheme(now) : choice
+    return choice === "auto" ? seasonalTheme(now, this.getThemeCalendar()) : choice
+  }
+
+  /**
+   * The automatic choice's calendar: the admins' own (Settings), or the default one. Anything
+   * unreadable in it is skipped.
+   */
+  getThemeCalendar(): CalendarPeriod[] {
+    const saved = this.getSetting<unknown>("themeCalendar")
+    return Array.isArray(saved) ? saved.filter(isCalendarPeriod) : DEFAULT_CALENDAR
+  }
+
+  /** Whether the admins changed the calendar (otherwise it is the default one). */
+  hasOwnThemeCalendar(): boolean {
+    return Array.isArray(this.getSetting<unknown>("themeCalendar"))
+  }
+
+  /** Saves the admins' calendar, in their order (the higher a period, the more it wins); null resets it. */
+  setThemeCalendar(periods: CalendarPeriod[] | null): CalendarPeriod[] {
+    if (periods === null) {
+      this.db.prepare("DELETE FROM settings WHERE key = 'themeCalendar'").run()
+      return DEFAULT_CALENDAR
+    }
+    const wrong = periods.findIndex((period) => !isCalendarPeriod(period))
+    if (wrong >= 0) throw new StoreError(400, `Calendar period ${wrong + 1} is not valid`)
+    this.setSetting("themeCalendar", periods)
+    return periods
   }
 
   setTheme(choice: ThemeChoice): ThemeChoice {

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react"
-import { type Day, upcomingThemes } from "../../shared/theme-calendar.ts"
+import type { Day } from "../../shared/theme-calendar.ts"
 import { THEMES, type ThemeId } from "../../shared/themes.ts"
 import { api } from "../api.ts"
 import { LANGS, type Text, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
 import { Button, Card, cx, Tag } from "../ui.tsx"
 import { PageHeader } from "./AdminLayout.tsx"
+import { ThemeCalendarEditor } from "./ThemeCalendarEditor.tsx"
 
 export function SettingsPage() {
   const t = useT()
@@ -86,8 +87,8 @@ function ThemeSettings() {
         </h2>
         <p className="max-w-2xl text-sm text-slate-600">
           {t({
-            it: "Cambia l'aspetto della pagina del pubblico e della schermata di accesso, per tutti. In automatico segue il periodo dell'anno (il calendario è qui sotto); scegliendo un tema resta quello finché non torni su Automatico. Si salva subito; i telefoni già aperti si aggiornano entro un minuto.",
-            en: "Changes the look of the audience page and its sign-in screen, for everyone. Automatic follows the time of year (see the calendar below); a theme picked here stays until you go back to Automatic. Saved at once; phones already open follow within a minute.",
+            it: "Cambia l'aspetto della pagina del pubblico e della schermata di accesso, per tutti. In automatico segue il calendario qui sotto, che puoi modificare; scegliendo un tema resta quello finché non torni su Automatico. Si salva subito; i telefoni già aperti si aggiornano entro un minuto.",
+            en: "Changes the look of the audience page and its sign-in screen, for everyone. Automatic follows the calendar below, which you can edit; a theme picked here stays until you go back to Automatic. Saved at once; phones already open follow within a minute.",
           })}
         </p>
       </div>
@@ -151,49 +152,8 @@ function ThemeSettings() {
           )
         })}
       </fieldset>
-      {answer && <ThemeCalendar key={answer.today} today={answer.today} label={label} />}
+      {answer && <ThemeCalendarEditor today={answer.today} onSaved={() => setAttempt((n) => n + 1)} />}
     </Card>
-  )
-}
-
-/** The automatic choice's next twelve months: which theme, from when to when. */
-function ThemeCalendar({ today, label }: { today: Day; label: (id: ThemeId) => Text }) {
-  const t = useT()
-  const { lang } = useLang()
-  const [periods] = useState(() => upcomingThemes(today))
-  const thisYear = periods[0]?.from.slice(0, 4)
-  // The year only where it is not this one: "27 dicembre – 1 gennaio 2027".
-  const format = (of: Day, end: boolean) =>
-    new Date(`${of}T12:00:00Z`).toLocaleDateString(lang === "it" ? "it-IT" : "en-GB", {
-      day: "numeric",
-      month: "long",
-      year: end && of.slice(0, 4) !== thisYear ? "numeric" : undefined,
-      timeZone: "UTC",
-    })
-  return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-medium text-slate-700">
-        {t({ it: "Calendario automatico, prossimi 12 mesi", en: "Automatic calendar, next 12 months" })}
-      </h3>
-      <ul className="grid gap-x-6 gap-y-1 text-sm text-slate-600 sm:grid-cols-2">
-        {periods.map((period) => (
-          <li key={period.from} className="flex justify-between gap-3 border-b border-slate-100 py-1">
-            <span className="font-medium text-slate-800">{t(label(period.theme))}</span>
-            <span className="tabular-nums">
-              {period.from === period.to
-                ? format(period.from, true)
-                : `${format(period.from, false)} – ${format(period.to, true)}`}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="text-xs text-slate-500">
-        {t({
-          it: "Il Carnevale segue il rito ambrosiano (fino al sabato grasso) e cambia ogni anno con la Pasqua. I temi ancora in arrivo, come Estate e Halloween, entreranno da soli quando saranno pronti; gli altri giorni restano senza tema.",
-          en: "Carnival follows Milan's Ambrosian rite (until sabato grasso) and moves each year with Easter. Themes still to come, such as Summer and Halloween, will join by themselves once ready; other days have no theme.",
-        })}
-      </p>
-    </div>
   )
 }
 

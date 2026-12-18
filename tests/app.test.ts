@@ -5,6 +5,7 @@ import { createApp } from "../src/server/app.ts"
 import type { AuthVariables, SessionUser } from "../src/server/auth.ts"
 import { openDatabase } from "../src/server/db.ts"
 import { Store } from "../src/server/store.ts"
+import { DEFAULT_CALENDAR } from "../src/shared/theme-calendar.ts"
 
 const admin: SessionUser = { id: "admin", name: "Ada", canParticipate: true, isAdmin: true }
 const socio: SessionUser = { id: "socio", name: "Sara", canParticipate: true, isAdmin: false }
@@ -439,6 +440,67 @@ describe("the audience theme", () => {
       choice: "auto",
       christmas: false,
     })
+  })
+})
+
+describe("the automatic theme's calendar", () => {
+  const path = "/api/admin/theme-calendar"
+  const get = async () => (await call(path, { as: "admin" })).json()
+  const put = (periods: unknown, as = "admin") => call(path, { as, method: "PUT", body: { periods } })
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-01T10:00:00Z"))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("is the default one until admins change it, and only admins see or change it", async () => {
+    expect(await get()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
+    expect((await call(path)).status).toBe(401)
+    expect((await call(path, { as: "socio" })).status).toBe(403)
+    expect((await put([], "socio")).status).toBe(403)
+  })
+
+  it("takes the admins' periods, the same theme many times, and drives the automatic theme", async () => {
+    const periods = [
+      { theme: "christmas", kind: "fixed", from: "08-01", to: "08-01" },
+      { theme: "winter", kind: "fixed", from: "07-20", to: "08-10" },
+      { theme: "winter", kind: "fixed", from: "12-01", to: "01-31" },
+      { theme: "carnival", kind: "easter", from: -59, to: -41 },
+    ]
+    const saved = await put(periods)
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toEqual({ periods, custom: true })
+    expect(await (await call("/api/theme")).json()).toMatchObject({
+      theme: "christmas",
+      seasonal: "christmas",
+    })
+    vi.setSystemTime(new Date("2026-08-02T10:00:00Z"))
+    expect(await (await call("/api/theme")).json()).toMatchObject({ theme: "winter" })
+    // Survives a restart.
+    app = createApp({ store: new Store(storeDb), session })
+    expect(await get()).toEqual({ periods, custom: true })
+    // Back to the default one.
+    const reset = await call(path, { as: "admin", method: "DELETE" })
+    expect(await reset.json()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
+    expect(await (await call("/api/theme")).json()).toMatchObject({ theme: "default" })
+  })
+
+  it("refuses periods it cannot hold", async () => {
+    const bad = [
+      [{ theme: "winter", kind: "fixed", from: "02-30", to: "03-01" }],
+      [{ theme: "winter", kind: "fixed", from: "1-5", to: "03-01" }],
+      [{ theme: "default", kind: "fixed", from: "10-31", to: "10-31" }],
+      [{ theme: "nope", kind: "fixed", from: "10-31", to: "10-31" }],
+      [{ theme: "carnival", kind: "easter", from: 2, to: 1 }],
+      [{ theme: "carnival", kind: "easter", from: -100, to: 1 }],
+      [{ theme: "carnival", kind: "weekly", from: 1, to: 2 }],
+      Array.from({ length: 101 }, () => ({ theme: "winter", kind: "fixed", from: "01-01", to: "01-02" })),
+    ]
+    for (const periods of bad) expect((await put(periods)).status, JSON.stringify(periods[0])).toBe(400)
+    // The default calendar, with themes not drawn yet, saves as it is.
+    expect((await put(DEFAULT_CALENDAR)).status).toBe(200)
+    await call(path, { as: "admin", method: "DELETE" })
+    expect(await get()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
   })
 })
 
