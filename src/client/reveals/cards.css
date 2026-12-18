@@ -1,45 +1,180 @@
-/* A magic card out of a deck (cards.tsx): timed from the mount, the value showing at 2.7s. */
-@keyframes deck-shuffle {
-  0%,
-  100% {
-    transform: translateX(0) rotate(0);
+/*
+ * A card trick (cards.tsx), timed from the mount: the deck in 0–0.5 s, riffled 0.55–1.4 s, sprung
+ * from hand to hand 1.4–2.05 s, fanned 2.05–2.45 s; the magic card rises spinning from 2.4 s and
+ * shows its face at 2.7 s. Positions are from the point the magic card ends at; every deck transform
+ * has the same shape (translate, rotate, translate) so the phases blend into each other.
+ */
+.cards-deck {
+  --at: translate(-56px, calc(32px + var(--lift))) rotate(-4deg) translate(0, 0);
+  animation:
+    cards-in 0.5s calc(var(--i) * 30ms) cubic-bezier(0.25, 1, 0.5, 1) both,
+    cards-split 0.3s 0.55s ease-in-out forwards,
+    cards-merge 0.2s calc(0.87s + var(--i) * 45ms) ease-in forwards,
+    cards-spring 0.32s calc(1.4s + var(--i) * 45ms) linear forwards,
+    cards-fan 0.38s calc(2.04s + var(--i) * 15ms) cubic-bezier(0.3, 1.3, 0.5, 1) forwards,
+    cards-settle 0.5s 2.6s ease-out forwards;
+}
+@keyframes cards-in {
+  from {
+    opacity: 0;
+    transform: translate(-90px, 150px) rotate(-24deg) translate(0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: var(--at);
+  }
+}
+/* Two packets, their inner ends lifting as the thumbs bend them. */
+@keyframes cards-split {
+  from {
+    transform: var(--at);
+  }
+  to {
+    transform: translate(calc(-56px + var(--side) * 38px), calc(30px + var(--lift) / 2))
+      rotate(calc(var(--side) * 11deg)) translate(0, 0);
+  }
+}
+/* …and falling back together one after the other, from both sides in turn. */
+@keyframes cards-merge {
+  to {
+    transform: var(--at);
+  }
+}
+/* Sprung from the left hand to the right one, along an arc. */
+@keyframes cards-spring {
+  0% {
+    transform: var(--at);
+  }
+  25% {
+    transform: translate(-28px, -10px) rotate(-14deg) translate(0, 0);
   }
   50% {
-    transform: translateX(var(--dx)) rotate(var(--tilt));
+    transform: translate(0, -26px) rotate(0) translate(0, 0);
+  }
+  75% {
+    transform: translate(28px, -10px) rotate(14deg) translate(0, 0);
+  }
+  100% {
+    transform: translate(56px, calc(32px + var(--lift))) rotate(4deg) translate(0, 0);
   }
 }
-@keyframes deck-fan {
+/* Opened in a fan round a point below the cards. */
+@keyframes cards-fan {
   to {
-    opacity: 0.45;
-    transform: translateY(14px) rotate(var(--fan));
+    transform: translate(0, 116px) rotate(var(--fan)) translate(0, -84px);
   }
 }
-.magic-deck-card {
-  transform-origin: 50% 100%;
-  /* The stagger goes into each delay: one inline delay would replace both, fanning at once. */
-  animation:
-    deck-shuffle 0.8s ease-in-out var(--stagger, 0ms) 2 both,
-    deck-fan 0.6s ease-out calc(1.8s + var(--stagger, 0ms)) forwards;
+@keyframes cards-settle {
+  to {
+    opacity: 0.8;
+    transform: translate(0, 128px) rotate(calc(var(--fan) * 1.12)) translate(0, -84px);
+  }
 }
-@keyframes card-rise {
+
+/* The magic card: the top card of the right hand, the middle of the fan, then up to the front. */
+.cards-hero {
+  opacity: 0;
+  animation:
+    cards-hero-show 0.1s 2s both,
+    cards-hero-fan 0.38s 2.05s cubic-bezier(0.3, 1.3, 0.5, 1) forwards,
+    cards-hero-rise 0.32s 2.4s cubic-bezier(0.3, 0.9, 0.4, 1) forwards;
+}
+@keyframes cards-hero-show {
   from {
+    opacity: 0;
+    transform: translate(56px, 22px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translate(56px, 22px) scale(0.6);
+  }
+}
+@keyframes cards-hero-fan {
+  from {
+    opacity: 1;
+    transform: translate(56px, 22px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 30px) scale(0.6);
+  }
+}
+@keyframes cards-hero-rise {
+  from {
+    opacity: 1;
+    transform: translate(0, 30px) scale(0.6);
+  }
+  to {
+    opacity: 1;
     transform: none;
   }
-  to {
-    transform: translateY(-4px) scale(1.3);
+}
+.cards-float {
+  animation: cards-land 0.6s 2.7s ease-out both;
+}
+@keyframes cards-land {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: scale(1.06);
+  }
+  55% {
+    transform: scale(0.98);
   }
 }
-@keyframes card-turn {
+.cards-flip {
+  animation: cards-flip 0.75s 1.95s cubic-bezier(0.3, 0.5, 0.3, 1) both;
+}
+@keyframes cards-flip {
+  0%,
+  55% {
+    transform: perspective(800px) rotateY(0);
+  }
+  100% {
+    transform: perspective(800px) rotateY(900deg);
+  }
+}
+.cards-gleam {
+  animation: cards-gleam 0.8s 2.8s ease-in-out both;
+}
+@keyframes cards-gleam {
   from {
-    transform: rotateY(0);
+    transform: translateX(0);
   }
   to {
-    transform: rotateY(180deg);
+    transform: translateX(200%);
   }
 }
-.magic-card {
-  animation: card-rise 0.6s 1.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+.cards-quiet .cards-gleam {
+  opacity: 0.5;
 }
-.magic-card-turn {
-  animation: card-turn 0.8s 2.1s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+.cards-rays {
+  opacity: 0;
+  animation:
+    cards-rays-in 0.5s 2.6s ease-out forwards,
+    cards-rays-turn 2.2s 2.6s linear forwards;
+}
+@keyframes cards-rays-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cards-rays-turn {
+  from {
+    transform: rotate(0) scale(0.7);
+  }
+  20% {
+    transform: rotate(4deg) scale(1);
+  }
+  to {
+    transform: rotate(22deg) scale(1);
+  }
+}
+.cards-quiet .cards-rays {
+  animation: cards-rays-in 0.8s 2.6s ease-out forwards;
 }

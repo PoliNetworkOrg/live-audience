@@ -1,0 +1,274 @@
+/*
+ * A sealed envelope (envelope.tsx), timed from the mount: in 0–0.65 s, a breath, the seal cracking at
+ * 1.5 s and its halves falling from 1.72 s, the flap opening 1.8–2.25 s, the card out 2.15–2.5 s and
+ * forward 2.5–2.75 s, the value on it at 2.7 s. Every layer of the envelope moves together, turning
+ * round the same point (the middle of the envelope).
+ */
+.envelope-move {
+  transform-origin: 118px 74px;
+  animation:
+    envelope-in 0.7s cubic-bezier(0.25, 1.1, 0.4, 1) both,
+    envelope-tremble 0.3s 1.22s linear forwards,
+    envelope-drop 0.35s 2.2s ease-in-out forwards;
+}
+.envelope-flap-z {
+  z-index: 30;
+  animation:
+    envelope-in 0.7s cubic-bezier(0.25, 1.1, 0.4, 1) both,
+    envelope-tremble 0.3s 1.22s linear forwards,
+    envelope-drop 0.35s 2.2s ease-in-out forwards,
+    envelope-behind 0.45s 1.8s step-end both;
+}
+.envelope-quiet .envelope-move,
+.envelope-quiet .envelope-flap-z {
+  animation-name: envelope-in, envelope-still, envelope-drop;
+}
+.envelope-quiet .envelope-flap-z {
+  animation-name: envelope-in, envelope-still, envelope-drop, envelope-behind;
+}
+@keyframes envelope-in {
+  from {
+    opacity: 0;
+    transform: translate(-170px, 24px) rotate(-14deg);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Something inside wants out. */
+@keyframes envelope-tremble {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: rotate(-1.2deg);
+  }
+  40% {
+    transform: rotate(1.4deg);
+  }
+  60% {
+    transform: rotate(-1.4deg);
+  }
+  80% {
+    transform: rotate(1deg);
+  }
+}
+@keyframes envelope-still {
+  to {
+    transform: none;
+  }
+}
+/* Lowered a little to let the card out. */
+@keyframes envelope-drop {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(14px);
+  }
+}
+/* Once past upright, the open flap goes behind the card. */
+@keyframes envelope-behind {
+  0% {
+    z-index: 30;
+  }
+  50%,
+  100% {
+    z-index: 5;
+  }
+}
+.envelope-flap {
+  transform-origin: 50% 0;
+  animation: envelope-open 0.45s 1.8s cubic-bezier(0.45, 0, 0.3, 1) both;
+}
+@keyframes envelope-open {
+  from {
+    transform: perspective(700px) rotateX(0);
+  }
+  to {
+    transform: perspective(700px) rotateX(180deg);
+  }
+}
+
+/* The seal: a glow while we wait, pressed, cracked, then its halves fall away. */
+.envelope-seal-glow {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: envelope-glow 0.7s 0.8s ease-in-out 2 both;
+}
+@keyframes envelope-glow {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+.envelope-quiet .envelope-seal-glow {
+  display: none;
+}
+.envelope-seal {
+  animation: envelope-press 0.3s 1.45s ease-out both;
+}
+@keyframes envelope-press {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: scale(0.93);
+  }
+}
+.envelope-crack {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+@keyframes envelope-crack {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+.envelope-half-l,
+.envelope-half-r {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.envelope-half-l {
+  animation: envelope-fall-l 0.6s 1.72s ease-in both;
+}
+.envelope-half-r {
+  animation: envelope-fall-r 0.6s 1.74s ease-in both;
+}
+@keyframes envelope-fall-l {
+  0% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-6px, -3px) rotate(-10deg);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-30px, 74px) rotate(-60deg);
+  }
+}
+@keyframes envelope-fall-r {
+  0% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(6px, -2px) rotate(9deg);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(32px, 80px) rotate(52deg);
+  }
+}
+.envelope-crack {
+  animation:
+    envelope-crack 0.2s 1.5s ease-out both,
+    envelope-crack-off 0.1s 1.72s linear forwards;
+}
+@keyframes envelope-crack-off {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The card: up out of the envelope, then forward, in front of it. */
+.envelope-card {
+  z-index: 10;
+  animation:
+    envelope-out 0.35s 2.15s cubic-bezier(0.4, 0, 0.3, 1) both,
+    envelope-forward 0.3s 2.5s cubic-bezier(0.3, 1.3, 0.5, 1) forwards,
+    envelope-front 0.3s 2.5s step-start forwards;
+}
+@keyframes envelope-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-116px);
+  }
+}
+@keyframes envelope-forward {
+  from {
+    transform: translateY(-116px);
+  }
+  to {
+    transform: translateY(-42px) scale(1.16);
+  }
+}
+@keyframes envelope-front {
+  to {
+    z-index: 40;
+  }
+}
+.envelope-value {
+  display: inline-block;
+  opacity: 0;
+  animation: envelope-write 0.35s 2.6s ease-out both;
+}
+@keyframes envelope-write {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+.envelope-gleam {
+  animation: envelope-gleam 0.8s 2.75s ease-in-out both;
+}
+@keyframes envelope-gleam {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+.envelope-quiet .envelope-gleam {
+  display: none;
+}
+.envelope-light {
+  opacity: 0;
+  animation: envelope-light 0.6s 2.45s ease-out forwards;
+}
+@keyframes envelope-light {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
