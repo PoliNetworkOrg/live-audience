@@ -222,7 +222,10 @@ function PeriodRow({
   }
   return (
     <li className="flex flex-wrap items-end gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-white/70 px-3 py-2.5">
-      <span className="hidden self-center text-xs font-medium text-slate-400 tabular-nums sm:inline" aria-hidden>
+      <span
+        className="hidden self-center text-xs font-medium text-slate-400 tabular-nums sm:inline"
+        aria-hidden
+      >
         {position}
       </span>
       <Labeled label={t({ it: "Tema", en: "Theme" })} htmlFor={`${id}-theme`}>
