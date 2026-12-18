@@ -1,0 +1,99 @@
+/* Festa della mamma: azalea petals drifting down, the sprays swaying, the paper heart swinging. */
+
+.mamma-fall {
+  animation: mamma-fall 20s linear infinite;
+}
+@keyframes mamma-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.7), calc(var(--fall, 100svh) * 0.33), 0)
+      rotate(calc(var(--spin, 360deg) * 0.33));
+  }
+  66% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.3), calc(var(--fall, 100svh) * 0.66), 0)
+      rotate(calc(var(--spin, 360deg) * 0.66));
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 360deg));
+  }
+}
+
+/* Petals dropping from the potted azalea. */
+.mamma-drop {
+  animation: mamma-drop 11s linear infinite;
+  opacity: 0;
+}
+@keyframes mamma-drop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0px), 90px) rotate(200deg);
+  }
+}
+
+.mamma-sway {
+  animation: mamma-sway 8s ease-in-out infinite alternate;
+}
+@keyframes mamma-sway {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+
+.mamma-swing {
+  animation: mamma-swing 5.5s ease-in-out infinite alternate;
+}
+@keyframes mamma-swing {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+
+.mamma-twinkle {
+  animation: mamma-twinkle 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes mamma-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mamma-fall,
+  .mamma-drop {
+    display: none;
+  }
+  .mamma-sway,
+  .mamma-swing,
+  .mamma-twinkle {
+    animation: none;
+  }
+  .mamma-twinkle {
+    opacity: 0.7;
+  }
+}

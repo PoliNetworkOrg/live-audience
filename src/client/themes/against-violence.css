@@ -1,0 +1,43 @@
+/* 25 November: the low sun's warmth breathes, the orange ribbon's tails stir; nothing else moves. */
+
+.av-glow {
+  animation: av-glow 7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes av-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.av-tail {
+  animation: av-tail 5.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+.av-tail-late {
+  animation-delay: -2.2s;
+}
+@keyframes av-tail {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-glow,
+  .av-tail {
+    animation: none;
+  }
+}

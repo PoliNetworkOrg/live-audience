@@ -1,0 +1,169 @@
+/* Sant'Ambrogio and the Immacolata: bulbs glowing in turn, the brazier's smoke and sparks, the new bauble swinging. */
+
+.imma-blink {
+  animation: imma-blink 2.4s ease-in-out infinite;
+}
+@keyframes imma-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.imma-twinkle {
+  animation: imma-twinkle 3.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes imma-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.imma-window {
+  animation: imma-window 9s ease-in-out infinite;
+}
+@keyframes imma-window {
+  0%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  70%,
+  85% {
+    opacity: 0.35;
+  }
+}
+
+.imma-glow {
+  animation: imma-glow 1.8s ease-in-out infinite alternate;
+}
+@keyframes imma-glow {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The bauble just hung, swinging from its hook and slowly coming to rest. */
+.imma-swing {
+  animation: imma-swing 6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+@keyframes imma-swing {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  10% {
+    transform: rotate(14deg);
+  }
+  22% {
+    transform: rotate(-10deg);
+  }
+  34% {
+    transform: rotate(6deg);
+  }
+  46% {
+    transform: rotate(-3deg);
+  }
+  58% {
+    transform: rotate(1deg);
+  }
+}
+
+/* Smoke and sparks off the brazier (px are the drawing's own units). */
+.imma-smoke {
+  animation: imma-smoke 4.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+@keyframes imma-smoke {
+  from {
+    transform: translate(0, 4px) scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(6px, -22px) scale(1.7);
+    opacity: 0;
+  }
+}
+
+.imma-spark {
+  animation: imma-spark 2.8s ease-out infinite;
+  opacity: 0;
+}
+@keyframes imma-spark {
+  from {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.8;
+  }
+  to {
+    transform: translate(var(--dx, 0px), -26px);
+    opacity: 0;
+  }
+}
+
+.imma-fall {
+  animation: imma-fall 22s linear infinite;
+}
+@keyframes imma-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 120deg) * 0.5));
+  }
+  92% {
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 120deg));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imma-fall,
+  .imma-spark {
+    animation: none;
+    display: none;
+  }
+  /* The smoke stays as a still, soft curl over the pan. */
+  .imma-smoke {
+    animation: none;
+    opacity: 0.45;
+  }
+  .imma-blink,
+  .imma-twinkle,
+  .imma-window,
+  .imma-glow,
+  .imma-swing {
+    animation: none;
+  }
+  .imma-twinkle {
+    opacity: 0.8;
+  }
+}

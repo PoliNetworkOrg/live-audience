@@ -34,7 +34,13 @@ export interface ActivityUI<Config = unknown, Response = unknown, Results = unkn
 
 /** The decided draw of types whose results carry one, and whether this person won it. */
 export type AudienceOutcome<Results> = Results extends { draw: infer Draw }
-  ? { draw: NonNullable<Draw>; youWon: boolean; points: number | null }
+  ? {
+      draw: NonNullable<Draw>
+      youWon: boolean
+      /** A wheel spun again: this person won one of the spins before. */
+      youWonBefore?: boolean
+      points: number | null
+    }
   : never
 
 export function defineActivityUI<Config, Response, Results, Live = unknown>(

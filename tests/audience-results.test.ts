@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { poll } from "../src/activities/poll/definition.ts"
 import { PHONE_BANDS, purchaseInterest } from "../src/activities/purchase-interest/definition.ts"
 import { REVEAL_KINDS, revealFor } from "../src/activities/reveal.ts"
-import { PHONE_WHEEL_NAMES, wheel } from "../src/activities/wheel/definition.ts"
+import { PHONE_WHEEL_NAMES, phoneWheel, wheel } from "../src/activities/wheel/definition.ts"
 import { PHONE_CLOUD_WORDS, wordCloud } from "../src/activities/word-cloud/definition.ts"
 
 const entry = <R>(userId: string, response: R) => ({
@@ -37,14 +37,24 @@ describe("live results on phones", () => {
     const entries = Array.from({ length: 30 }, (_, index) => entry(String(index), {}))
     const results = wheel.aggregate({ prompt: "?" }, entries)
     const shared = wheel.audienceResults?.(
-      { ...results, draw: { winner: { name: "Name 2" }, index: 2, drawnAt: 1 } },
+      {
+        ...results,
+        draw: { winner: { name: "Name 2" }, index: 2, drawnAt: 1, earlier: [{ name: "Name 7", index: 7 }] },
+      },
       { open: false },
     )
-    expect(shared).toEqual({
-      total: 30,
-      names: results.names.slice(-PHONE_WHEEL_NAMES),
-      winner: "Name 2",
+    // The winners stay on it, in the order people joined, with the latest names after them.
+    const names = ["Name 2", "Name 7", ...results.names.slice(-(PHONE_WHEEL_NAMES - 2))]
+    expect(shared).toEqual({ total: 30, names, winner: "Name 2", winnerAt: 0, earlier: ["Name 7"] })
+  })
+
+  it("tells phones where the winner sits on their wheel, even among equal names", () => {
+    const names = ["Mario", "Ada", "Mario"]
+    expect(phoneWheel(names, { winner: { name: "Mario" }, index: 2, drawnAt: 1 })).toEqual({
+      names,
+      winnerAt: 2,
     })
+    expect(phoneWheel(names, null)).toEqual({ names, winnerAt: null })
   })
 
   it("shows purchase interest only once answers close, with the most chosen price bands", () => {

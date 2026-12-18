@@ -1,0 +1,202 @@
+/* Pesce d'aprile: paper waves rocking, fish swimming and leaping, the prank behind the student's back. */
+
+.pesce-wave {
+  animation: pesce-wave 7s ease-in-out infinite alternate;
+}
+.pesce-wave-back {
+  animation: pesce-wave 9s ease-in-out infinite alternate-reverse;
+}
+@keyframes pesce-wave {
+  from {
+    transform: translateX(-2.5%);
+  }
+  to {
+    transform: translateX(2.5%);
+  }
+}
+
+.pesce-swim {
+  animation: pesce-swim 5s ease-in-out infinite alternate;
+}
+@keyframes pesce-swim {
+  from {
+    transform: translate(-10px, 3px) rotate(-4deg);
+  }
+  to {
+    transform: translate(10px, -2px) rotate(4deg);
+  }
+}
+
+.pesce-bob {
+  animation: pesce-bob 3.6s ease-in-out infinite alternate;
+  transform-origin: 50% 100%;
+}
+@keyframes pesce-bob {
+  from {
+    transform: translateY(1px) rotate(-6deg);
+  }
+  to {
+    transform: translateY(-3px) rotate(5deg);
+  }
+}
+
+.pesce-drift {
+  animation: pesce-drift 24s ease-in-out infinite alternate;
+}
+@keyframes pesce-drift {
+  from {
+    transform: translateX(-10px);
+  }
+  to {
+    transform: translateX(12px);
+  }
+}
+
+.pesce-turn {
+  animation: pesce-turn 40s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes pesce-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* PoliNetwork's blue fish: hidden behind a wave, then every 10 s a leap out and a dive back in. */
+.pesce-leap {
+  animation: pesce-leap 10s infinite;
+  transform: translate(0, 3.5rem);
+}
+@keyframes pesce-leap {
+  0%,
+  62% {
+    transform: translate(0, 3.5rem) rotate(-40deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  71% {
+    transform: translate(2.75rem, -1.5rem) rotate(-8deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  80%,
+  100% {
+    transform: translate(5.5rem, 3.5rem) rotate(40deg);
+  }
+}
+
+/* The student's back: the taped fish sways, they glance round, the sneaking hand pulls back. */
+.pesce-wiggle {
+  animation: pesce-wiggle 2.8s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes pesce-wiggle {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+.pesce-sneak {
+  animation: pesce-sneak 9s infinite;
+  transform: translateX(70px);
+}
+@keyframes pesce-sneak {
+  0%,
+  20% {
+    transform: translateX(70px);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.5, 1);
+  }
+  42% {
+    transform: translateX(-2px);
+    animation-timing-function: ease-in-out;
+  }
+  52% {
+    transform: translateX(-8px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4);
+  }
+  58%,
+  100% {
+    transform: translateX(70px);
+  }
+}
+
+.pesce-look {
+  animation: pesce-look 9s infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes pesce-look {
+  0%,
+  50% {
+    transform: rotate(0deg);
+  }
+  54%,
+  66% {
+    transform: rotate(7deg);
+  }
+  72%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.pesce-fall {
+  animation: pesce-fall 18s linear infinite;
+}
+@keyframes pesce-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.5), calc(var(--fall, 100svh) * 0.25), 0)
+      rotate(calc(var(--spin, 120deg) * 0.4));
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 120deg) * -0.2));
+  }
+  75% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.3), calc(var(--fall, 100svh) * 0.75), 0)
+      rotate(calc(var(--spin, 120deg) * 0.6));
+  }
+  92% {
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 120deg));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pesce-fall {
+    animation: none;
+    display: none;
+  }
+  /* Still: the blue fish caught mid-leap, the hand out of sight. */
+  .pesce-leap {
+    animation: none;
+    transform: translate(2.75rem, -1.5rem) rotate(-8deg);
+  }
+  .pesce-sneak {
+    animation: none;
+    transform: translateX(70px);
+  }
+  .pesce-wave,
+  .pesce-wave-back,
+  .pesce-swim,
+  .pesce-bob,
+  .pesce-drift,
+  .pesce-turn,
+  .pesce-wiggle,
+  .pesce-look {
+    animation: none;
+  }
+}
