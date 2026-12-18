@@ -1,11 +1,14 @@
 import type { CSSProperties } from "react"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./summer.css"
 
 /**
  * Summer by the sea: a high sun over a turquoise bay, a hazy headland, gulls gliding, and a beach
  * of warm sand under striped ombrelloni. Turquoise and coral, with the sun's gold as the accent.
+ * PoliNetwork has its spot on the beach: an ombrellone in its blue and white with the logo on the
+ * canopy, a beach ball with the logo, a surfboard planted in the sand.
  */
 
 const SEA = {
@@ -96,11 +99,14 @@ function Umbrella({
   far = 0,
   tilt = -5,
   shadow = true,
+  logo = false,
 }: {
   stripe: string
   far?: number
   tilt?: number
   shadow?: boolean
+  /** PoliNetwork's logo printed on the white panel left of the middle, the one facing us. */
+  logo?: boolean
 }) {
   const id = useSvgId("ombrellone")
   const fade = (color: string) => (far ? mix(color, SEA.haze, 100 - far) : color)
@@ -153,6 +159,11 @@ function Umbrella({
           <path key={d} d={d} fill={i % 2 ? cream : tint} />
         ))}
         <g clipPath={`url(#${id}-c)`}>
+          {logo && (
+            <g transform="translate(50.2 35.2) rotate(-4) scale(0.86 1)">
+              <PnLogo size={15.4} rim={null} disc={fade(PN.blue)} />
+            </g>
+          )}
           <rect x="0" y="8" width="120" height="50" fill={`url(#${id}-v)`} />
           <rect x="0" y="8" width="120" height="50" fill={`url(#${id}-t)`} />
           <ellipse cx="40" cy="26" rx="20" ry="8" fill={`url(#${id}-h)`} transform="rotate(-18 40 26)" />
@@ -176,8 +187,8 @@ function Umbrella({
 
 // ---- a beach ball and a towel ------------------------------------------------------------------
 
-/** A beach ball centred on (0, 0), 10 across the radius. */
-function BeachBall() {
+/** A beach ball centred on (0, 0), 10 across the radius; PoliNetwork's is blue and white, with the logo. */
+function BeachBall({ pn = false }: { pn?: boolean }) {
   const id = useSvgId("ball")
   return (
     <g>
@@ -199,9 +210,17 @@ function BeachBall() {
       <ellipse cx="3" cy="10" rx="11" ry="2.4" fill={`url(#${id}-s)`} />
       <g clipPath={`url(#${id}-c)`}>
         <circle r="10" fill={SEA.cream} />
-        <path d="M2.5 -10 C-13 -6 -13 6 -2.5 10 C-7 4 -6.5 -4 2.5 -10 Z" fill={SEA.coral} />
-        <path d="M2.5 -10 C5.5 -4 4.5 4 -2.5 10 C9 7 13 -4 2.5 -10 Z" fill={SEA.sea} />
-        <path d="M-2.5 10 C-6 11 -11 6 -11 6 L-11 14 H6 Z" fill={SEA.gold} />
+        <path d="M2.5 -10 C-13 -6 -13 6 -2.5 10 C-7 4 -6.5 -4 2.5 -10 Z" fill={pn ? PN.blue : SEA.coral} />
+        <path
+          d="M2.5 -10 C5.5 -4 4.5 4 -2.5 10 C9 7 13 -4 2.5 -10 Z"
+          fill={pn ? mix(PN.blue, "white", 55) : SEA.sea}
+        />
+        <path d="M-2.5 10 C-6 11 -11 6 -11 6 L-11 14 H6 Z" fill={pn ? PN.navy : SEA.gold} />
+        {pn && (
+          <g transform="translate(-0.6 -0.4) rotate(-14) scale(0.82 1)">
+            <PnLogo size={7.6} rim={null} dotted={false} />
+          </g>
+        )}
         <circle r="10" fill={`url(#${id}-v)`} />
       </g>
       <ellipse cx="2.2" cy="-9.2" rx="2" ry="1.2" fill={SEA.gold} transform="rotate(-20 2.2 -9.2)" />
@@ -247,6 +266,53 @@ function Towel({ color }: { color: string }) {
       />
       <path d="M12 0 L84 0 L84 16 L0 16 Z" fill={`url(#${id}-v)`} />
       <path d="M0.6 16 H84" stroke={SEA.navy} strokeOpacity="0.15" strokeWidth="1" />
+    </g>
+  )
+}
+
+/**
+ * PoliNetwork's surfboard planted upright in the sand: white, a blue stripe down its length and the
+ * logo near the nose. viewBox 0 0 30 100, its tail buried at (15, 96).
+ */
+function Surfboard() {
+  const id = useSvgId("surf")
+  const board = "M15 2 C24 14 26 40 25 62 C24.4 76 22 88 20 96 H10 C8 88 5.6 76 5 62 C4 40 6 14 15 2 Z"
+  return (
+    <g>
+      <defs>
+        <linearGradient id={`${id}-v`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="white" stopOpacity="0.5" />
+          <stop offset="0.45" stopColor="white" stopOpacity="0" />
+          <stop offset="1" stopColor={SEA.navy} stopOpacity="0.22" />
+        </linearGradient>
+        <clipPath id={`${id}-c`}>
+          <path d={board} />
+        </clipPath>
+        <radialGradient id={`${id}-s`}>
+          <stop offset="0" stopColor={SEA.goldDeep} stopOpacity="0.45" />
+          <stop offset="1" stopColor={SEA.goldDeep} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="24" cy="96" rx="16" ry="3" fill={`url(#${id}-s)`} />
+      <path d={board} fill={SEA.cream} />
+      <g clipPath={`url(#${id}-c)`}>
+        <path d="M11.6 0 H18.4 V100 H11.6 Z" fill={PN.blue} />
+        <path d="M10 0 H11 V100 H10 Z M19 0 H20 V100 H19 Z" fill={PN.navy} />
+        <rect x="0" y="0" width="30" height="100" fill={`url(#${id}-v)`} />
+      </g>
+      <path d={board} stroke={SEA.navy} strokeOpacity="0.2" strokeWidth="0.8" fill="none" />
+      <PnLogo x={15} y={28} size={13} />
+      <path
+        d="M8.6 18 C9.6 12 11.6 7.6 14 4.6"
+        stroke="white"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        opacity="0.8"
+        fill="none"
+      />
+      {/* Sand heaped round the buried tail. */}
+      <path d="M4 97 Q15 88 26 97 Z" fill={SEA.sandDeep} opacity="0.8" />
+      <path d="M6 96 Q15 90 24 96" stroke="white" strokeOpacity="0.5" strokeWidth="0.8" fill="none" />
     </g>
   )
 }
@@ -546,7 +612,7 @@ function Sailboat() {
 /** Where things stand on the beach: side, distance from the edge, height (% of the beach), size. */
 const FAR_UMBRELLAS = [
   { left: "30%", bottom: "70%", width: 22, stripe: SEA.sea },
-  { left: "47%", bottom: "68%", width: 28, stripe: SEA.coral },
+  { left: "47%", bottom: "68%", width: 28, stripe: PN.blue },
   { left: "63%", bottom: "71%", width: 22, stripe: SEA.gold },
 ]
 
@@ -649,7 +715,7 @@ function Beach() {
           <Umbrella stripe={spot.stripe} far={55} tilt={0} shadow={false} />
         </svg>
       ))}
-      {/* Up close: a towel under a turquoise umbrella on the right, a coral one on the left. */}
+      {/* Up close: a towel under PoliNetwork's umbrella on the right, a coral one on the left. */}
       <svg
         aria-hidden
         viewBox="0 0 170 160"
@@ -660,7 +726,7 @@ function Beach() {
           <Towel color={SEA.sea} />
         </g>
         <g transform="translate(40 -4)">
-          <Umbrella stripe={SEA.teal} tilt={6} />
+          <Umbrella stripe={PN.blue} tilt={6} logo />
         </g>
       </svg>
       <svg
@@ -677,7 +743,15 @@ function Beach() {
         className="absolute"
         style={{ left: "40%", bottom: "6%", width: 30, height: 28 }}
       >
-        <BeachBall />
+        <BeachBall pn />
+      </svg>
+      <svg
+        aria-hidden
+        viewBox="0 0 30 100"
+        className="absolute"
+        style={{ left: "27%", bottom: "5%", width: 30, transform: "rotate(-8deg)" }}
+      >
+        <Surfboard />
       </svg>
     </div>
   )
@@ -905,11 +979,11 @@ function Hero() {
         </g>
         <g transform="translate(111.6 59.3) scale(0.88)">
           <g className="summer-sway">
-            <Umbrella stripe={SEA.coral} tilt={-4} />
+            <Umbrella stripe={PN.blue} tilt={-4} logo />
           </g>
         </g>
         <g transform="translate(66 182) scale(1.25)">
-          <BeachBall />
+          <BeachBall pn />
         </g>
         {/* A starfish and a shell in the sand. */}
         <g transform="translate(98 196) rotate(-12) scale(0.7)">
@@ -938,7 +1012,7 @@ function Hero() {
 
 // ---- small pieces ------------------------------------------------------------------------------
 
-/** A straw sun hat with a coral ribbon, for the piggy bank and friends. */
+/** A straw sun hat with a PoliNetwork-blue ribbon, for the piggy bank and friends. */
 function Topper() {
   const straw = useSvgId("straw")
   const crown = useSvgId("straw-crown")
@@ -957,9 +1031,9 @@ function Topper() {
           <stop offset="1" stopColor={SEA.strawDeep} />
         </linearGradient>
         <linearGradient id={ribbon} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor={SEA.coralLight} />
-          <stop offset="0.5" stopColor={SEA.coral} />
-          <stop offset="1" stopColor={SEA.coralDeep} />
+          <stop offset="0" stopColor={mix(PN.blue, "white", 55)} />
+          <stop offset="0.5" stopColor={PN.blue} />
+          <stop offset="1" stopColor={PN.navy} />
         </linearGradient>
       </defs>
       <ellipse cx="0" cy="-1" rx="15.5" ry="4.6" fill={`url(#${straw})`} />
@@ -983,10 +1057,7 @@ function Topper() {
         <path d="M-6.6 -10 C-2.4 -9 2.4 -9 6.6 -10" />
       </g>
       <path d="M-8.1 -5.2 C-3 -3.6 3 -3.6 8.1 -5.2 L8 -2.6 C3 -1 -3 -1 -8 -2.6 Z" fill={`url(#${ribbon})`} />
-      <path
-        d="M5.6 -3.6 C8 -2 9.2 0.6 8.6 3.4 L6.8 2.2 L5.6 3.6 C5.8 1 5.4 -1.4 4.6 -3.2 Z"
-        fill={SEA.coralDeep}
-      />
+      <path d="M5.6 -3.6 C8 -2 9.2 0.6 8.6 3.4 L6.8 2.2 L5.6 3.6 C5.8 1 5.4 -1.4 4.6 -3.2 Z" fill={PN.navy} />
       <path
         d="M-5 -11.4 C-3 -12.6 -1 -12.9 1 -12.8"
         stroke="white"
@@ -1060,7 +1131,7 @@ export const summerLook: Look = {
       // A shade deeper than `coral`, so the small white names read well (4.5:1).
       { fill: "oklch(54% 0.165 32)", text: "white" },
       { fill: SEA.lagoon, text: SEA.navy },
-      { fill: "oklch(50% 0.1 210)", text: "white" },
+      { fill: PN.blue, text: "white" },
       { fill: SEA.goldLight, text: SEA.navy },
     ],
     mine: { fill: SEA.gold, text: SEA.navy },
@@ -1068,7 +1139,7 @@ export const summerLook: Look = {
     seam: SEA.cream,
     bulbs: [SEA.gold, "white", SEA.coralLight, SEA.lagoon],
   },
-  confetti: [SEA.coral, SEA.sea, SEA.gold, SEA.lagoon, "white", SEA.coralLight, SEA.teal],
+  confetti: [SEA.coral, SEA.sea, SEA.gold, SEA.lagoon, "white", PN.blue, SEA.teal],
   bars: {
     mine: stripes(SEA.coral, SEA.coralLight),
     other: stripes(SEA.shallow, SEA.lagoon),

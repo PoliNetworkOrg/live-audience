@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PN_DOTTED, PN_LINKS, PN_NODES, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./halloween.css"
 
@@ -8,7 +9,9 @@ import "./halloween.css"
  * Halloween: a near-black violet night under a huge harvest moon crossed by bats, a crooked tree and
  * a haunted house on the hill, a graveyard of glowing jack-o'-lanterns where a witch stirs her
  * cauldron, a skeleton and a vampire stroll past and ghosts drift by. Pumpkin orange as the main hue,
- * a glowing violet as the precious accent, candy corn falling.
+ * a glowing violet as the precious accent, candy corn falling. PoliNetwork haunts it too: the big
+ * pumpkin on the waiting screen has the logo's network carved in it, lit from inside, a ghost floats
+ * by with a PoliNetwork lollipop, and PoliNetwork sweets fill the cauldron and fall with the corn.
  */
 
 const H = {
@@ -76,19 +79,65 @@ const LOBES = [
 const FACE =
   "M-28 -4 L-9 -4 L-17 -21 Z M9 -4 L28 -4 L17 -21 Z M-5 7 L5 7 L0 0 Z M-31 11 C-24 31 24 31 31 11 C26 14 22 15 18 15 L17 20 L11 20 L10 16 C4 16.6 -4 16.6 -10 16 L-11 20 L-17 20 L-18 15 C-22 15 -26 14 -31 11 Z"
 
+/** How big PoliNetwork's network is carved into a pumpkin, and how low its centre sits. */
+const CUT_SCALE = 4.1
+const CUT_DROP = 2
+
 /**
- * A pumpkin centred on (0, 0), about 104 wide and 74 tall, its stem up to y −54. `lit` carves its
- * face and lights a candle inside; `dim` darkens it for the night (0–1); `flicker` makes the candle
- * waver.
+ * PoliNetwork's network as cuts in a pumpkin's skin, in the pumpkin's coordinates: the nodes are
+ * round holes, the solid links slits, the dotted links a row of drilled holes. `grow` widens every
+ * cut a little (for the dark rim round them).
+ */
+function NetworkCut({ fill, grow = 0 }: { fill: string; grow?: number }) {
+  return (
+    <g transform={`translate(0 ${CUT_DROP}) scale(${CUT_SCALE})`}>
+      {PN_LINKS.map(([a, b]) => (
+        <line
+          key={`${a}-${b}`}
+          x1={PN_NODES[a].x}
+          y1={PN_NODES[a].y}
+          x2={PN_NODES[b].x}
+          y2={PN_NODES[b].y}
+          stroke={fill}
+          strokeWidth={0.78 + grow}
+          strokeLinecap="round"
+        />
+      ))}
+      {PN_DOTTED.map(([a, b]) => (
+        <line
+          key={`${a}-${b}`}
+          x1={PN_NODES[a].x}
+          y1={PN_NODES[a].y}
+          x2={PN_NODES[b].x}
+          y2={PN_NODES[b].y}
+          stroke={fill}
+          strokeWidth={0.52 + grow}
+          strokeLinecap="round"
+          strokeDasharray="0.01 1.05"
+        />
+      ))}
+      {PN_NODES.map((node) => (
+        <circle key={node.x} cx={node.x} cy={node.y} r={node.r * 1.3 + grow / 2} fill={fill} />
+      ))}
+    </g>
+  )
+}
+
+/**
+ * A pumpkin centred on (0, 0), about 104 wide and 74 tall, its stem up to y −54. `lit` carves it
+ * and lights a candle inside: a grinning face, or with `carve="network"` PoliNetwork's network in a
+ * shaved ring; `dim` darkens it for the night (0–1); `flicker` makes the candle waver.
  */
 function Pumpkin({
   lit = false,
   dim = 0,
   flicker = false,
+  carve = "face",
 }: {
   lit?: boolean
   dim?: number
   flicker?: boolean
+  carve?: "face" | "network"
 }) {
   const id = useSvgId("pumpkin")
   return (
@@ -123,6 +172,19 @@ function Pumpkin({
           <clipPath id={`${id}-face`}>
             <path d={FACE} />
           </clipPath>
+        )}
+        {lit && carve === "network" && (
+          <>
+            <mask id={`${id}-net`} maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120">
+              <NetworkCut fill="white" />
+            </mask>
+            {/* The candlelight, in the network's own (scaled) units. */}
+            <radialGradient id={`${id}-net-fire`} gradientUnits="userSpaceOnUse" cx="0" cy="1.6" r="7.4">
+              <stop offset="0" stopColor={H.flame} />
+              <stop offset="0.5" stopColor={H.ember} />
+              <stop offset="1" stopColor={H.pumpkinLight} />
+            </radialGradient>
+          </>
         )}
       </defs>
       {/* The stem, curved and ridged, and a curl of vine. */}
@@ -186,7 +248,34 @@ function Pumpkin({
       />
       {/* The stem's dimple. */}
       <ellipse cx="1" cy="-34" rx="7" ry="2.4" fill={darker(H.pumpkinDeep, 30)} opacity="0.45" />
-      {lit && (
+      {lit && carve === "network" && (
+        <>
+          {/* The logo's ring, shaved into the skin (not cut through), glowing faintly. */}
+          <circle
+            cy={CUT_DROP}
+            r="28.5"
+            fill="none"
+            stroke={H.pumpkinLight}
+            strokeWidth="3.4"
+            opacity={0.75 - dim * 0.3}
+          />
+          <circle cy={CUT_DROP} r="28.5" fill="none" stroke={H.ember} strokeWidth="1.4" opacity="0.6" />
+          <NetworkCut fill={darker(H.pumpkinDeep, 40)} grow={0.32} />
+          {/* The cuts: the pumpkin's wall at the top of each hole, the candlelight beyond. */}
+          <g mask={`url(#${id}-net)`}>
+            <rect x="-34" y="-30" width="68" height="62" fill={darker(H.pumpkinDeep, 55)} />
+            <g transform="translate(0.8 2.4)">
+              <NetworkCut fill={`url(#${id}-net-fire)`} />
+              {flicker && (
+                <g className="halloween-flicker">
+                  <NetworkCut fill={H.flame} />
+                </g>
+              )}
+            </g>
+          </g>
+        </>
+      )}
+      {lit && carve === "face" && (
         <>
           {/* The cut: the wall of the pumpkin at the top of each hole, the candlelight beyond. */}
           <g clipPath={`url(#${id}-face)`}>
@@ -231,8 +320,11 @@ function PumpkinGlow({ r, flicker = false }: { r: number; flicker?: boolean }) {
 const GHOST_BODY =
   "M2 -30 C16 -30 23 -18 22 -3 C21 8 18 16 12 22 C8 26 3 27 -2 25 C-6 30 -12 30 -16 27 C-20 30 -27 29 -31 25 C-25 23 -21 17 -20 9 L-20 -4 C-20 -19 -12 -30 2 -30 Z"
 
-/** A little ghost centred on (0, 0), about 54 wide and 60 tall, drifting right, its tail trailing. */
-function Ghost() {
+/**
+ * A little ghost centred on (0, 0), about 54 wide and 60 tall, drifting right, its tail trailing.
+ * With `treat`, it carries a PoliNetwork lollipop in its front hand.
+ */
+function Ghost({ treat = false }: { treat?: boolean }) {
   const id = useSvgId("ghost")
   return (
     <g>
@@ -256,6 +348,11 @@ function Ghost() {
       <path d="M-19 -4 C-26 -6 -30 -1 -27 3 C-25 5 -22 4 -19.5 2 Z" fill={H.mist} />
       <path d={GHOST_BODY} fill={`url(#${id}-sheet)`} />
       <path d={GHOST_BODY} fill={`url(#${id}-shade)`} />
+      {treat && (
+        <g transform="translate(31 -14) rotate(18) scale(0.62)">
+          <PnLollipop />
+        </g>
+      )}
       <path d="M21 -3 C28 -6 32 -1 29 3 C27 5 24 4 21 2 Z" fill={H.ghost} />
       <path d="M29 3 C27 5 24 4 21 2" stroke={H.boneShade} strokeWidth="0.8" fill="none" opacity="0.6" />
       <path
@@ -906,6 +1003,50 @@ function Lollipop() {
   )
 }
 
+/** PoliNetwork's lollipop: the logo as its disc, wrapped in cellophane, the stick going down. */
+function PnLollipop() {
+  return (
+    <g>
+      <path d="M0 10 V44" stroke={H.bone} strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M0 10 V44" stroke={H.boneShade} strokeWidth="0.8" transform="translate(0.8 0)" />
+      <circle r="15" fill={H.mist} opacity="0.18" />
+      <PnLogo size={27} />
+      <ellipse
+        cx="-5.4"
+        cy="-6.6"
+        rx="4.4"
+        ry="2"
+        fill="white"
+        opacity="0.4"
+        transform="rotate(-35 -5.4 -6.6)"
+      />
+      {/* The cellophane twisted round the stick, with a violet ribbon. */}
+      <path d="M-5 14 C-2 11 2 11 5 14 L3 17 C1 16 -1 16 -3 17 Z" fill={H.mist} opacity="0.55" />
+      <path d="M-3.4 15.6 C-1 14.6 1 14.6 3.4 15.6" stroke={H.violet} strokeWidth="1.4" fill="none" />
+    </g>
+  )
+}
+
+/** A PoliNetwork sweet: the logo in a blue wrapper, its twisted ends fanned, about 26 wide. */
+function PnWrapped() {
+  return (
+    <g>
+      <path
+        d="M-6 -1 L-13 -6 C-14 -2 -14 2 -13 6 L-6 1 Z M6 -1 L13 -6 C14 -2 14 2 13 6 L6 1 Z"
+        fill={mix(PN.blue, "white", 60)}
+      />
+      <path
+        d="M-6 0 L-12 -3 M-6 0 L-12 3 M6 0 L12 -3 M6 0 L12 3"
+        stroke={PN.navy}
+        strokeWidth="0.6"
+        opacity="0.6"
+      />
+      <PnLogo size={14.4} />
+      <ellipse cx="-3" cy="-3.2" rx="2.2" ry="1" fill="white" opacity="0.5" transform="rotate(-30 -3 -3.2)" />
+    </g>
+  )
+}
+
 // ---- the scene ---------------------------------------------------------------------------------
 
 const STARS = Array.from({ length: 18 }, (_, i) => ({
@@ -922,7 +1063,8 @@ function falling(count: number, salt: number, fall: string) {
     const layer = i % 3
     return {
       left: round(3 + scatter(i, salt) * 94),
-      kind: scatter(i, salt + 6) > 0.75 ? ("star" as const) : ("corn" as const),
+      kind:
+        i % 4 === 1 ? ("pn" as const) : scatter(i, salt + 6) > 0.75 ? ("star" as const) : ("corn" as const),
       size: [12, 15, 19][layer] as number,
       opacity: [0.65, 0.85, 1][layer] as number,
       duration: round(([24, 19, 15][layer] as number) + scatter(i, salt + 2) * 5),
@@ -937,7 +1079,7 @@ function falling(count: number, salt: number, fall: string) {
 const SCENE_CANDY = falling(8, 13, "calc(100svh + 3rem)")
 const BOX_CANDY = falling(11, 29, "18rem")
 
-/** Candy corn and little violet sparks tumbling down. */
+/** Candy corn, PoliNetwork sweets and little violet sparks tumbling down. */
 function CandyFall({ items }: { items: ReturnType<typeof falling> }) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -963,7 +1105,15 @@ function CandyFall({ items }: { items: ReturnType<typeof falling> }) {
             } as CSSProperties
           }
         >
-          {item.kind === "star" ? <path d={SPARKLE_PATH} fill={H.lilac} /> : <CandyCorn />}
+          {item.kind === "star" ? (
+            <path d={SPARKLE_PATH} fill={H.lilac} />
+          ) : item.kind === "pn" ? (
+            <g transform="translate(10 10) scale(0.74)">
+              <PnWrapped />
+            </g>
+          ) : (
+            <CandyCorn />
+          )}
         </svg>
       ))}
     </div>
@@ -1054,13 +1204,13 @@ const STONES = [
 ] as const
 
 const PUMPKINS = [
-  { left: "27%", bottom: 8, width: 40, lit: true, delay: 0 },
-  { left: "47%", bottom: 22, width: 22, lit: false, delay: 0 },
-  { left: "64%", bottom: 6, width: 32, lit: true, delay: -1.3 },
-  { left: "92%", bottom: 12, width: 44, lit: true, delay: -2.1 },
+  { left: "27%", bottom: 8, width: 40, lit: true, delay: 0, pn: false },
+  { left: "47%", bottom: 22, width: 22, lit: false, delay: 0, pn: false },
+  { left: "64%", bottom: 6, width: 32, lit: true, delay: -1.3, pn: false },
+  { left: "92%", bottom: 12, width: 44, lit: true, delay: -2.1, pn: true },
 ]
 
-function ScenePumpkin({ left, bottom, width, lit, delay }: (typeof PUMPKINS)[number]) {
+function ScenePumpkin({ left, bottom, width, lit, delay, pn }: (typeof PUMPKINS)[number]) {
   return (
     <svg
       aria-hidden
@@ -1070,7 +1220,7 @@ function ScenePumpkin({ left, bottom, width, lit, delay }: (typeof PUMPKINS)[num
       overflow="visible"
     >
       {lit && <PumpkinGlow r={74} flicker />}
-      <Pumpkin lit={lit} dim={0.22} flicker={lit} />
+      <Pumpkin lit={lit} dim={0.22} flicker={lit} carve={pn ? "network" : "face"} />
     </svg>
   )
 }
@@ -1240,7 +1390,7 @@ function Scene() {
             <div className="absolute left-full h-14 w-14">
               <div className="halloween-float size-full">
                 <svg aria-hidden viewBox="-40 -40 80 80" className="block size-full" overflow="visible">
-                  <Ghost />
+                  <Ghost treat />
                 </svg>
               </div>
             </div>
@@ -1264,14 +1414,17 @@ const HERO_STARS = [
 /** What fills the cauldron, back to front. */
 const SWEETS = [
   { x: 38, y: 146, kind: "lolly", rotate: -14 },
+  { x: 58, y: 142, kind: "pnLolly", rotate: 16 },
   { x: 56, y: 153, kind: "corn", rotate: 18 },
   { x: 30, y: 158, kind: "orange", rotate: -20 },
-  { x: 47, y: 159, kind: "violet", rotate: 12 },
+  { x: 47, y: 159, kind: "pn", rotate: 12 },
   { x: 64, y: 159, kind: "corn", rotate: -8 },
 ] as const
 
 function HeroSweet({ kind }: { kind: (typeof SWEETS)[number]["kind"] }) {
   if (kind === "lolly") return <Lollipop />
+  if (kind === "pnLolly") return <PnLollipop />
+  if (kind === "pn") return <PnWrapped />
   if (kind === "corn")
     return (
       <g transform="scale(0.8) translate(-10 -10)">
@@ -1415,13 +1568,17 @@ function Hero() {
           <Headstone shape="round" />
         </svg>
 
-        {/* The big jack-o'-lantern, and a small plain pumpkin beside it. */}
+        {/* The big lantern, PoliNetwork's network carved in it, and a small jack-o'-lantern beside. */}
         <g transform="translate(124 154) scale(0.86)">
           <PumpkinGlow r={86} flicker />
-          <Pumpkin lit flicker />
+          <Pumpkin lit flicker carve="network" />
         </g>
-        <g transform="translate(190 176) scale(0.42) rotate(-6)">
-          <Pumpkin />
+        <g
+          transform="translate(190 176) scale(0.42) rotate(-6)"
+          style={{ "--flicker": "-1.1s" } as CSSProperties}
+        >
+          <PumpkinGlow r={70} flicker />
+          <Pumpkin lit flicker />
         </g>
 
         {/* The cauldron full of sweets: its mouth behind them, its body and front lip in front. */}
@@ -1463,7 +1620,7 @@ function Hero() {
         {/* A little ghost floating out of the window, over the frame. */}
         <g transform="translate(206 104) scale(0.62)">
           <g className="halloween-float">
-            <Ghost />
+            <Ghost treat />
           </g>
         </g>
         {HERO_STARS.map((star) => (
@@ -1525,7 +1682,7 @@ export const halloweenLook: Look = {
       { fill: H.pumpkin, text: H.night },
       { fill: H.violetDeep, text: H.white },
       { fill: H.bone, text: H.ink },
-      { fill: H.plum, text: H.white },
+      { fill: PN.blue, text: H.white },
       { fill: H.pumpkinLight, text: H.night },
     ],
     mine: { fill: H.lilac, text: H.night },
@@ -1533,7 +1690,7 @@ export const halloweenLook: Look = {
     seam: H.pumpkinLight,
     bulbs: [H.ember, H.pumpkin, H.lilac, H.bone],
   },
-  confetti: [H.pumpkin, H.violet, H.night, H.bone, H.ember, H.lilac, H.pumpkinDeep],
+  confetti: [H.pumpkin, H.violet, PN.blue, H.bone, H.ember, H.lilac, H.pumpkinDeep],
   bars: {
     mine: stripes(H.pumpkin, "oklch(64% 0.18 46)"),
     other: stripes(H.purple, "oklch(42% 0.14 303)"),

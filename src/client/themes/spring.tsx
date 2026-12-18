@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./spring.css"
 
@@ -7,7 +8,9 @@ import "./spring.css"
  * Spring, everything in bloom: a fresh morning sky over rolling green hills dotted with blossoming
  * trees, cherry branches reaching in, petals drifting down and brimstone butterflies; on the waiting
  * screen a bed of tulips under a flowering branch. Fresh greens, blossom pink as the precious accent,
- * with butter yellow and lilac in support.
+ * with butter yellow and lilac in support. PoliNetwork blooms too: its flowers, white and blue petals
+ * round the logo, open one petal at a time on the waiting screen and in the meadow, blue daisies
+ * grow among the white ones and a PoliNetwork-blue butterfly flutters by.
  */
 
 const SP = {
@@ -383,16 +386,31 @@ const FOREWING = "M0 -1 C3 -9 12 -13 15.5 -8.5 C17.4 -5.6 13 0.4 0.6 0.8 Z"
 const HINDWING = "M0.4 0.6 C8 0.6 12.4 4.6 10.6 8.8 C9 12 3.6 9.6 0 3 Z"
 
 /** A brimstone, seen from above, centred on (0, 0) and about 34 wide; its wings beat. */
-function Butterfly({ lilac = false }: { lilac?: boolean }) {
+type Wing = "butter" | "lilac" | "pn"
+const WINGS: Record<Wing, [string, string]> = {
+  butter: [SP.butter, SP.gold],
+  lilac: [SP.lilac, SP.lilacDeep],
+  pn: [mix(PN.blue, "white", 55), PN.blue],
+}
+
+function Butterfly({ wing = "butter" }: { wing?: Wing }) {
   const id = useSvgId("butterfly")
-  const [light, deep] = lilac ? [SP.lilac, SP.lilacDeep] : [SP.butter, SP.gold]
+  const [light, deep] = WINGS[wing]
+  const spots = wing === "butter" ? "oklch(70% 0.16 50)" : SP.white
   const wings = (
     <>
       <path d={HINDWING} fill={`url(#${id})`} />
       <path d={FOREWING} fill={`url(#${id})`} />
       <path d="M2 -1.4 C6 -6 10 -8.4 13.6 -8.2" stroke={deep} strokeWidth="0.5" opacity="0.6" fill="none" />
-      <circle cx="9" cy="-4.4" r="1.2" fill={lilac ? SP.white : "oklch(70% 0.16 50)"} opacity="0.85" />
-      <circle cx="6.6" cy="5.4" r="0.9" fill={lilac ? SP.white : "oklch(70% 0.16 50)"} opacity="0.7" />
+      <circle cx="9" cy="-4.4" r="1.2" fill={spots} opacity="0.85" />
+      <circle cx="6.6" cy="5.4" r="0.9" fill={spots} opacity="0.7" />
+      {wing === "pn" && (
+        <g fill={SP.white} opacity="0.9">
+          <circle cx="12.4" cy="-8.2" r="0.7" />
+          <circle cx="5.6" cy="-6.6" r="0.55" />
+          <circle cx="9.4" cy="3.6" r="0.6" />
+        </g>
+      )}
     </>
   )
   return (
@@ -401,7 +419,7 @@ function Butterfly({ lilac = false }: { lilac?: boolean }) {
         <radialGradient id={id} cx="0" cy="0" r="16" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor={deep} />
           <stop offset="0.45" stopColor={light} />
-          <stop offset="1" stopColor={mix(light, "white", 60)} />
+          <stop offset="1" stopColor={mix(light, "white", wing === "pn" ? 85 : 60)} />
         </radialGradient>
       </defs>
       <g className="spring-flap">
@@ -486,17 +504,149 @@ function Tulip({ tone, height, bend }: { tone: Tone; height: number; bend: numbe
   )
 }
 
-/** A daisy centred on (0, 0), about 10 wide. */
-function Daisy({ lilac = false }: { lilac?: boolean }) {
+type Bloom = "white" | "lilac" | "blue"
+const DAISY_TONES: Record<Bloom, [string, string]> = {
+  white: [SP.white, SP.blush],
+  lilac: [SP.lilac, SP.lilacDeep],
+  blue: [mix(PN.blue, "white", 78), PN.navy],
+}
+
+/** A daisy centred on (0, 0), about 10 wide; the blue ones are PoliNetwork's. */
+function Daisy({ tone = "white" }: { tone?: Bloom }) {
+  const [fill, edge] = DAISY_TONES[tone]
   return (
     <g>
-      <g fill={lilac ? SP.lilac : SP.white} stroke={lilac ? SP.lilacDeep : SP.blush} strokeWidth="0.3">
+      <g fill={fill} stroke={edge} strokeWidth="0.3">
         {[0, 40, 80, 120, 160, 200, 240, 280, 320].map((a) => (
           <ellipse key={a} cx="0" cy="-3.2" rx="1.25" ry="2.8" transform={`rotate(${a})`} />
         ))}
       </g>
-      <circle r="1.8" fill={SP.gold} />
-      <circle cx="-0.5" cy="-0.5" r="0.7" fill={SP.butter} />
+      <circle r="1.8" fill={tone === "blue" ? SP.white : SP.gold} />
+      <circle cx="-0.5" cy="-0.5" r="0.7" fill={tone === "blue" ? SP.gold : SP.butter} />
+    </g>
+  )
+}
+
+// ---- PoliNetwork's flower ----------------------------------------------------------------------
+
+/** One petal of PoliNetwork's flower, pointing up, its base (0, -3) hidden under the heart. */
+const PN_PETAL =
+  "M0 -3 C-5.8 -6.4 -7.4 -15.4 -2.8 -20.6 C-1.3 -21.9 1.3 -21.9 2.8 -20.6 C7.4 -15.4 5.8 -6.4 0 -3 Z"
+/** Petals open one after another, not round the clock: a little more natural. */
+const PN_ORDER = [0, 3, 1, 4, 2, 5]
+
+/**
+ * PoliNetwork's flower, centred on (0, 0) and about 44 wide: six white petals in front of six
+ * blue ones, round the logo as its heart. With `bloom`, the petals open one after another, starting
+ * after `delay` seconds; with reduced motion it is simply open.
+ */
+function PnFlower({ bloom = false, delay = 0 }: { bloom?: boolean; delay?: number }) {
+  const id = useSvgId("pn-flower")
+  const petal = (ring: "back" | "front", k: number) => {
+    const angle = k * 60 + (ring === "back" ? 30 : 0)
+    const step = PN_ORDER.indexOf(k) + (ring === "back" ? 0 : 6)
+    return (
+      <g key={`${ring}${k}`} transform={`rotate(${angle})${ring === "back" ? " scale(0.86)" : ""}`}>
+        <g
+          className={bloom ? "spring-bloom" : undefined}
+          style={bloom ? { animationDelay: `${r1(delay + step * 0.16)}s` } : undefined}
+        >
+          <path d={PN_PETAL} fill={PN.navy} opacity="0.16" transform="translate(0.8 1.2)" />
+          <path
+            d={PN_PETAL}
+            fill={`url(#${id}-${ring})`}
+            stroke={ring === "back" ? PN.blue : mix(PN.blue, "white", 30)}
+            strokeWidth="0.4"
+          />
+          <path
+            d="M0 -6 C-0.4 -10 -0.3 -14 0 -18"
+            stroke={ring === "back" ? "white" : mix(PN.blue, "white", 35)}
+            strokeWidth="0.6"
+            strokeLinecap="round"
+            opacity="0.55"
+            fill="none"
+          />
+        </g>
+      </g>
+    )
+  }
+  return (
+    <g>
+      <defs>
+        {/* Each petal pales from the heart to its tip: blue ones to sky, white ones from a blue blush. */}
+        <radialGradient id={`${id}-back`} cx="0" cy="0" r="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0.2" stopColor={PN.navy} />
+          <stop offset="0.55" stopColor={PN.blue} />
+          <stop offset="1" stopColor={mix(PN.blue, "white", 55)} />
+        </radialGradient>
+        <radialGradient id={`${id}-front`} cx="0" cy="0" r="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0.25" stopColor={mix(PN.blue, "white", 40)} />
+          <stop offset="0.6" stopColor={mix(PN.blue, "white", 8)} />
+          <stop offset="1" stopColor={SP.white} />
+        </radialGradient>
+      </defs>
+      {[0, 1, 2, 3, 4, 5].map((k) => petal("back", k))}
+      {[0, 1, 2, 3, 4, 5].map((k) => petal("front", k))}
+      <circle r="9.2" fill={PN.navy} opacity="0.22" transform="translate(0.6 1.2)" />
+      <g
+        className={bloom ? "spring-heart" : undefined}
+        style={bloom ? { animationDelay: `${delay}s` } : undefined}
+      >
+        <PnLogo size={17.6} />
+        <path
+          d="M-5.6 -5.4 A7.8 7.8 0 0 1 2.4 -7.4"
+          stroke="white"
+          strokeWidth="0.9"
+          strokeLinecap="round"
+          opacity="0.35"
+          fill="none"
+        />
+      </g>
+    </g>
+  )
+}
+
+/** PoliNetwork's flower on a stem with two leaves, the stem's foot at (0, 0) and the flower `tall` above. */
+function PnStem({
+  tall,
+  bend,
+  bloom,
+  delay,
+  head = 1,
+}: {
+  tall: number
+  bend: number
+  bloom: boolean
+  delay: number
+  head?: number
+}) {
+  const id = useSvgId("pn-stem")
+  return (
+    <g>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={SP.leaf} />
+          <stop offset="1" stopColor={SP.greenDeep} />
+        </linearGradient>
+      </defs>
+      <path
+        d={`M0 0 C${bend * 0.2} ${-tall * 0.4} ${bend} ${-tall * 0.6} ${bend} ${-tall}`}
+        stroke={SP.green}
+        strokeWidth="2.4"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <path
+        d={`M${r1(bend * 0.1)} ${r1(-tall * 0.2)} C-14 ${r1(-tall * 0.3)} -16 ${r1(-tall * 0.55)} -12 ${r1(-tall * 0.62)} C-8 ${r1(-tall * 0.5)} -2 ${r1(-tall * 0.36)} ${r1(bend * 0.1 + 1)} ${r1(-tall * 0.22)} Z`}
+        fill={`url(#${id})`}
+      />
+      <path
+        d={`M${r1(bend * 0.3)} ${r1(-tall * 0.38)} C14 ${r1(-tall * 0.46)} 16 ${r1(-tall * 0.68)} 12 ${r1(-tall * 0.76)} C9 ${r1(-tall * 0.62)} 4 ${r1(-tall * 0.5)} ${r1(bend * 0.3 - 1)} ${r1(-tall * 0.4)} Z`}
+        fill={`url(#${id})`}
+      />
+      <g transform={`translate(${bend} ${-tall}) scale(${head})`}>
+        <PnFlower bloom={bloom} delay={delay} />
+      </g>
     </g>
   )
 }
@@ -581,8 +731,14 @@ const MEADOW = Array.from({ length: 16 }, (_, i) => ({
   left: r1(4 + scatter(i, 61) * 92),
   bottom: r1(3 + scatter(i, 62) * 15),
   size: Math.round(9 + scatter(i, 63) * 7),
-  lilac: scatter(i, 64) > 0.7,
+  tone: (scatter(i, 64) > 0.7 ? "lilac" : scatter(i, 64) < 0.3 ? "blue" : "white") as Bloom,
 }))
+
+/** PoliNetwork's flowers in the front meadow, swaying on their stems: across (%), up (%), width (px). */
+const PN_MEADOW = [
+  { left: "3%", bottom: "2%", width: 58, tall: 52, bend: 4, delay: 0.6, sway: 6.5 },
+  { left: "calc(100% - 3.6rem)", bottom: "7%", width: 46, tall: 44, bend: -3, delay: 1.4, sway: 8 },
+]
 
 function Hills() {
   const back = useSvgId("spring-back")
@@ -650,7 +806,21 @@ function Hills() {
           className="absolute"
           style={{ left: `${flower.left}%`, bottom: `${flower.bottom}%`, width: flower.size }}
         >
-          <Daisy lilac={flower.lilac} />
+          <Daisy tone={flower.tone} />
+        </svg>
+      ))}
+      {PN_MEADOW.map((flower) => (
+        <svg
+          aria-hidden
+          key={flower.left}
+          viewBox="-26 -80 52 82"
+          className="absolute"
+          style={{ left: flower.left, bottom: flower.bottom, width: flower.width }}
+          overflow="visible"
+        >
+          <g className="spring-nod" style={{ animationDuration: `${flower.sway}s` }}>
+            <PnStem tall={flower.tall} bend={flower.bend} bloom delay={flower.delay} />
+          </g>
         </svg>
       ))}
     </div>
@@ -685,9 +855,9 @@ function TreeAt({
 }
 
 const FLIGHTS = [
-  { left: "12%", top: "30%", width: 30, lilac: false, delay: 0, duration: 22 },
-  { left: "70%", top: "48%", width: 24, lilac: true, delay: -9, duration: 26 },
-]
+  { left: "12%", top: "30%", width: 30, wing: "butter", delay: 0, duration: 22 },
+  { left: "8%", top: "max(5rem, 12%)", width: 30, wing: "pn", delay: -9, duration: 26 },
+] as const
 
 function Scene() {
   return (
@@ -726,7 +896,7 @@ function Scene() {
             }}
           >
             <svg aria-hidden viewBox="-18 -14 36 28" className="block w-full" overflow="visible">
-              <Butterfly lilac={flight.lilac} />
+              <Butterfly wing={flight.wing} />
             </svg>
           </div>
         ))}
@@ -747,20 +917,21 @@ const HERO_PETALS = [
 ]
 
 const HERO_TULIPS = [
-  { x: 86, y: 118, tone: "lilac", height: 52, bend: 6, rot: -10 },
-  { x: 146, y: 104, tone: "butter", height: 64, bend: -6, rot: 6 },
-  { x: 114, y: 96, tone: "pink", height: 70, bend: 2, rot: -2 },
-  { x: 174, y: 122, tone: "pink", height: 48, bend: -8, rot: 14 },
-  { x: 128, y: 124, tone: "white", height: 44, bend: 4, rot: 4 },
+  { x: 76, y: 118, tone: "lilac", height: 52, bend: 6, rot: -10 },
+  { x: 160, y: 102, tone: "butter", height: 66, bend: -6, rot: 8 },
+  { x: 92, y: 104, tone: "pink", height: 64, bend: 2, rot: -8 },
+  { x: 184, y: 124, tone: "pink", height: 46, bend: -8, rot: 14 },
+  { x: 142, y: 130, tone: "white", height: 38, bend: 4, rot: 6 },
 ] as const
 
-const HERO_DAISIES = [
+const HERO_DAISIES: { x: number; y: number; s: number; tone?: Bloom }[] = [
   { x: 46, y: 172, s: 1.1 },
-  { x: 62, y: 182, s: 0.9 },
-  { x: 204, y: 176, s: 1 },
-  { x: 218, y: 166, s: 0.8, lilac: true },
-  { x: 76, y: 164, s: 0.8, lilac: true },
+  { x: 62, y: 182, s: 0.9, tone: "blue" },
+  { x: 204, y: 176, s: 1, tone: "blue" },
+  { x: 218, y: 166, s: 0.8, tone: "lilac" },
+  { x: 76, y: 164, s: 0.8, tone: "lilac" },
   { x: 188, y: 186, s: 0.9 },
+  { x: 150, y: 188, s: 0.75, tone: "blue" },
 ]
 
 function Hero() {
@@ -846,6 +1017,12 @@ function Hero() {
             <Tulip tone={tulip.tone} height={tulip.height} bend={tulip.bend} />
           </g>
         ))}
+        {/* PoliNetwork's flower, tallest of the bed, opening petal by petal. */}
+        <g transform="translate(124 170)">
+          <g className="spring-nod" style={{ animationDuration: "7s" }}>
+            <PnStem tall={92} bend={-4} bloom delay={0.3} head={1.4} />
+          </g>
+        </g>
         {/* Grass blades in front of the stems. */}
         <g stroke={SP.green} strokeWidth="1.6" strokeLinecap="round" fill="none">
           {[70, 82, 96, 108, 122, 136, 150, 162, 176, 190].map((x, i) => (
@@ -859,7 +1036,7 @@ function Hero() {
         </g>
         {HERO_DAISIES.map((daisy) => (
           <g key={daisy.x} transform={`translate(${daisy.x} ${daisy.y}) scale(${daisy.s})`}>
-            <Daisy lilac={daisy.lilac} />
+            <Daisy tone={daisy.tone} />
           </g>
         ))}
         <g transform="translate(222 120)">
@@ -919,7 +1096,9 @@ function Topper() {
       <Bud id={id} x={13} y={-2} s={0.7} rot={40} />
       <Blossom id={id} x={-8} y={-5.5} s={0.78} rot={-10} tilt={0.9} pale />
       <Blossom id={id} x={8} y={-5.5} s={0.78} rot={20} tilt={0.9} pale />
-      <Blossom id={id} x={0} y={-10} s={0.98} rot={4} />
+      <g transform="translate(0 -10) scale(0.36)">
+        <PnFlower />
+      </g>
     </g>
   )
 }
@@ -956,7 +1135,7 @@ export const springLook: Look = {
       // A shade deeper than `green`, so the small white names read well (4.5:1).
       { fill: "oklch(52% 0.14 145)", text: SP.white },
       { fill: SP.butter, text: SP.forest },
-      { fill: SP.lilacDeep, text: SP.white },
+      { fill: PN.blue, text: SP.white },
       { fill: SP.mint, text: SP.forest },
     ],
     mine: { fill: SP.pink, text: SP.forest },
@@ -964,7 +1143,7 @@ export const springLook: Look = {
     seam: SP.white,
     bulbs: [SP.white, SP.pink, SP.butter, SP.sprout],
   },
-  confetti: [SP.pink, SP.rose, SP.leaf, SP.butter, SP.lilac, SP.white, SP.petal],
+  confetti: [SP.pink, SP.rose, SP.leaf, SP.butter, PN.blue, SP.white, SP.petal],
   bars: {
     mine: stripes(SP.green, "oklch(70% 0.15 138)"),
     other: stripes(SP.blush, mix(SP.blush, SP.pink, 50)),

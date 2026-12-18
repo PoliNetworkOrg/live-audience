@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import { SPARKLE_PATH } from "../../activities/secret-santa/decorations.tsx"
 import { mix, useSvgId } from "./art.tsx"
+import { PN, PnLogo, PnNetwork } from "./pn-logo.tsx"
 import type { Look } from "./types.ts"
 import "./easter.css"
 
@@ -8,6 +9,9 @@ import "./easter.css"
  * Easter: hand-painted eggs nestled in the grass of a meadow under a lilac morning sky, and a soft
  * brown rabbit keeping watch; on the waiting screen the rabbit sits by a wicker basket full of
  * decorated eggs. Lilac and violet, butter yellow as the precious accent, the eggs in pastels.
+ * PoliNetwork's eggs are among them: one painted in its blue with the white network on it (the
+ * rabbit holds it on the waiting screen), one white with the network in blue, both hidden in the
+ * meadow and hanging from the bunting; the basket's bow is a PoliNetwork-blue ribbon.
  */
 
 const E = {
@@ -69,7 +73,7 @@ function scatter(i: number, salt: number) {
 
 // ---- a painted egg ----------------------------------------------------------------------------
 
-type Pattern = "zigzag" | "dots" | "waves" | "stripes" | "flowers"
+type Pattern = "zigzag" | "dots" | "waves" | "stripes" | "flowers" | "network"
 interface Paint {
   base: string
   pattern: Pattern
@@ -87,7 +91,13 @@ const EGGS: Paint[] = [
   { base: E.pink, pattern: "zigzag", a: E.mintDeep, b: E.white },
   { base: E.violet, pattern: "dots", a: E.butter, b: E.lilac },
   { base: E.mintDeep, pattern: "stripes", a: E.butter, b: E.white },
+  // PoliNetwork's eggs: its blue with the network in white, and the other way round.
+  { base: PN.blue, pattern: "network", a: PN.white, b: mix(PN.blue, "white", 45) },
+  { base: E.white, pattern: "network", a: PN.blue, b: mix(PN.blue, "white", 40) },
 ]
+/** Where PoliNetwork's eggs are in `EGGS`. */
+const PN_EGG = 8
+const PN_EGG_WHITE = 9
 
 const ZIGZAG = (() => {
   const xs = Array.from({ length: 9 }, (_, i) => -11 + i * 2.75)
@@ -173,6 +183,31 @@ function EggPattern({ paint }: { paint: Paint }) {
             </g>
           ))}
           <path d="M-11 -5 Q0 -3 11 -5 M-11 9.4 Q0 11.4 11 9.4" stroke={a} strokeWidth="0.9" fill="none" />
+        </>
+      )
+    case "network":
+      // The logo's network painted round the egg's belly, between a dotted band and a scalloped one.
+      return (
+        <>
+          <path d="M-11 -7.6 Q0 -5.8 11 -7.6" stroke={b} strokeWidth="0.8" fill="none" />
+          <path
+            d="M-11 -9.4 Q0 -7.6 11 -9.4"
+            stroke={a}
+            strokeWidth="1.1"
+            strokeDasharray="0.1 2.1"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <g transform="translate(0.2 2.2) scale(1.08)">
+            <PnNetwork color={a} nodeScale={1.15} />
+          </g>
+          <path
+            d="M-11 9.8 Q-8.25 12.2 -5.5 9.8 T0 9.8 T5.5 9.8 T11 9.8"
+            stroke={a}
+            strokeWidth="1.1"
+            fill="none"
+          />
+          <path d="M-11 11.8 Q0 13.4 11 11.8" stroke={b} strokeWidth="0.8" fill="none" />
         </>
       )
   }
@@ -350,7 +385,7 @@ const WEAVE_ROWS = [154, 162, 170, 178, 186].map((y) => `M120 ${y - 12} C140 ${y
 const BASKET_EGGS = [
   { x: 152, y: 124, s: 1.05, rot: -24, paint: 2 },
   { x: 206, y: 122, s: 1.1, rot: 18, paint: 4 },
-  { x: 178, y: 116, s: 1.2, rot: -4, paint: 0, wobble: true },
+  { x: 178, y: 116, s: 1.2, rot: -4, paint: PN_EGG_WHITE, wobble: true },
   { x: 160, y: 132, s: 1.05, rot: 14, paint: 3 },
   { x: 198, y: 134, s: 1.05, rot: -16, paint: 1 },
 ]
@@ -371,8 +406,8 @@ function Basket() {
           <stop offset="1" stopColor={E.wickerDeep} />
         </linearGradient>
         <linearGradient id={`${id}-s`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={mix(E.lilac, "white", 40)} />
-          <stop offset="1" stopColor={E.violet} />
+          <stop offset="0" stopColor={mix(PN.blue, "white", 45)} />
+          <stop offset="1" stopColor={PN.blue} />
         </linearGradient>
         <clipPath id={`${id}-c`}>
           <path d={BODY} />
@@ -465,15 +500,15 @@ function Basket() {
       <g stroke={E.grass} strokeWidth="1.6" strokeLinecap="round" fill="none">
         <path d="M140 140 q-4 4 -6 10 M146 143 q-2 4 -1 9 M214 143 q3 4 3 9 M222 140 q4 3 6 9" />
       </g>
-      {/* A satin bow tied where the handle meets the rim. */}
+      {/* A satin bow in PoliNetwork blue, tied where the handle meets the rim. */}
       <g transform="translate(134 128)">
         <path d="M0 0 C-10 -10 -20 -4 -16 4 C-13 9 -5 5 0 0 Z" fill={`url(#${id}-s)`} />
         <path d="M0 0 C8 -12 20 -8 17 1 C14 7 5 5 0 0 Z" fill={`url(#${id}-s)`} />
         <path
           d="M0 0 C-3 8 -6 14 -10 20 L-5 20 C-2 14 0 8 0 0 Z M0 0 C3 8 5 14 9 19 L13 17 C8 12 4 7 0 0 Z"
-          fill={E.violet}
+          fill={PN.blue}
         />
-        <ellipse cx="0" cy="0" rx="3.4" ry="3" fill={E.violetDeep} />
+        <ellipse cx="0" cy="0" rx="3.4" ry="3" fill={PN.navy} />
         <path d="M-12 -2 C-10 -4 -7 -4 -4 -1" stroke="white" strokeWidth="1" fill="none" opacity="0.6" />
       </g>
     </g>
@@ -498,10 +533,10 @@ function tuft(width: number, height: number, salt: number) {
 /** The eggs hidden in the meadow: across (%), up (%), size (px), tilt, paint, rocking. */
 const MEADOW_EGGS = [
   { left: 7, bottom: 8, size: 44, rot: -14, paint: 0, wobble: true },
-  { left: 24, bottom: 22, size: 30, rot: 10, paint: 2, wobble: false },
+  { left: 24, bottom: 22, size: 30, rot: 10, paint: PN_EGG_WHITE, wobble: false },
   { left: 40, bottom: 5, size: 38, rot: 20, paint: 4, wobble: false },
   { left: 57, bottom: 18, size: 30, rot: -8, paint: 3, wobble: true },
-  { left: 63, bottom: 2, size: 46, rot: -18, paint: 6, wobble: false },
+  { left: 63, bottom: 2, size: 46, rot: -18, paint: PN_EGG, wobble: false },
   { left: 92, bottom: 10, size: 36, rot: 12, paint: 5, wobble: true },
 ] as const
 
@@ -702,7 +737,7 @@ function Scene() {
 const HERO_SPARKLES = [
   { x: 128, y: 70, size: 10, delay: 0 },
   { x: 236, y: 92, size: 8, delay: 1300 },
-  { x: 108, y: 128, size: 7, delay: 2200 },
+  { x: 120, y: 134, size: 8, delay: 2200 },
 ]
 
 function Hero() {
@@ -747,10 +782,18 @@ function Hero() {
           <Rabbit />
         </g>
         <Basket />
-        {/* An egg rolled out on the grass, and tufts round the feet. */}
-        <g transform="translate(112 182) rotate(-70) scale(0.8)">
+        {/* An egg rolled out on the grass. */}
+        <g transform="translate(116 188) rotate(-70) scale(0.7)">
           <Egg paint={EGGS[6] as Paint} />
         </g>
+        {/* The rabbit's own egg, PoliNetwork's, held up between its front paws. */}
+        <ellipse cx="103" cy="182" rx="17" ry="3" fill={E.grassDeep} opacity="0.45" />
+        <g transform="translate(103 162) rotate(6) scale(1.5)">
+          <g className="easter-wobble" style={{ animationDelay: "-2.6s" }}>
+            <Egg paint={EGGS[PN_EGG] as Paint} />
+          </g>
+        </g>
+        <HeldPaw x={88} y={164} rot={-34} />
         <path d={tuft(30, 10, 3)} transform="translate(30 186)" fill={E.grass} />
         <path d={tuft(24, 9, 9)} transform="translate(232 184)" fill={E.grass} />
         <path d={tuft(20, 7, 15)} transform="translate(124 192)" fill={E.grassLight} />
@@ -769,6 +812,24 @@ function Hero() {
         ))}
       </svg>
     </div>
+  )
+}
+
+/** A front paw resting on the rabbit's egg, from the side, centred on (x, y). */
+function HeldPaw({ x, y, rot }: { x: number; y: number; rot: number }) {
+  const id = useSvgId("paw")
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${rot})`}>
+      <defs>
+        <radialGradient id={id} cx="0.4" cy="0.3" r="0.8">
+          <stop offset="0" stopColor={E.white} />
+          <stop offset="0.7" stopColor={E.furLight} />
+          <stop offset="1" stopColor={mix(E.furLight, E.fur, 40)} />
+        </radialGradient>
+      </defs>
+      <path d="M-7 3 C-9 -2 -6 -6 0 -6 C5 -6 8 -3 7 1 C6 4 2 5 -2 5 Z" fill={`url(#${id})`} />
+      <path d="M4.2 -4 v3 M6.2 -1.8 v2.6" stroke={E.furShade} strokeWidth="0.7" strokeLinecap="round" />
+    </g>
   )
 }
 
@@ -822,15 +883,8 @@ function Topper() {
         fill="none"
         strokeLinecap="round"
       />
-      <g transform="translate(9 -0.6) scale(0.55)">
-        <path
-          d="M0 0 C-6 -8 -14 -3 -11 3 C-9 7 -4 4 0 0 Z M0 0 C6 -8 14 -3 11 3 C9 7 4 4 0 0 Z"
-          fill={E.butter}
-          stroke={E.goldDeep}
-          strokeWidth="0.8"
-        />
-        <circle r="2.6" fill={E.gold} />
-      </g>
+      {/* A PoliNetwork badge pinned to the band. */}
+      <PnLogo x={8.6} y={-1} size={7.4} dotted={false} />
     </g>
   )
 }
@@ -910,7 +964,7 @@ export const easterLook: Look = {
     segments: [
       { fill: E.violetDeep, text: E.white },
       { fill: E.butter, text: E.plum },
-      { fill: E.sky, text: E.plum },
+      { fill: PN.blue, text: E.white },
       // A shade deeper than `violet`, so the small white names read well (4.5:1).
       { fill: "oklch(53% 0.15 298)", text: E.white },
       { fill: E.mint, text: E.plum },
@@ -921,7 +975,7 @@ export const easterLook: Look = {
     seam: E.white,
     bulbs: [E.butter, E.white, E.mint, E.pink],
   },
-  confetti: [E.lilac, E.butter, E.mint, E.sky, E.peach, E.pink, E.violet, E.white],
+  confetti: [E.lilac, E.butter, E.mint, PN.blue, E.peach, E.pink, E.violet, E.white],
   bars: {
     mine: stripes(E.violet, "oklch(67% 0.13 298)"),
     other: stripes(E.butter, mix(E.butter, "white", 50)),
