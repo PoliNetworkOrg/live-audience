@@ -1,0 +1,65 @@
+/* Giornata della Memoria: only a candle's flame sways and its light breathes; a slow glint on brass. */
+
+.remembrance-flame {
+  animation: remembrance-flame 3.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes remembrance-flame {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1, 1);
+  }
+  30% {
+    transform: rotate(-2deg) scale(0.97, 1.04);
+  }
+  60% {
+    transform: rotate(1.5deg) scale(1.02, 0.97);
+  }
+}
+
+.remembrance-glow {
+  animation: remembrance-glow 5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes remembrance-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+/* Light passing over a brass stone now and then. */
+.remembrance-glint {
+  animation: remembrance-glint 9s ease-in-out infinite;
+  opacity: 0;
+}
+@keyframes remembrance-glint {
+  0%,
+  70% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  78% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remembrance-flame,
+  .remembrance-glow,
+  .remembrance-glint {
+    animation: none;
+  }
+}

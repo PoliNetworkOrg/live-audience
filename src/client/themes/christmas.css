@@ -1,0 +1,136 @@
+/* Christmas: lights glowing in turn, the star's halo, the fire flickering, gold glitter, snow outside. */
+
+.noel-blink {
+  animation: noel-blink 2.4s ease-in-out infinite;
+}
+@keyframes noel-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.noel-halo {
+  animation: noel-halo 3.6s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes noel-halo {
+  from {
+    opacity: 0.6;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.noel-flame {
+  animation: noel-flame 1.3s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes noel-flame {
+  0% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  35% {
+    transform: scale(0.94, 1.1) skewX(-3deg);
+  }
+  70% {
+    transform: scale(1.04, 0.92) skewX(2deg);
+  }
+  100% {
+    transform: scale(0.97, 1.05) skewX(-1deg);
+  }
+}
+
+.noel-glow {
+  animation: noel-glow 2.2s ease-in-out infinite alternate;
+}
+@keyframes noel-glow {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.noel-fall {
+  animation: noel-fall 20s linear infinite;
+}
+@keyframes noel-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(calc(var(--drift, 0px) * -0.6), calc(var(--fall, 100svh) * 0.5), 0)
+      rotate(calc(var(--spin, 120deg) * 0.5));
+  }
+  92% {
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), var(--fall, 100svh), 0) rotate(var(--spin, 120deg));
+    opacity: 0;
+  }
+}
+
+/* Snow outside the waiting picture's window: px are the drawing's own units. */
+.noel-flake {
+  animation: noel-flake 9s linear infinite;
+}
+@keyframes noel-flake {
+  from {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(calc(var(--drift, 0px) * -0.6), 50px);
+  }
+  to {
+    transform: translate(var(--drift, 0px), 100px);
+  }
+}
+
+.noel-twinkle {
+  animation: noel-twinkle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes noel-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noel-fall,
+  .noel-flake {
+    display: none;
+  }
+  .noel-blink,
+  .noel-halo,
+  .noel-flame,
+  .noel-glow,
+  .noel-twinkle {
+    animation: none;
+  }
+  .noel-twinkle {
+    opacity: 0.8;
+  }
+}
