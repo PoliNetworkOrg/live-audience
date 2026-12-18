@@ -41,7 +41,10 @@ import { type WheelDraw, wheel } from "../activities/wheel/definition.ts"
 import {
   type CalendarPeriod,
   DEFAULT_CALENDAR,
+  DEFAULT_GREETINGS,
+  type Greeting,
   isCalendarPeriod,
+  isGreeting,
   seasonalTheme,
 } from "../shared/theme-calendar.ts"
 import { isReadyTheme, type ThemeId } from "../shared/themes.ts"
@@ -2717,6 +2720,29 @@ export class Store {
     if (wrong >= 0) throw new StoreError(400, `Calendar period ${wrong + 1} is not valid`)
     this.setSetting("themeCalendar", periods)
     return periods
+  }
+
+  /** The wishes shown on the day of a feast: the admins' own (Settings), or the default ones. */
+  getGreetings(): Greeting[] {
+    const saved = this.getSetting<unknown>("themeGreetings")
+    return Array.isArray(saved) ? saved.filter(isGreeting) : DEFAULT_GREETINGS
+  }
+
+  /** Whether the admins changed the wishes (otherwise they are the default ones). */
+  hasOwnGreetings(): boolean {
+    return Array.isArray(this.getSetting<unknown>("themeGreetings"))
+  }
+
+  /** Saves the admins' wishes, in their order (the higher one wins); null resets them. */
+  setGreetings(greetings: Greeting[] | null): Greeting[] {
+    if (greetings === null) {
+      this.db.prepare("DELETE FROM settings WHERE key = 'themeGreetings'").run()
+      return DEFAULT_GREETINGS
+    }
+    const wrong = greetings.findIndex((greeting) => !isGreeting(greeting))
+    if (wrong >= 0) throw new StoreError(400, `Greeting ${wrong + 1} is not valid`)
+    this.setSetting("themeGreetings", greetings)
+    return greetings
   }
 
   setTheme(choice: ThemeChoice): ThemeChoice {

@@ -5,7 +5,7 @@ import { createApp } from "../src/server/app.ts"
 import type { AuthVariables, SessionUser } from "../src/server/auth.ts"
 import { openDatabase } from "../src/server/db.ts"
 import { Store } from "../src/server/store.ts"
-import { DEFAULT_CALENDAR } from "../src/shared/theme-calendar.ts"
+import { DEFAULT_CALENDAR, DEFAULT_GREETINGS } from "../src/shared/theme-calendar.ts"
 
 const admin: SessionUser = { id: "admin", name: "Ada", canParticipate: true, isAdmin: true }
 const socio: SessionUser = { id: "socio", name: "Sara", canParticipate: true, isAdmin: false }
@@ -373,6 +373,7 @@ describe("the audience theme", () => {
   afterEach(() => vi.useRealTimers())
   const summer = {
     theme: "summer",
+    greeting: null,
     choice: "auto",
     seasonal: "summer",
     today: "2026-08-01",
@@ -387,11 +388,15 @@ describe("the audience theme", () => {
     vi.setSystemTime(new Date("2026-11-30T23:30:00Z"))
     expect(await read()).toEqual({
       theme: "christmas",
+      greeting: null,
       choice: "auto",
       seasonal: "christmas",
       today: "2026-12-01",
       christmas: true,
     })
+    // So is the wish: 23:30 UTC on 24 December is already Christmas Day there.
+    vi.setSystemTime(new Date("2026-12-24T23:30:00Z"))
+    expect(await read()).toMatchObject({ theme: "christmas", greeting: "Buon Natale!" })
     vi.setSystemTime(new Date("2026-12-31T12:00:00Z"))
     expect(await read()).toMatchObject({ theme: "new-year", choice: "auto" })
   })
@@ -515,6 +520,79 @@ describe("the automatic theme's calendar", () => {
     expect((await put(DEFAULT_CALENDAR)).status).toBe(200)
     await call(path, { as: "admin", method: "DELETE" })
     expect(await get()).toEqual({ periods: DEFAULT_CALENDAR, custom: false })
+  })
+})
+
+describe("the feast-day wishes", () => {
+  const path = "/api/admin/theme-greetings"
+  const get = async () => (await call(path, { as: "admin" })).json()
+  const put = (greetings: unknown, as = "admin") => call(path, { as, method: "PUT", body: { greetings } })
+  const greeting = async () => (await (await call("/api/theme")).json()).greeting
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-25T10:00:00Z"))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("are the default ones until admins change them, and only admins see or change them", async () => {
+    expect(await get()).toEqual({ greetings: DEFAULT_GREETINGS, custom: false })
+    expect(await greeting()).toBe("Buon Natale!")
+    vi.setSystemTime(new Date("2026-12-27T10:00:00Z"))
+    expect(await greeting()).toBeNull()
+    expect((await call(path)).status).toBe(401)
+    expect((await call(path, { as: "socio" })).status).toBe(403)
+    expect((await put([], "socio")).status).toBe(403)
+  })
+
+  it("show whatever the theme, follow the admins' list and come back on reset", async () => {
+    expect(
+      (await call("/api/admin/theme", { as: "admin", method: "PUT", body: { theme: "default" } })).status,
+    ).toBe(200)
+    expect(await greeting()).toBe("Buon Natale!")
+    const greetings = [
+      { text: "Auguri da PoliNetwork!", kind: "fixed", from: "12-24", to: "12-26" },
+      { text: "Buona Pasqua!", kind: "easter", from: 0, to: 0 },
+    ]
+    const saved = await put(greetings)
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toEqual({ greetings, custom: true })
+    expect(await greeting()).toBe("Auguri da PoliNetwork!")
+    // Survives a restart.
+    app = createApp({ store: new Store(storeDb), session })
+    expect(await get()).toEqual({ greetings, custom: true })
+    // None at all.
+    expect((await put([])).status).toBe(200)
+    expect(await greeting()).toBeNull()
+    const reset = await call(path, { as: "admin", method: "DELETE" })
+    expect(await reset.json()).toEqual({ greetings: DEFAULT_GREETINGS, custom: false })
+  })
+
+  it("trim the text and refuse wishes they cannot hold, or saved over another admin's", async () => {
+    const saved = await put([{ text: "  Ciao!  ", kind: "fixed", from: "12-25", to: "12-25" }])
+    expect((await saved.json()).greetings[0].text).toBe("Ciao!")
+    const bad = [
+      [{ text: "", kind: "fixed", from: "12-25", to: "12-25" }],
+      [{ text: "   ", kind: "fixed", from: "12-25", to: "12-25" }],
+      [{ text: "x".repeat(61), kind: "fixed", from: "12-25", to: "12-25" }],
+      [{ text: "Ciao", kind: "fixed", from: "02-30", to: "03-01" }],
+      [{ text: "Ciao", kind: "easter", from: 2, to: 1 }],
+      [{ kind: "fixed", from: "12-25", to: "12-25" }],
+    ]
+    for (const greetings of bad) expect((await put(greetings)).status, JSON.stringify(greetings[0])).toBe(400)
+    const stale = await call(path, {
+      as: "admin",
+      method: "PUT",
+      body: { greetings: [], previous: DEFAULT_GREETINGS },
+    })
+    expect(stale.status).toBe(409)
+    const staleReset = await call(path, {
+      as: "admin",
+      method: "DELETE",
+      body: { previous: DEFAULT_GREETINGS },
+    })
+    expect(staleReset.status).toBe(409)
+    // The default list saves as it is.
+    expect((await put(DEFAULT_GREETINGS)).status).toBe(200)
   })
 })
 

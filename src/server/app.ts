@@ -9,6 +9,8 @@ import {
   CALENDAR_THEMES,
   dayInMilan,
   EASTER_REACH,
+  GREETING_MAX,
+  greetingOfDay,
   isMonthDay,
   seasonalTheme,
 } from "../shared/theme-calendar.ts"
@@ -103,6 +105,24 @@ const calendarBody = z.object({
     .max(100)
     .refine(
       (periods) => periods.every((period) => period.kind !== "easter" || period.from <= period.to),
+      "An Easter period must end after it starts",
+    ),
+})
+const greetingText = z.string().trim().min(1).max(GREETING_MAX)
+const greetingsBody = z.object({
+  /** The wishes the editor started from, if it says: the save is refused if they changed since. */
+  previous: z.array(z.unknown()).optional(),
+  greetings: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ text: greetingText, kind: z.literal("fixed"), from: monthDay, to: monthDay }),
+        z.object({ text: greetingText, kind: z.literal("easter"), from: easterDays, to: easterDays }),
+      ]),
+    )
+    .max(100)
+    .refine(
+      (greetings) =>
+        greetings.every((greeting) => greeting.kind !== "easter" || greeting.from <= greeting.to),
       "An Easter period must end after it starts",
     ),
 })
@@ -664,6 +684,25 @@ export function createApp({ store, session }: { store: Store; session: Middlewar
       store.setThemeCalendar(null)
       return c.json(describeCalendar(store))
     })
+    // The wishes of the feast days, in order: the higher one wins.
+    .get("/theme-greetings", (c) => c.json(describeGreetings(store)))
+    .put("/theme-greetings", async (c) => {
+      const body = await parseBody(c, greetingsBody)
+      if (body.previous && JSON.stringify(body.previous) !== JSON.stringify(store.getGreetings()))
+        throw new StoreError(409, "The wishes were changed meanwhile: reload them before saving")
+      store.setGreetings(body.greetings)
+      return c.json(describeGreetings(store))
+    })
+    .delete("/theme-greetings", async (c) => {
+      const body = await parseBody(c, calendarReset)
+      if (body.previous && JSON.stringify(body.previous) !== JSON.stringify(store.getGreetings()))
+        throw new StoreError(
+          409,
+          "The wishes were changed meanwhile: reload them before restoring the default",
+        )
+      store.setGreetings(null)
+      return c.json(describeGreetings(store))
+    })
     .get("/api-key", (c) => c.json({ apiKey: store.getApiKey() }))
     .post("/api-key", (c) => c.json({ apiKey: store.regenerateApiKey() }))
     // Stages with their emails, for editing them: admins only, never through the API key.
@@ -816,19 +855,27 @@ function describeCalendar(store: Store) {
   return { periods: store.getThemeCalendar(), custom: store.hasOwnThemeCalendar() }
 }
 
+/** The wishes of the feast days, and whether they are the admins' own or the default ones. */
+function describeGreetings(store: Store) {
+  return { greetings: store.getGreetings(), custom: store.hasOwnGreetings() }
+}
+
 /**
- * The audience theme now, what the admins chose (`auto`: the time of year's), the time of year's
- * theme and today's date in Milan (for Settings, so it does not trust the browser's clock), and
- * `christmas` for pages that only know the older on/off switch.
+ * The audience theme now, today's wish if it is a feast day (null otherwise), what the admins chose
+ * (`auto`: the time of year's), the time of year's theme and today's date in Milan (for Settings,
+ * so it does not trust the browser's clock), and `christmas` for pages that only know the older
+ * on/off switch.
  */
 function describeTheme(store: Store) {
   const now = new Date()
   const theme = store.getTheme(now)
+  const today = dayInMilan(now)
   return {
     theme,
+    greeting: greetingOfDay(today, store.getGreetings()),
     choice: store.getThemeChoice(),
     seasonal: seasonalTheme(now, store.getThemeCalendar()),
-    today: dayInMilan(now),
+    today,
     christmas: theme === "christmas",
   }
 }

@@ -62,9 +62,12 @@ export type MonthDay = string
  * New Year, `12-28` to `01-03`), or counted in days from Easter, for feasts that move with it.
  * Where periods overlap, the one higher in the list wins.
  */
-export type CalendarPeriod =
-  | { theme: ThemeId; kind: "fixed"; from: MonthDay; to: MonthDay }
-  | { theme: ThemeId; kind: "easter"; from: number; to: number }
+export type CalendarPeriod = CalendarDays & { theme: ThemeId }
+
+/** The days of a period, both ends included: two dates, or days counted from Easter. */
+export type CalendarDays =
+  | { kind: "fixed"; from: MonthDay; to: MonthDay }
+  | { kind: "easter"; from: number; to: number }
 
 /** How far from Easter a period may reach: it then stays inside the same year. */
 export const EASTER_REACH = 80
@@ -117,9 +120,15 @@ export const CALENDAR_THEMES = THEMES.map((theme) => theme.id).filter((id) => id
 
 /** Whether `value` is a period the calendar can hold. */
 export function isCalendarPeriod(value: unknown): value is CalendarPeriod {
+  return (
+    isCalendarDays(value) && (CALENDAR_THEMES as unknown[]).includes((value as { theme?: unknown }).theme)
+  )
+}
+
+/** Whether `value` holds valid days: two real dates, or an Easter span inside the year. */
+function isCalendarDays(value: unknown): value is CalendarDays {
   if (typeof value !== "object" || value === null) return false
   const period = value as Record<string, unknown>
-  if (!(CALENDAR_THEMES as unknown[]).includes(period.theme)) return false
   if (period.kind === "fixed") return isMonthDay(period.from) && isMonthDay(period.to)
   if (period.kind !== "easter") return false
   const { from, to } = period
@@ -139,7 +148,7 @@ export function easterPeriodIn(period: { from: number; to: number }, year: numbe
 }
 
 /** Whether `period` holds the day `of`. */
-function holds(period: CalendarPeriod, of: Day): boolean {
+function holds(period: CalendarDays, of: Day): boolean {
   if (period.kind === "easter") {
     const [from, to] = easterPeriodIn(period, Number(of.slice(0, 4)))
     return from <= of && of <= to
@@ -192,4 +201,66 @@ export function upcomingThemes(
     else out.push({ theme, from: of, to: of })
   }
   return out.filter((period) => period.theme !== "default")
+}
+
+/**
+ * Wishes for the audience on the day of a feast ("Buon Natale!"), edited in Settings like the
+ * calendar (`DEFAULT_GREETINGS` until then): a text and the days it shows, back every year. Where
+ * two overlap, the one higher in the list wins. They show whatever the theme.
+ */
+export type Greeting = CalendarDays & { text: string }
+
+/** How long a wish may be: it is the title of the waiting screen on a phone. */
+export const GREETING_MAX = 60
+
+export const DEFAULT_GREETINGS: Greeting[] = [
+  { text: "Buon anno!", kind: "fixed", from: "01-01", to: "01-01" },
+  { text: "Buona Befana!", kind: "fixed", from: "01-06", to: "01-06" },
+  { text: "Per non dimenticare", kind: "fixed", from: "01-27", to: "01-27" },
+  { text: "Buon San Valentino!", kind: "fixed", from: "02-14", to: "02-14" },
+  // Sabato grasso, the last day of Milan's Ambrosian carnival.
+  { text: "Buon Carnevale!", kind: "easter", from: -43, to: -43 },
+  { text: "Buona Festa della Donna!", kind: "fixed", from: "03-08", to: "03-08" },
+  { text: "Buona Pasqua!", kind: "easter", from: 0, to: 0 },
+  { text: "Buona Pasquetta!", kind: "easter", from: 1, to: 1 },
+  { text: "Buon 25 aprile!", kind: "fixed", from: "04-25", to: "04-25" },
+  { text: "Buon Primo Maggio!", kind: "fixed", from: "05-01", to: "05-01" },
+  { text: "Buona Festa della Repubblica!", kind: "fixed", from: "06-02", to: "06-02" },
+  { text: "Buon Ferragosto!", kind: "fixed", from: "08-15", to: "08-15" },
+  { text: "Buon Halloween!", kind: "fixed", from: "10-31", to: "10-31" },
+  { text: "Buona Santa Lucia!", kind: "fixed", from: "12-13", to: "12-13" },
+  { text: "Buon Natale!", kind: "fixed", from: "12-25", to: "12-25" },
+  { text: "Benvenuta primavera!", kind: "fixed", from: "03-21", to: "03-21" },
+  { text: "Benvenuta estate!", kind: "fixed", from: "06-21", to: "06-21" },
+  { text: "Benvenuto autunno!", kind: "fixed", from: "09-23", to: "09-23" },
+  { text: "Benvenuto inverno!", kind: "fixed", from: "12-21", to: "12-21" },
+]
+
+/** Whether `value` is a wish the list can hold: some text, not too long, on valid days. */
+export function isGreeting(value: unknown): value is Greeting {
+  if (!isCalendarDays(value)) return false
+  const text = (value as { text?: unknown }).text
+  return typeof text === "string" && text.trim() === text && text.length > 0 && text.length <= GREETING_MAX
+}
+
+/** The wish for `of` (a day in Milan): the first of `greetings` holding it, or none. */
+export function greetingOfDay(of: Day, greetings: Greeting[] = DEFAULT_GREETINGS): string | null {
+  return greetings.find((greeting) => holds(greeting, of))?.text ?? null
+}
+
+/** The wishes of the next twelve months from `from`, one entry per run of days with the same one. */
+export function upcomingGreetings(
+  from: Day,
+  greetings: Greeting[] = DEFAULT_GREETINGS,
+): { text: string; from: Day; to: Day }[] {
+  const out: { text: string | null; from: Day; to: Day }[] = []
+  const days = daysToNextYear(from)
+  for (let n = 0; n < days; n++) {
+    const of = addDays(from, n)
+    const text = greetingOfDay(of, greetings)
+    const last = out.at(-1)
+    if (last && last.text === text) last.to = of
+    else out.push({ text, from: of, to: of })
+  }
+  return out.filter((run): run is { text: string; from: Day; to: Day } => run.text !== null)
 }

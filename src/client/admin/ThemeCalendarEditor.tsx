@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from "react"
+import { useId } from "react"
 import {
   CALENDAR_THEMES,
+  type CalendarDays,
   type CalendarPeriod,
   type Day,
   EASTER_REACH,
@@ -9,24 +10,15 @@ import {
   upcomingThemes,
 } from "../../shared/theme-calendar.ts"
 import { isReadyTheme, THEMES, type ThemeId } from "../../shared/themes.ts"
-import { api } from "../api.ts"
 import { type Lang, type Text, useLang, useT } from "../i18n.tsx"
 import { Icon } from "../icons.tsx"
-import { Button, cx, fieldClass, shortId, Tag } from "../ui.tsx"
-
-type Calendar = { periods: CalendarPeriod[]; custom: boolean }
-/** A period being edited, with a key of its own so rows keep their focus while they move. */
-type Row = CalendarPeriod & { key: string }
+import { Button, cx, fieldClass, Tag } from "../ui.tsx"
+import { useSavedList } from "./saved-list.ts"
 
 const label = (id: ThemeId): Text => THEMES.find((option) => option.id === id)?.label ?? { it: id, en: id }
 const locale = (lang: Lang) => (lang === "it" ? "it-IT" : "en-GB")
 
-const withKeys = (periods: CalendarPeriod[]): Row[] =>
-  periods.map((period) => ({ ...period, key: shortId() }))
-const withoutKeys = (rows: Row[]): CalendarPeriod[] => rows.map(({ key: _, ...period }) => period)
-const same = (a: CalendarPeriod[], b: CalendarPeriod[]) => JSON.stringify(a) === JSON.stringify(b)
-
-function formatDay(of: Day, lang: Lang, year: boolean) {
+export function formatDay(of: Day, lang: Lang, year: boolean) {
   return new Date(`${of}T12:00:00Z`).toLocaleDateString(locale(lang), {
     day: "numeric",
     month: "long",
@@ -43,86 +35,17 @@ function formatDay(of: Day, lang: Lang, year: boolean) {
 export function ThemeCalendarEditor({ today, onSaved }: { today: Day; onSaved: () => void }) {
   const t = useT()
   const { lang } = useLang()
-  const [saved, setSaved] = useState<Calendar | null>(null)
-  const [rows, setRows] = useState<Row[]>([])
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<Text | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    api<Calendar>("/api/admin/theme-calendar")
-      .then((calendar) => {
-        if (cancelled) return
-        setSaved(calendar)
-        setRows(withKeys(calendar.periods))
-      })
-      .catch(
-        () => !cancelled && setError({ it: "Calendario non caricato", en: "Could not load the calendar" }),
-      )
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const draft = withoutKeys(rows)
-  const changed = saved !== null && !same(draft, saved.periods)
-
-  const send = async (request: Promise<Calendar>, failure: Text) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const calendar = await request
-      setSaved(calendar)
-      setRows(withKeys(calendar.periods))
-      onSaved()
-    } catch (e) {
-      // The server answers in English: say it in the admin's language, its words in brackets.
-      const detail = e instanceof Error && e.message ? ` (${e.message})` : ""
-      setError({ it: `${failure.it}${detail}`, en: `${failure.en}${detail}` })
-    } finally {
-      setBusy(false)
-    }
-  }
-  const save = () =>
-    send(
-      api<Calendar>("/api/admin/theme-calendar", {
-        method: "PUT",
-        // What this editor started from: the server refuses the save if another admin changed it since.
-        body: { periods: draft, previous: saved?.periods },
-      }),
+  const { saved, rows, draft, changed, busy, error, save, reset, discard, update, move, remove, add } =
+    useSavedList<CalendarPeriod>(
+      "/api/admin/theme-calendar",
+      "periods",
       {
-        it: "Calendario non salvato",
-        en: "Calendar not saved",
+        load: { it: "Calendario non caricato", en: "Could not load the calendar" },
+        save: { it: "Calendario non salvato", en: "Calendar not saved" },
+        reset: { it: "Calendario non ripristinato", en: "Calendar not reset" },
       },
+      onSaved,
     )
-  const reset = () =>
-    send(
-      api<Calendar>("/api/admin/theme-calendar", {
-        method: "DELETE",
-        // Like a save: refused if another admin changed the calendar since this editor loaded it.
-        body: { previous: saved?.periods },
-      }),
-      {
-        it: "Calendario non ripristinato",
-        en: "Calendar not reset",
-      },
-    )
-
-  const update = (key: string, next: CalendarPeriod) =>
-    setRows((current) => current.map((row) => (row.key === key ? { ...next, key } : row)))
-  const move = (index: number, by: number) =>
-    setRows((current) => {
-      const next = [...current]
-      const [row] = next.splice(index, 1)
-      if (row) next.splice(index + by, 0, row)
-      return next
-    })
-  const remove = (key: string) => setRows((current) => current.filter((row) => row.key !== key))
-  const add = () =>
-    setRows((current) => [
-      ...current,
-      { key: shortId(), theme: "winter", kind: "fixed", from: today.slice(5), to: today.slice(5) },
-    ])
 
   return (
     <div className="space-y-4 border-t border-slate-100 pt-5">
@@ -180,14 +103,17 @@ export function ThemeCalendarEditor({ today, onSaved }: { today: Day; onSaved: (
 
       {saved && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={add} disabled={busy || rows.length >= 100}>
+          <Button
+            onClick={() => add({ theme: "winter", kind: "fixed", from: today.slice(5), to: today.slice(5) })}
+            disabled={busy || rows.length >= 100}
+          >
             <Icon name="plus" /> {t({ it: "Aggiungi periodo", en: "Add period" })}
           </Button>
           <Button variant="primary" onClick={() => void save()} disabled={busy || !changed} aria-busy={busy}>
             <Icon name="check" /> {t({ it: "Salva calendario", en: "Save calendar" })}
           </Button>
           {changed && (
-            <Button variant="ghost" onClick={() => setRows(withKeys(saved.periods))} disabled={busy}>
+            <Button variant="ghost" onClick={discard} disabled={busy}>
               {t({ it: "Annulla modifiche", en: "Discard changes" })}
             </Button>
           )}
@@ -225,19 +151,9 @@ function PeriodRow({
   onRemove: () => void
 }) {
   const t = useT()
-  const { lang } = useLang()
   const id = useId()
   const name = t(label(period.theme))
   const where = `${t({ it: "Periodo", en: "Period" })} ${position} (${name})`
-  // Switching kind keeps the period roughly where it was this year.
-  const switchKind = (kind: CalendarPeriod["kind"]) => {
-    if (kind === period.kind) return
-    if (kind === "easter") onChange({ theme: period.theme, kind, from: -7, to: 1 })
-    else {
-      const [from, to] = period.kind === "easter" ? easterPeriodIn(period, year) : [period.from, period.to]
-      onChange({ theme: period.theme, kind, from: from.slice(-5), to: to.slice(-5) })
-    }
-  }
   return (
     <li className="flex flex-wrap items-end gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-white/70 px-3 py-2.5">
       <span
@@ -261,83 +177,137 @@ function PeriodRow({
           ))}
         </select>
       </Labeled>
+      <DaysFields days={period} year={year} onChange={(days) => onChange({ ...days, theme: period.theme })} />
+      <RowButtons where={where} first={first} last={last} onMove={onMove} onRemove={onRemove} />
+    </li>
+  )
+}
+
+/**
+ * The days of a period or a wish: how they are given (two dates, or days from Easter) and the
+ * dates, with this year's for an Easter span.
+ */
+export function DaysFields({
+  days,
+  year,
+  onChange,
+}: {
+  days: CalendarDays
+  year: number
+  onChange: (next: CalendarDays) => void
+}) {
+  const t = useT()
+  const { lang } = useLang()
+  const id = useId()
+  // Switching kind keeps the days roughly where they were this year.
+  const switchKind = (kind: CalendarDays["kind"]) => {
+    if (kind === days.kind) return
+    if (kind === "easter") onChange({ kind, from: -7, to: 1 })
+    else {
+      const [from, to] = days.kind === "easter" ? easterPeriodIn(days, year) : [days.from, days.to]
+      onChange({ kind, from: from.slice(-5), to: to.slice(-5) })
+    }
+  }
+  return (
+    <>
       <Labeled label={t({ it: "Date", en: "Dates" })} htmlFor={`${id}-kind`}>
         <select
           id={`${id}-kind`}
           className={fieldClass("w-44")}
-          value={period.kind}
-          onChange={(e) => switchKind(e.target.value as CalendarPeriod["kind"])}
+          value={days.kind}
+          onChange={(e) => switchKind(e.target.value as CalendarDays["kind"])}
         >
           <option value="fixed">{t({ it: "Date fisse", en: "Fixed dates" })}</option>
           <option value="easter">{t({ it: "Rispetto a Pasqua", en: "From Easter" })}</option>
         </select>
       </Labeled>
-      {period.kind === "fixed" ? (
+      {days.kind === "fixed" ? (
         <>
           <MonthDayField
             label={t({ it: "Dal", en: "From" })}
-            value={period.from}
-            onChange={(from) => onChange({ ...period, from })}
+            value={days.from}
+            onChange={(from) => onChange({ ...days, from })}
           />
           <MonthDayField
             label={t({ it: "Al", en: "To" })}
-            value={period.to}
-            onChange={(to) => onChange({ ...period, to })}
+            value={days.to}
+            onChange={(to) => onChange({ ...days, to })}
           />
         </>
       ) : (
         <>
           <EasterField
             label={t({ it: "Dal giorno", en: "From day" })}
-            value={period.from}
-            onChange={(from) => onChange({ ...period, from, to: Math.max(from, period.to) })}
+            value={days.from}
+            onChange={(from) => onChange({ ...days, from, to: Math.max(from, days.to) })}
           />
           <EasterField
             label={t({ it: "Al giorno", en: "To day" })}
-            value={period.to}
-            onChange={(to) => onChange({ ...period, to, from: Math.min(to, period.from) })}
+            value={days.to}
+            onChange={(to) => onChange({ ...days, to, from: Math.min(to, days.from) })}
           />
           <span className="self-center text-xs text-slate-500">
             {(() => {
-              const [from, to] = easterPeriodIn(period, year)
-              return `${year}: ${formatDay(from, lang, false)} – ${formatDay(to, lang, false)}`
+              const [from, to] = easterPeriodIn(days, year)
+              return from === to
+                ? `${year}: ${formatDay(from, lang, false)}`
+                : `${year}: ${formatDay(from, lang, false)} – ${formatDay(to, lang, false)}`
             })()}
           </span>
         </>
       )}
-      <div className="ml-auto flex gap-1">
-        <Button
-          icon
-          variant="ghost"
-          title={`${t({ it: "Sposta su", en: "Move up" })}: ${where}`}
-          onClick={() => onMove(-1)}
-          disabled={first}
-        >
-          <Icon name="arrow-up" />
-        </Button>
-        <Button
-          icon
-          variant="ghost"
-          title={`${t({ it: "Sposta giù", en: "Move down" })}: ${where}`}
-          onClick={() => onMove(1)}
-          disabled={last}
-        >
-          <Icon name="arrow-down" />
-        </Button>
-        <Button
-          icon
-          variant="ghost"
-          title={`${t({ it: "Elimina", en: "Delete" })}: ${where}`}
-          onClick={onRemove}
-        >
-          <Icon name="trash" />
-        </Button>
-      </div>
-    </li>
+    </>
   )
 }
 
-function Labeled({
+/** Moving a row up or down the list, and deleting it; `where` names the row for screen readers. */
+export function RowButtons({
+  where,
+  first,
+  last,
+  onMove,
+  onRemove,
+}: {
+  where: string
+  first: boolean
+  last: boolean
+  onMove: (by: number) => void
+  onRemove: () => void
+}) {
+  const t = useT()
+  return (
+    <div className="ml-auto flex gap-1">
+      <Button
+        icon
+        variant="ghost"
+        title={`${t({ it: "Sposta su", en: "Move up" })}: ${where}`}
+        onClick={() => onMove(-1)}
+        disabled={first}
+      >
+        <Icon name="arrow-up" />
+      </Button>
+      <Button
+        icon
+        variant="ghost"
+        title={`${t({ it: "Sposta giù", en: "Move down" })}: ${where}`}
+        onClick={() => onMove(1)}
+        disabled={last}
+      >
+        <Icon name="arrow-down" />
+      </Button>
+      <Button
+        icon
+        variant="ghost"
+        title={`${t({ it: "Elimina", en: "Delete" })}: ${where}`}
+        onClick={onRemove}
+      >
+        <Icon name="trash" />
+      </Button>
+    </div>
+  )
+}
+
+export function Labeled({
   label,
   htmlFor,
   children,

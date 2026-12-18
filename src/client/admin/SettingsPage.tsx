@@ -7,6 +7,7 @@ import { Icon } from "../icons.tsx"
 import { Button, Card, cx, Tag } from "../ui.tsx"
 import { PageHeader } from "./AdminLayout.tsx"
 import { ThemeCalendarEditor } from "./ThemeCalendarEditor.tsx"
+import { ThemeGreetingsEditor } from "./ThemeGreetingsEditor.tsx"
 
 export function SettingsPage() {
   const t = useT()
@@ -161,6 +162,7 @@ function ThemeSettings() {
         })}
       </fieldset>
       {answer?.today && <ThemeCalendarEditor today={answer.today} onSaved={() => setAttempt((n) => n + 1)} />}
+      {answer?.today && <ThemeGreetingsEditor today={answer.today} />}
     </Card>
   )
 }

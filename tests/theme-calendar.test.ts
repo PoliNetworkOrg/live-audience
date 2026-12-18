@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest"
 import {
   type CalendarPeriod,
   DEFAULT_CALENDAR,
+  DEFAULT_GREETINGS,
   easter,
+  greetingOfDay,
   isCalendarPeriod,
+  isGreeting,
   seasonalTheme,
   themeOfDay,
+  upcomingGreetings,
   upcomingThemes,
 } from "../src/shared/theme-calendar.ts"
 
@@ -167,5 +171,49 @@ describe("the automatic theme calendar", () => {
       { theme: "valentine", from: "2027-02-12", to: "2027-02-16" },
       { theme: "winter", from: "2027-02-17", to: "2027-03-05" },
     ])
+  })
+})
+
+describe("the feast-day wishes", () => {
+  it("wish each feast on its own day, those moving with Easter included", () => {
+    expect(greetingOfDay("2026-12-25")).toBe("Buon Natale!")
+    expect(greetingOfDay("2026-12-24")).toBeNull()
+    expect(greetingOfDay("2027-01-01")).toBe("Buon anno!")
+    expect(greetingOfDay("2026-04-05")).toBe("Buona Pasqua!")
+    expect(greetingOfDay("2026-04-06")).toBe("Buona Pasquetta!")
+    // Sabato grasso of the Ambrosian carnival: Ash Wednesday 18 February 2026, then Saturday.
+    expect(greetingOfDay("2026-02-21")).toBe("Buon Carnevale!")
+    expect(greetingOfDay("2026-01-27")).toBe("Per non dimenticare")
+    expect(greetingOfDay("2026-08-01")).toBeNull()
+  })
+
+  it("take the higher wish where two overlap, and none from an empty list", () => {
+    const greetings = [
+      { text: "Natale!", kind: "fixed" as const, from: "12-25", to: "12-25" },
+      { text: "Feste!", kind: "fixed" as const, from: "12-20", to: "01-06" },
+    ]
+    expect(greetingOfDay("2026-12-25", greetings)).toBe("Natale!")
+    expect(greetingOfDay("2027-01-02", greetings)).toBe("Feste!")
+    expect(greetingOfDay("2026-12-25", [])).toBeNull()
+  })
+
+  it("tell what a list can hold", () => {
+    for (const greeting of DEFAULT_GREETINGS) expect(isGreeting(greeting), greeting.text).toBe(true)
+    expect(isGreeting({ text: " Ciao", kind: "fixed", from: "01-01", to: "01-01" })).toBe(false)
+    expect(isGreeting({ text: "", kind: "fixed", from: "01-01", to: "01-01" })).toBe(false)
+    expect(isGreeting({ text: "x".repeat(61), kind: "fixed", from: "01-01", to: "01-01" })).toBe(false)
+    expect(isGreeting({ text: "Ciao", kind: "easter", from: 3, to: 1 })).toBe(false)
+    expect(isGreeting({ text: "Ciao", theme: "christmas", kind: "fixed", from: "01-01", to: "01-01" })).toBe(
+      true,
+    )
+  })
+
+  it("list the wishes of the next twelve months", () => {
+    const next = upcomingGreetings("2026-12-18")
+    expect(next[0]).toEqual({ text: "Benvenuto inverno!", from: "2026-12-21", to: "2026-12-21" })
+    expect(next[1]).toEqual({ text: "Buon Natale!", from: "2026-12-25", to: "2026-12-25" })
+    expect(next.map((run) => run.text)).toContain("Buona Pasqua!")
+    expect(next.at(-1)).toEqual({ text: "Buona Santa Lucia!", from: "2027-12-13", to: "2027-12-13" })
+    expect(upcomingGreetings("2026-12-18", [])).toEqual([])
   })
 })
